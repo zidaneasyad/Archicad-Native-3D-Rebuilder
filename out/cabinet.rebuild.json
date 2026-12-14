@@ -1,0 +1,172 @@
+{
+ "created": 28,
+ "failed": [],
+ "revised": [
+  {
+   "part": 294,
+   "op": "slab_arcs",
+   "ok": true
+  },
+  {
+   "part": 295,
+   "op": "wall_arcs",
+   "ok": true
+  },
+  {
+   "part": 296,
+   "op": "wall_arcs",
+   "ok": true
+  },
+  {
+   "part": 296,
+   "op": "wall_openings",
+   "ok": true
+  },
+  {
+   "part": 297,
+   "op": "wall_arcs",
+   "ok": true
+  },
+  {
+   "part": 297,
+   "op": "wall_openings",
+   "ok": true
+  },
+  {
+   "part": 298,
+   "op": "wall_arcs",
+   "ok": true
+  },
+  {
+   "part": 298,
+   "op": "wall_openings",
+   "ok": true
+  },
+  {
+   "part": 299,
+   "op": "wall_arcs",
+   "ok": true
+  },
+  {
+   "part": 300,
+   "op": "wall_arcs",
+   "ok": true
+  },
+  {
+   "part": 301,
+   "op": "slab_arcs",
+   "ok": true
+  }
+ ],
+ "source": {
+  "294": 88,
+  "301": 289,
+  "295": 192,
+  "296": 194,
+  "297": 196,
+  "298": 198,
+  "299": 243,
+  "300": 288,
+  "290": 88,
+  "291": 88,
+  "292": 88,
+  "293": 88
+ },
+ "groups": [
+  {
+   "object": 0,
+   "elements": 28,
+   "result": {
+    "groupGuids": [
+     {
+      "groupId": {
+       "guid": "72C6D1C8-7514-4F9E-AD4F-07E4CE48BC95"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "shift": [
+  8.950000021373853,
+  0.26000001234933756,
+  5.551115123125783e-17
+ ],
+ "items": {
+  "SLAB": 2,
+  "WALL": 7,
+  "COLUMN": 4,
+  "BEAM": 0,
+  "SHELL": 0,
+  "MORPH": 0
+ },
+ "log": [
+  {
+   "surfaces_created": [],
+   "building_materials": {
+    "Whitewashed_Wood_02_4": "Plywood",
+    "Whitewashed_Wood_02_6": "Plywood",
+    "Whitewashed_Wood_02_6_0": "Plywood",
+    "Whitewashed_Wood_02_6_1": "Plywood",
+    "Whitewashed_Wood_02_6_2": "Plywood",
+    "Whitewashed_Wood_02_6_3": "Plywood",
+    "Whitewashed_Wood_02_6_4": "Plywood",
+    "Whitewashed_Wood_02_6_5": "Plywood"
+   }
+  }
+ ],
+ "guids": {
+  "294": [
+   "A8C380B3-9047-424A-8189-4F816EB7DC53"
+  ],
+  "301": [
+   "EDDA06A5-D675-42A6-85F3-2399893DF0FC"
+  ],
+  "295": [
+   "1EBD5842-E54F-4992-B537-111B323478AC",
+   "B46F9BC8-A160-45B5-B14D-E0EDAAD76B2F",
+   "72653739-0BDA-40A8-84BB-DBC12549E3BE"
+  ],
+  "296": [
+   "13039742-0FEF-4B2C-A3CD-23DF1270488D",
+   "BD060A7C-2502-4AA4-802A-2A717DC7F14F",
+   "5376A3AA-2E20-4643-854C-DEEC53C85780",
+   "D4C7C8C6-A31B-4C61-8F3A-17C3B51BD98E"
+  ],
+  "297": [
+   "2BFC8C13-40D2-45B3-B3B1-983EF0EDAD61",
+   "EDA06A68-EE89-4CA5-A1AE-6A32211E48AB",
+   "91314B52-C26F-4454-91A3-853450AC9518",
+   "C54DD62C-1AD4-43A6-91A9-F08FE20FB06D"
+  ],
+  "298": [
+   "6774BE04-37A7-4BE6-8BDC-0552112D7623",
+   "0E2FB6A8-40BB-4B89-BDB3-1912B36CC753",
+   "88E4475B-D713-49C8-B9EF-1766D275D8A1",
+   "DEDFF06C-DEDC-4E16-B18D-ED8F2955F6D1"
+  ],
+  "299": [
+   "89487E9F-E6B7-460F-BF39-74B7A6192A5E",
+   "2E63194D-A6C0-4E06-B36B-AD62CC5EA26B",
+   "5F15FF22-4AB6-4D06-A6D2-0933CD77D12F",
+   "ECEE3799-ECFB-4AD2-B946-E7F2E907625C"
+  ],
+  "300": [
+   "31E94714-025C-478C-999F-B00CF9039F59",
+   "9CD81DCF-B75F-4CBB-BA24-B4F6CFA17326",
+   "885B8935-FF82-4C53-A5D7-F5B616D3B61B"
+  ],
+  "290": [
+   "8605A92B-CBB1-4485-814B-BBB43B7373A9"
+  ],
+  "291": [
+   "E2AD6467-F9CA-4906-AF38-28EBEE64B098"
+  ],
+  "292": [
+   "76262D3E-44BD-46F8-AA60-89DEEAEACC76"
+  ],
+  "293": [
+   "D055627A-CE37-4C86-8633-B35019B9972A"
+  ]
+ }
+}

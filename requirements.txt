@@ -1,0 +1,5 @@
+numpy>=1.26
+# M2 Rhino input (route A):
+# rhino3dm>=8
+# M3 other files (obj/glb/fbx/ifc), reuse Object Creator loaders:
+# trimesh>=4

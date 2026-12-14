@@ -1,0 +1,98 @@
+# N3DR rulebook: geometry pattern -> Archicad native translation
+
+The research output of N3DR is this list, not any one rebuilt model. Each rule says what to recognise in the source,
+which Archicad tool and settings to use, the evidence for it, and how sure we are. The code (`n3dr/`) is one
+implementation; an agent or a person can apply the same rules by hand.
+
+Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scripts/compare.py`);
+**KIT** = `old_kitchen_cabinets.glb`, an unseen game asset (second object); **CAB** = `cabinet.glb`, dense sculpted asset (third object); **MKC** = `modern--kitchen--cabinets.zip` (FBX, L-shaped run, fourth object). Confidence: H / M / L.
+
+## A. Reading the source
+| # | Pattern | How to recognise it | Translation | Evidence | Conf |
+|---|---|---|---|---|---|
+| A1 | Solid board | closed, fills >= 90 % of its box, thinnest dim <= 60 mm | one board (B1/B2); ignore bevels and grooves | MSQM, KIT drawer fronts | H |
+| A2 | Hollow part (drawer, carcass, channel, tray) | closed, low fill; horizontal slices give thin rings / strips | split into boards (C1-C3) | MSQM #69 #72 #59 exact | H |
+| A3 | Skin model (game asset) | open mesh, all dims > 250 mm, outer faces only | boards of **assumed** thickness (D1-D6), flagged | KIT | M |
+| A4 | Constant section along a path | slices / cross-cuts repeat along a path (nosing, lip, edge) | profile wall (E1) | MSQM #54 #55 (user's model) | M |
+| A5 | Rounded shape in a vertical plane | fillets on one horizontal axis | Extruded Shell (F1) | MSQM #4 #56 #61 #65 | H |
+| A6 | Round rod / tube | one full cylinder | Column (vertical) / Beam (horizontal), never Morph | MSQM #42 #82 | H |
+| A7 | Hardware / decor | all dims < 40 mm, or mesh > 2,000 faces | Morph now, Object Creator later | both | H |
+| A9 | Mesh debris | open, every dim < 25 mm (cabinet: 267 fragments, 1,694 faces) | skip, logged; never a Morph | CAB | H |
+| A10 | Dense mesh is not decor | face count says how a file was tessellated, not what a part is (cabinet panels ~120k faces each) | classify by shape (G0), not by face count | CAB | H |
+| A11 | No volume: edge band / edge line | open part whose surface < 25 % of its box face, or < 5 mm across | skip, logged (it wraps the boards next to it) | CAB | H |
+| A12 | Plate + residual (fallback) | two opposite planes carry >= 60 % of the area | board of the measured plate thickness; residual clusters become boards / legs | CAB | M |
+| A13 | Legs | small (<= 120 mm) plan pieces under a board | Column per leg, footprint of its tallest plain section; splay / taper dropped (flagged) | CAB | M |
+| A14 | Cut-out part | hardware-size part inside another part's box (cabinet finger pulls) | Opening in the host Wall; notch from the top edge = circle segment (R = (w^2/4 + d^2) / 2d, centre above the edge) | CAB, probed | H |
+| A15 | Scene prop | flat sheet (< 1 mm) whose plan is > 2x everything else (ground plane, backdrop) | skip before looking and classifying | MKC (19.85 m plane) | H |
+| A16 | Face fragment | open part with <= 4 faces (one quad: groove face, slat line) | skip | MKC (~450 pieces) | H |
+| A17 | A panel is one board | <= 40 mm thin, the other two >= 250 mm, whatever the mesh does inside | one Wall / Slab of its size; grooves, slats, raised fields dropped (flagged) | MKC fronts, slatted sides | H (user: "simplify") |
+| A18 | Box behind fronts | box-sized part (all >= 250 mm) with separate front panels against one side | carcass boards 18 mm: 2 end Walls, back Wall, bottom + top Slab, starting behind the deepest real front (D8); nothing inside | MKC runs | M |
+| A19 | A handle is one bar | cluster of touching hardware-size parts (bar + standoffs + end caps + grip collars <= 50 mm) | one board element of the longest part's box; standoffs / caps dropped (flagged) | MKC 30 handles x 5 parts | H (user: "simplify") |
+| A8 | Thickness is not in the file | skin only | never invent silently: preset thickness + flag | KIT (user decision) | H |
+
+## B. Boards
+| # | Rule | Archicad | Conf |
+|---|---|---|---|
+| B1 | Horizontal board | **Slab**, reference plane Top, offset 0, top = board top | H |
+| B2 | Vertical board | **Wall**, Basic, `referenceLineLocation: Outside`, `flipped: true` (thickness to the LEFT of beg->end) | H |
+| B3 | Which face is the reference line | the **outer face** of the object; a loop runs counter-clockwise, so the material is on its left | H (70/71 user walls) |
+| B4 | Single board, no inside/outside | reference on the face away from the object's centre | L |
+| B5 | Rounded plan corners | build square first, then revise: Slab outline arcs; Wall corners become arc Walls (`arcAngle` > 0; a clockwise arc is drawn end->beg and flips the side) | H |
+
+## C. Assemblies (hollow parts)
+| # | Rule | Archicad | Conf |
+|---|---|---|---|
+| C1 | Thin ring / C-strip slice | Walls along the outer chain (B2/B3), straight + arc | H |
+| C2 | Solid slice under / over / between walls | Slab **between** the walls (outline = slice minus walls); the walls run full height | H (user drawers) |
+| C3 | Holes in a board | **Opening** tool (PlaceOpenings), not slab holes | H (user #40 #41) |
+| C4 | Slices of a rounded edge zone | merge near-equal slices (< 6 % area); reject if it fragments into walls < 30 mm | M |
+
+## D. Skin carcass (assumed boards)
+| # | Rule | Archicad | Conf |
+|---|---|---|---|
+| D1 | Board thickness | 18 mm; a skin member thicker than 1.5 x board (27 mm) -> **double board** (36 mm) | H (user preset) |
+| D2 | Front | the vertical side with the most recessed outward faces | M |
+| D3 | Ends, back, bottom | end Walls on the envelope; back Wall between the ends; bottom Slab on the toe-kick line; no top if the skin has none | M |
+| D4 | Bay dividers | stiles between front recesses -> Wall centred in the stile (D1 for thickness) | M |
+| D5 | Toe-kick | recessed front face at the bottom -> Wall set back by that depth | H |
+| D6 | Bays | open niche (recess > 60 mm) -> line it with boards; a bay already filled by other pieces (drawer fronts) -> nothing (interiors are not invented: real sources are detailed); otherwise -> door Walls in the recess, split at grooves | M |
+| D8 | Real pieces outrank assumed boards | an assumed board that a real piece passes through moves to clear it (KIT: shelves 603 deep vs skin niche back 521 -> back moved to 603) | H |
+| D7 | Worktop | open horizontal skin whose top face covers >= 60 % of plan -> Slab; a narrow raised strip -> upstand Wall | M |
+
+## E-F. Special sections
+| # | Rule | Archicad | Conf |
+|---|---|---|---|
+| E1 | Profile wall | `CreateWalls` with `structureType: Profile` + `profileId`; profile y = height above the base, profile x = distance from the reference line, landing RIGHT when `flipped: true` (opposite to Basic walls); create it with the profile, because ModifyWalls cannot add one | H (probed) |
+| F1 | Shell for vertical rounded frames | Extruded Shell, profile in the frame plane; surfaces set in pass 2 (ModifyShells) | H |
+
+## G. Process rules
+- **G00 Survey before analysis (user, 2026-12-14).** Before any part is read: `scripts/survey.py <model> <name>`
+  (Blender viewport screenshots: 4 elevations, key plan, plan cuts at the datums, sections; datums from the area
+  of horizontal faces). Read the sheet as an image, write the survey note (runs, datums, doors vs drawers, gaps,
+  wall sides), then let the A/B/D rules only fill that plan in. MKC: 27 s vs 630 s, and it found doors vs drawers,
+  the appliance gap and the wall sides, which the part-by-part pass never did. Evidence: docs/SURVEY_modern_kitchen.md.
+- **Simplify first (user, 2026-12-14).** Order: drop scene / fragments (A9, A11, A15, A16) -> panels are one board (A17)
+  -> boxes behind fronts are carcasses (A18) -> only then shape reading (G0). Detail is flagged, never modelled.
+- Speed: OBB from the 3x3 covariance (not an N x N SVD), mesh volume vectorised; simplify before the silhouette
+  pass so only true sculpted parts are rasterised. MKC 831 k faces: 630 s -> ~140 s.
+- FBX input: convert with headless Blender (factory settings, auto-exec off) to GLB, then `scripts/read_mesh.py`.
+- **G0 Look first (user, 2026-12-14).** Render the object (`scripts/look.py`) and read the macro shape: silhouette,
+  simple shapes, what each part is. Then measure only what the eye named. Per part: elevation silhouettes give the
+  height bands, the filled plan silhouette gives each band's shape, smoothed at 30 % of the shape's plan thickness, 5-12 mm (smaller detail is not shape);
+  a slab outline filling >= 97 % of its convex hull reads as the hull; the outline is fitted to straight runs + one arc per constant-turn run (turns < 15 deg read straight, turns tighter
+  than R20 are corners); a strip's reference is the chain farther from the object (B3). Robust to unwelded,
+  dense or noisy meshes where cutting the raw mesh fails. Evidence: cabinet.glb went 0 % -> 92 % native.
+- A silhouette read must contain a real board (Wall / Slab); legs alone (bottles, vases) stay objects.
+- Fitted paths: end segments shorter than the board thickness are fit noise, drop them (a 4 mm stub mitred the arc
+  corner 6.8 mm out). Pass-1 square outline: when two close arcs make the tangent corners cross, use the chords.
+- Proof tolerance: 2 mm; 2.5 mm for silhouette reads (1 mm pixels + smoothing). Overlap = real wall footprints
+  (line / arc offset by the thickness), not boxes; segments of one wall path are joined by Archicad, not clashes.
+- Tool priority: a native tool that carries the shape (Slab arcs, arc Walls, Shell) > new Profile > Morph (last resort).
+- Build simple, then revise: square elements first, arcs / openings / surfaces in pass 2.
+- Every element: ID `N3DR-<obj>-Gnn-<source>-<board>`, one Archicad Group per object, layer from the project.
+- Furniture made from Wall/Slab exports as IfcWall/IfcSlab: override the classification (open).
+- Score every rule against a hand model when there is one; a rule that drops > 0.1 on a new object is fixed or becomes a preset.
+
+## Not reachable from geometry (needs the user's intent or a preset)
+Simplifications (3-sided drawers, ignoring flanges), deliberate offsets from the source, which of two valid methods,
+and the board thickness of a skin model. These are recorded as presets or questions, never guessed silently.

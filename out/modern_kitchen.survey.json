@@ -1,0 +1,54 @@
+{
+ "source": "modern_kitchen_cabinets.glb",
+ "lo": [
+  -2.1286420822143555,
+  -2.4932026863098145,
+  5.458794593811035
+ ],
+ "overall_mm": [
+  5563.0,
+  5805.0,
+  2841.0
+ ],
+ "datums_mm": [
+  0,
+  912,
+  946,
+  1926,
+  2834
+ ],
+ "plan_cuts_mm": [
+  456,
+  1436,
+  2380
+ ],
+ "sections": [
+  {
+   "name": "A",
+   "plane": "x",
+   "at_mm": 175
+  },
+  {
+   "name": "B",
+   "plane": "x",
+   "at_mm": 825
+  },
+  {
+   "name": "C",
+   "plane": "y",
+   "at_mm": 4075
+  },
+  {
+   "name": "D",
+   "plane": "y",
+   "at_mm": 4975
+  }
+ ],
+ "faces": 1672818,
+ "seconds": {
+  "import+datums": 3.6,
+  "render": 6.7,
+  "blender_total": 16.7,
+  "total": 26.6
+ }
+}

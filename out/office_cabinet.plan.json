@@ -1,0 +1,926 @@
+{
+ "summary": {
+  "bodies": 22,
+  "by_tool": {
+   "SLAB": 7,
+   "WALL": 9,
+   "MORPH": 6
+  },
+  "native_count_pct": 72.7,
+  "native_volume_pct": 100.0,
+  "bodies_total": 22,
+  "library_objects": 0
+ },
+ "parts": [
+  {
+   "index": 0,
+   "tool": "SLAB",
+   "reason": "Z-extruded block (plinth / solid)",
+   "dims": [
+    0.1,
+    0.581,
+    0.8
+   ],
+   "center": [
+    0.4,
+    0.3095,
+    0.05
+   ],
+   "axes": [
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "volume": 0.04648,
+   "round": false,
+   "surface": "E65F19A8-5A54-4212-B9D7-ED64C0C9BE30",
+   "params": {
+    "thickness": 0.1,
+    "top": 0.1,
+    "simplified": false
+   }
+  },
+  {
+   "index": 1,
+   "tool": "WALL",
+   "reason": "vertical board",
+   "dims": [
+    0.019,
+    0.762,
+    1.862
+   ],
+   "center": [
+    0.4,
+    0.5905,
+    1.05
+   ],
+   "axes": [
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "volume": 0.026958036000000025,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019000000000000017,
+    "height": 1.862,
+    "length": 0.762,
+    "direction": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "simplified": false
+   }
+  },
+  {
+   "index": 2,
+   "tool": "WALL",
+   "reason": "vertical board",
+   "dims": [
+    0.019,
+    0.581,
+    1.9
+   ],
+   "center": [
+    0.7905,
+    0.3095,
+    1.05
+   ],
+   "axes": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     -1.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "volume": 0.020974100000000016,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019000000000000017,
+    "height": 1.9,
+    "length": 0.581,
+    "direction": [
+     -0.0,
+     -1.0,
+     -0.0
+    ],
+    "simplified": false
+   }
+  },
+  {
+   "index": 3,
+   "tool": "WALL",
+   "reason": "vertical board",
+   "dims": [
+    0.019,
+    0.581,
+    1.9
+   ],
+   "center": [
+    0.0095,
+    0.3095,
+    1.05
+   ],
+   "axes": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "volume": 0.020974099999999996,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019,
+    "height": 1.9,
+    "length": 0.581,
+    "direction": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "simplified": false
+   }
+  },
+  {
+   "index": 4,
+   "tool": "SLAB",
+   "reason": "horizontal board",
+   "dims": [
+    0.019,
+    0.581,
+    0.762
+   ],
+   "center": [
+    0.4,
+    0.3095,
+    0.1095
+   ],
+   "axes": [
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "volume": 0.008411717999999995,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.01899999999999999,
+    "top": 0.119,
+    "simplified": false
+   }
+  },
+  {
+   "index": 5,
+   "tool": "SLAB",
+   "reason": "horizontal board",
+   "dims": [
+    0.019,
+    0.581,
+    0.762
+   ],
+   "center": [
+    0.4,
+    0.3095,
+    1.9905
+   ],
+   "axes": [
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "volume": 0.008411717999999959,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.018999999999999906,
+    "top": 2.0,
+    "simplified": false
+   }
+  },
+  {
+   "index": 6,
+   "tool": "WALL",
+   "reason": "vertical board",
+   "dims": [
+    0.019,
+    0.29,
+    0.79
+   ],
+   "center": [
+    0.4,
+    0.0095,
+    0.25
+   ],
+   "axes": [
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "volume": 0.004352900000000001,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019,
+    "height": 0.29000000000000004,
+    "length": 0.29000000000000004,
+    "direction": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "simplified": false
+   }
+  },
+  {
+   "index": 7,
+   "tool": "MORPH",
+   "reason": "hardware-size part (all dims < tiny)",
+   "dims": [
+    0.024,
+    0.024,
+    0.025
+   ],
+   "center": [
+    0.4,
+    -0.0125,
+    0.25
+   ],
+   "axes": [
+    [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     -1.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ]
+   ],
+   "volume": 1.4399999999999993e-05,
+   "round": true,
+   "surface": "32A1F35F-4F43-4D3A-B85C-00A3BEA5D4EA",
+   "params": {}
+  },
+  {
+   "index": 8,
+   "tool": "WALL",
+   "reason": "vertical board",
+   "dims": [
+    0.019,
+    0.29,
+    0.79
+   ],
+   "center": [
+    0.4,
+    0.0095,
+    0.55
+   ],
+   "axes": [
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "volume": 0.004352899999999999,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019,
+    "height": 0.2899999999999999,
+    "length": 0.2899999999999999,
+    "direction": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "simplified": false
+   }
+  },
+  {
+   "index": 9,
+   "tool": "MORPH",
+   "reason": "hardware-size part (all dims < tiny)",
+   "dims": [
+    0.024,
+    0.024,
+    0.025
+   ],
+   "center": [
+    0.4,
+    -0.0125,
+    0.55
+   ],
+   "axes": [
+    [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     -0.0,
+     -1.0,
+     -0.0
+    ]
+   ],
+   "volume": 1.4399999999999993e-05,
+   "round": true,
+   "surface": "32A1F35F-4F43-4D3A-B85C-00A3BEA5D4EA",
+   "params": {}
+  },
+  {
+   "index": 10,
+   "tool": "WALL",
+   "reason": "vertical board",
+   "dims": [
+    0.019,
+    0.29,
+    0.79
+   ],
+   "center": [
+    0.4,
+    0.0095,
+    0.85
+   ],
+   "axes": [
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "volume": 0.004352900000000001,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019,
+    "height": 0.29000000000000004,
+    "length": 0.29000000000000004,
+    "direction": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "simplified": false
+   }
+  },
+  {
+   "index": 11,
+   "tool": "MORPH",
+   "reason": "hardware-size part (all dims < tiny)",
+   "dims": [
+    0.024,
+    0.024,
+    0.025
+   ],
+   "center": [
+    0.4,
+    -0.0125,
+    0.85
+   ],
+   "axes": [
+    [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     -0.0,
+     -1.0,
+     -0.0
+    ]
+   ],
+   "volume": 1.4399999999999993e-05,
+   "round": true,
+   "surface": "32A1F35F-4F43-4D3A-B85C-00A3BEA5D4EA",
+   "params": {}
+  },
+  {
+   "index": 12,
+   "tool": "WALL",
+   "reason": "vertical board",
+   "dims": [
+    0.019,
+    0.29,
+    0.79
+   ],
+   "center": [
+    0.4,
+    0.0095,
+    1.15
+   ],
+   "axes": [
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "volume": 0.004352900000000001,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019,
+    "height": 0.29000000000000004,
+    "length": 0.29000000000000004,
+    "direction": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "simplified": false
+   }
+  },
+  {
+   "index": 13,
+   "tool": "MORPH",
+   "reason": "hardware-size part (all dims < tiny)",
+   "dims": [
+    0.024,
+    0.024,
+    0.025
+   ],
+   "center": [
+    0.4,
+    -0.0125,
+    1.15
+   ],
+   "axes": [
+    [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     -1.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ]
+   ],
+   "volume": 1.4399999999999993e-05,
+   "round": true,
+   "surface": "32A1F35F-4F43-4D3A-B85C-00A3BEA5D4EA",
+   "params": {}
+  },
+  {
+   "index": 14,
+   "tool": "SLAB",
+   "reason": "horizontal board",
+   "dims": [
+    0.019,
+    0.562,
+    0.762
+   ],
+   "center": [
+    0.4,
+    0.3,
+    0.4
+   ],
+   "axes": [
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "volume": 0.008136635999999984,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.01899999999999996,
+    "top": 0.4095,
+    "simplified": false
+   }
+  },
+  {
+   "index": 15,
+   "tool": "SLAB",
+   "reason": "horizontal board",
+   "dims": [
+    0.019,
+    0.562,
+    0.762
+   ],
+   "center": [
+    0.4,
+    0.3,
+    0.7
+   ],
+   "axes": [
+    [
+     -0.0,
+     -0.0,
+     -1.0
+    ],
+    [
+     -0.0,
+     -1.0,
+     -0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "volume": 0.008136636000000006,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019000000000000017,
+    "top": 0.7095,
+    "simplified": false
+   }
+  },
+  {
+   "index": 16,
+   "tool": "SLAB",
+   "reason": "horizontal board",
+   "dims": [
+    0.019,
+    0.562,
+    0.762
+   ],
+   "center": [
+    0.4,
+    0.3,
+    1.0
+   ],
+   "axes": [
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "volume": 0.008136636000000006,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019000000000000017,
+    "top": 1.0095,
+    "simplified": false
+   }
+  },
+  {
+   "index": 17,
+   "tool": "SLAB",
+   "reason": "horizontal board",
+   "dims": [
+    0.019,
+    0.562,
+    0.762
+   ],
+   "center": [
+    0.4,
+    0.3,
+    1.3
+   ],
+   "axes": [
+    [
+     -0.0,
+     -0.0,
+     -1.0
+    ],
+    [
+     -0.0,
+     -1.0,
+     -0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "volume": 0.008136636000000055,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019000000000000128,
+    "top": 1.3095,
+    "simplified": false
+   }
+  },
+  {
+   "index": 18,
+   "tool": "WALL",
+   "reason": "vertical board",
+   "dims": [
+    0.019,
+    0.39,
+    0.69
+   ],
+   "center": [
+    0.6,
+    0.0095,
+    1.65
+   ],
+   "axes": [
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "volume": 0.005112900000000001,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019,
+    "height": 0.6900000000000002,
+    "length": 0.39,
+    "direction": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "simplified": false
+   }
+  },
+  {
+   "index": 19,
+   "tool": "MORPH",
+   "reason": "hardware-size part (all dims < tiny)",
+   "dims": [
+    0.024,
+    0.024,
+    0.025
+   ],
+   "center": [
+    0.45,
+    -0.0125,
+    1.655
+   ],
+   "axes": [
+    [
+     -0.0,
+     -0.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    [
+     -0.0,
+     -1.0,
+     -0.0
+    ]
+   ],
+   "volume": 1.4400000000000025e-05,
+   "round": true,
+   "surface": "32A1F35F-4F43-4D3A-B85C-00A3BEA5D4EA",
+   "params": {}
+  },
+  {
+   "index": 20,
+   "tool": "WALL",
+   "reason": "vertical board",
+   "dims": [
+    0.019,
+    0.39,
+    0.69
+   ],
+   "center": [
+    0.2,
+    0.0095,
+    1.65
+   ],
+   "axes": [
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "volume": 0.005112900000000001,
+   "round": false,
+   "surface": "4204D226-FF0F-45F8-8AF4-BCE1A41545FC",
+   "params": {
+    "thickness": 0.019,
+    "height": 0.6900000000000002,
+    "length": 0.39,
+    "direction": [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    "simplified": false
+   }
+  },
+  {
+   "index": 21,
+   "tool": "MORPH",
+   "reason": "hardware-size part (all dims < tiny)",
+   "dims": [
+    0.024,
+    0.024,
+    0.025
+   ],
+   "center": [
+    0.35,
+    -0.0125,
+    1.655
+   ],
+   "axes": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     -1.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ]
+   ],
+   "volume": 1.4399999999999993e-05,
+   "round": true,
+   "surface": "32A1F35F-4F43-4D3A-B85C-00A3BEA5D4EA",
+   "params": {}
+  }
+ ]
+}

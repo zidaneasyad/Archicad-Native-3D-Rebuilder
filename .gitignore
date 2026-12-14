@@ -1,0 +1,12 @@
+# mesh dumps: large (>100 MB) and third-party / client geometry. Regenerate, see fixtures/README.md
+fixtures/*.json
+# client project data (MSQM / P25003) and the user's live-model records
+out/*msqm*
+out/user_*.json
+out/intended_raw.json
+out/compare_*.json
+# scratch
+out/*.pkl
+out/_*
+__pycache__/
+*.pyc

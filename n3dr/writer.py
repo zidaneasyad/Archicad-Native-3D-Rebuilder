@@ -1,0 +1,633 @@
+"""M1 writer: classified parts -> native Archicad elements through Tapir (metres, absolute Z).
+
+One Create* call per tool, then one Group per object. Every element gets Element ID N3DR-<prefix>-G<gg>-<nnn>
+(nnn = source part index), a matched Building Material (drives the cut fill in sections) and the imported
+Rhino surface as override. Parts classified OBJECT are skipped (library objects, Object Creator).
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from .classify import Part, bodies_of, _top_loops  # noqa: F401  (_top_loops reused for morph faces)
+from .tapir import Tapir
+
+BM_KEYWORDS = [("oak", "Plywood"), ("wood", "Plywood"), ("timber", "Plywood"), ("stone", "Stone - Finish"),
+               ("marble", "Stone - Finish"), ("bronze", "Steel"), ("metal", "Steel"), ("chrome", "Steel - Stainless"),
+               ("glass", "Glass"), ("water", "Water")]
+BM_DEFAULT = "GENERIC - INTERNAL CLADDING"
+SURFACE_TYPE = [("metal", "Metal"), ("bronze", "Metal"), ("chrome", "Metal"), ("glass", "Glass")]
+
+
+def surface_data(name: str, stype: str, colour) -> dict:
+    """CreateSurfaces item. Colour alone renders black in the 3D window: ambient/diffuse default to 0."""
+    r, g, b = colour
+    d = {"name": name, "materialType": stype, "surfaceColor": {"red": r, "green": g, "blue": b},
+         "ambientReflection": 60, "diffuseReflection": 80, "specularReflection": 15, "shine": 800}
+    if stype == "Metal":
+        d.update(specularReflection=60, shine=3000, specularColor={"red": r, "green": g, "blue": b})
+    if stype == "Glass":
+        d.update(transparency=75, specularReflection=80, shine=6000)
+    return d
+
+
+def _V(body) -> np.ndarray:
+    return np.array([[p["x"], p["y"], p["z"]] for p in body["vertices"]], float)
+
+
+class Writer:
+    def __init__(self, data: dict, parts: list[Part], ac: Tapir | None = None, prefix: str = "OBJ",
+                 origin=(2.0, 0.0), dry: bool = False):
+        self.data, self.parts, self.prefix, self.dry = data, parts, prefix, dry
+        self.ac = ac or (None if dry else Tapir())
+        self.bodies = bodies_of(data)
+        keep = [k for k, p in enumerate(parts) if p.tool not in ("OBJECT", "SKIP")] or range(len(parts))   # A15: scene props do not anchor
+        allv = np.vstack([_V(self.bodies[k]) for k in keep])
+        lo = allv.min(0)
+        self.shift = np.array([origin[0] - lo[0], origin[1] - lo[1], -lo[2]])
+        self.group_of = {}
+        for gi, g in enumerate(data.get("groups") or [list(range(len(parts)))]):
+            for k in g:
+                self.group_of[k] = gi
+        self.log: list[dict] = []
+
+    # ---------------------------------------------------------------- attributes
+    def _attr_index(self, kind: str) -> dict[str, dict]:
+        r = self.ac.call("GetAttributesByType", {"attributeType": kind})
+        return {a["name"]: a["attributeId"] for a in r["attributes"]}
+
+    def prepare_attributes(self):
+        """Import every used Rhino material as an Archicad Surface (same name); match a Building Material."""
+        mats = self.data.get("materials", {})
+        used = sorted({self.bodies[k].get("meta", {}).get("layer", "") for k, p in enumerate(self.parts)
+                       if p.tool != "OBJECT"} - {""})
+        self.surface_of, self.bm_of = {}, {}
+        if self.dry:
+            return used
+        surfaces = self._attr_index("Surface")
+        bms = self._attr_index("BuildingMaterial")
+        new, names = [], set()
+        for layer in used:
+            m = mats.get(layer, {"name": layer.split("::")[-1], "colour": [0.7, 0.7, 0.7]})
+            low = layer.lower()
+            if layer == "Default":                      # Rhino's default layer carries no material
+                self.bm_of[layer] = bms.get(BM_DEFAULT)
+                continue
+            if m["name"] not in surfaces and m["name"] not in names:
+                names.add(m["name"])
+                stype = next((t for k, t in SURFACE_TYPE if k in low), "General")
+                new.append(surface_data(m["name"], stype, m["colour"]))
+            bm = next((v for k, v in BM_KEYWORDS if k in low), BM_DEFAULT)
+            self.bm_of[layer] = bms.get(bm) or bms.get(BM_DEFAULT)
+        if new:
+            self.ac.call("CreateSurfaces", {"surfaceDataArray": new})
+            surfaces = self._attr_index("Surface")
+        for layer in used:
+            name = mats.get(layer, {}).get("name", layer.split("::")[-1])
+            self.surface_of[layer] = surfaces.get(name)
+        self.log.append({"surfaces_created": [n["name"] for n in new],
+                         "building_materials": {l: next((v for k, v in BM_KEYWORDS if k in l.lower()), BM_DEFAULT)
+                                                for l in used}})
+        return used
+
+    # ---------------------------------------------------------------- helpers
+    def _xy(self, p):
+        return {"x": float(p[0] + self.shift[0]), "y": float(p[1] + self.shift[1])}
+
+    def _z(self, z):
+        return float(z + self.shift[2])
+
+    def _id(self, k):
+        m = self.bodies[k].get("meta", {})
+        if "src" in m:                                   # board of a decomposed part: <source>-<board nn>
+            return f"N3DR-{self.prefix}-G{self.group_of.get(k, 0):02d}-{m['src']:03d}-{m['sub'] + 1:02d}"
+        return f"N3DR-{self.prefix}-G{self.group_of.get(k, 0):02d}-{k:03d}"
+
+    def _mat(self, k):
+        layer = self.bodies[k].get("meta", {}).get("layer", "")
+        return self.surface_of.get(layer) if hasattr(self, "surface_of") else None, \
+            self.bm_of.get(layer) if hasattr(self, "bm_of") else None
+
+    @staticmethod
+    def _ovr(sid):
+        return {"overridden": True, "attributeId": sid} if sid else None
+
+    # ---------------------------------------------------------------- per tool
+    def slab(self, k, p: Part):
+        v = _V(self.bodies[k])
+        outline = p.params.get("outline")
+        holes = p.params.get("holes") or []
+        if not outline:
+            ax = np.array(p.axes)
+            kz = int(np.argmax(np.abs(ax[:, 2])))
+            h = [i for i in range(3) if i != kz]
+            c, d = np.array(p.center), np.array(p.dims)
+            outline = [tuple((c + s1 * ax[h[0]] * d[h[0]] / 2 + s2 * ax[h[1]] * d[h[1]] / 2)[:2])
+                       for s1, s2 in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        sid, bm = self._mat(k)
+        virtual = "src" in self.bodies[k].get("meta", {})
+        top = p.params["top"] if virtual else v[:, 2].max()
+        thick = p.params["thickness"] if virtual else np.ptp(v[:, 2])
+        if holes:                                        # user rule: cut-outs are Opening elements, not slab holes
+            p.params.setdefault("revise", [])
+            for op in p.params["revise"]:
+                if op["op"] == "slab_arcs":
+                    op["loops"] = op["loops"][:1]
+            p.params["revise"].append({"op": "openings", "openings": [{"loop": [list(map(float, q)) for q in hl]}
+                                                                     for hl in holes]})
+            holes = []
+        item = {"id": self._id(k), "level": self._z(top), "thickness": float(thick),
+                "structureType": "Basic", "referencePlaneLocation": "Top",
+                "polygonCoordinates": [self._xy(q) for q in outline]}
+        if holes:
+            item["holes"] = [{"polygonOutline": [self._xy(q) for q in hl]} for hl in holes]
+        if bm:
+            item["buildingMaterialId"] = bm
+        if sid:
+            item.update(topMaterial=self._ovr(sid), sideMaterial=self._ovr(sid), bottomMaterial=self._ovr(sid))
+        return item
+
+    def _wall_item(self, k, beg, end, z0, h, t, n=None, ref=None, flipped=True):
+        """ref 'Outside': the reference line is the outer face and the thickness goes to its left (flipped)."""
+        sid, bm = self._mat(k)
+        item = {"id": self._id(k) + (f"-{n:02d}" if n is not None else ""), "begCoordinate": self._xy(beg),
+                "endCoordinate": self._xy(end), "zCoordinate": self._z(z0), "height": float(h),
+                "thickness": float(t), "structureType": "Basic", "referenceLineLocation": ref or "Center"}
+        if ref == "Outside":
+            item["flipped"] = bool(flipped)
+        if bm:
+            item["buildingMaterialId"] = bm
+        if sid:
+            item.update(referenceMaterial=self._ovr(sid), oppositeMaterial=self._ovr(sid),
+                        sideMaterial=self._ovr(sid))
+        return item
+
+    def wall_path(self, k, p: Part):
+        """Pass 1: straight walls along the band centreline, each extended to the square corner of its arcs.
+        Pass 2 (revise) pulls them back to the tangent points and adds the arc walls."""
+        path, o = p.params["path"], np.array(p.params["origin"])
+        C = [np.array(q) + o for q in path["points"]]
+        m, closed = len(C), path["closed"]
+        starts = {a["begIndex"]: a for a in path["arcs"]}
+        ends = {a["endIndex"] % m: a for a in path["arcs"]}
+
+        def rad(a):
+            return np.linalg.norm(C[a["endIndex"] % m] - C[a["begIndex"]]) / (2 * np.sin(min(abs(a["arcAngle"]), np.pi) / 2))
+
+        items, tangent, arcs = [], [], []
+        for i in range(m if closed else m - 1):
+            j = (i + 1) % m
+            if i in starts and starts[i]["endIndex"] % m == j:
+                a = starts[i]
+                arcs.append((C[i], C[j], a["arcAngle"]))
+                continue
+            d = (C[j] - C[i]) / np.linalg.norm(C[j] - C[i])
+            b = C[i] - d * rad(ends[i]) if i in ends else C[i]
+            e = C[j] + d * rad(starts[j]) if j in starts else C[j]
+            if np.linalg.norm(e - b) < 1e-3:              # sliver segment of a chamfer: no wall
+                continue
+            items.append(self._wall_item(k, b, e, p.params["z0"], p.params["height"], p.params["thickness"], len(items),
+                                         ref=p.params.get("ref")))
+            tangent.append((C[i], C[j]))
+        self.pending[k] = {"tangent": tangent, "arcs": arcs}
+        return items
+
+    def wall(self, k, p: Part):
+        if "path" in p.params:
+            return self.wall_path(k, p)
+        v = _V(self.bodies[k])
+        d = np.array(p.params["direction"], float)[:2]
+        d /= np.linalg.norm(d)
+        c = np.array(p.center)
+        L = float(np.ptp((v[:, :2] - c[:2]) @ d))
+        sid, bm = self._mat(k)
+        t = float(p.params["thickness"])
+        nrm = np.array([-d[1], d[0]])                   # rules B2/B4: reference line on the face away from the
+        gc = self.bodies[k].get("meta", {}).get("group_center")   # object's centre, thickness inward (left)
+        side = 1.0 if gc is None or np.dot(c[:2] - np.array(gc[:2]), nrm) >= 0 else -1.0
+        face = c[:2] + side * nrm * t / 2
+        b, e = face - d * L / 2, face + d * L / 2
+        if side > 0:                                     # material must be on the left of beg -> end
+            b, e = e, b
+        item = {"id": self._id(k), "begCoordinate": self._xy(b), "endCoordinate": self._xy(e),
+                "zCoordinate": self._z(v[:, 2].min()), "height": float(np.ptp(v[:, 2])), "thickness": t,
+                "structureType": "Basic", "referenceLineLocation": "Outside", "flipped": True}
+        if bm:
+            item["buildingMaterialId"] = bm
+        if sid:
+            item.update(referenceMaterial=self._ovr(sid), oppositeMaterial=self._ovr(sid),
+                        sideMaterial=self._ovr(sid))
+        return item
+
+    def column(self, k, p: Part):
+        v = _V(self.bodies[k])
+        if "box" in p.params:                                   # virtual column (e.g. a foot under a plate)
+            v = np.array(p.params["box"])
+        c = (v.min(0) + v.max(0)) / 2
+        rnd = p.params.get("section") == "circle"
+        _, bm = self._mat(k)
+        item = {"id": self._id(k), "coordinates": {**self._xy(c), "z": self._z(v[:, 2].min())},
+                "height": float(np.ptp(v[:, 2])), "circleBased": rnd}
+        if rnd:
+            item.update(width=float(p.params["diameter"]), depth=float(p.params["diameter"]))
+        else:
+            item.update(width=float(np.ptp(v[:, 0])), depth=float(np.ptp(v[:, 1])))
+        if bm:
+            item["buildingMaterialId"] = bm
+        return item
+
+    def shell(self, k, p: Part):
+        """Extruded Shell. Orientation (probed live AC30): with shapePlaneTilt pi/2 a profile point (px, py) lands at
+        base (0, -px, py), the extrusion runs along base +x, the thickness goes to base +z."""
+        f = p.params["frame"]
+        u, n, Zv = np.array(f["u"]), np.array(f["n"]), np.array([0.0, 0, 1])
+        ou, ow = f["origin_uw"]
+        sid, bm = self._mat(k)
+        vec = lambda a: {"x": float(a[0]), "y": float(a[1]), "z": float(a[2])}
+        item = {"id": self._id(k), "shellClass": "Extruded", "structureType": "Basic",
+                "thickness": float(p.params["thickness"]), "shapePlaneTilt": np.pi / 2,
+                "begPlaneTilt": np.pi / 2, "endPlaneTilt": np.pi / 2}
+        if p.params["kind"] == "board":                      # flat board in the (u, Z) plane, thickness along n
+            W, H = p.params["width"], p.params["height"]
+            O = u * (ou - W / 2) + Zv * (ow - H / 2) + n * f["nmin"]
+            item.update(basePlane={"origin": vec(O + self.shift), "xAxis": vec(Zv), "yAxis": vec(-u), "zAxis": vec(n)},
+                        extrusionVector={"x": float(H), "y": 0.0, "z": 0.0},
+                        profile={"coordinates": [{"x": 0.0, "y": 0.0}, {"x": float(W), "y": 0.0}]})
+            self.pending[k] = {"board": (W, H)}
+        else:                                                # band: profile in (u, Z), extruded along +n
+            O = u * ou + Zv * ow + n * f["nmin"]
+            sq = p.params["side_square"]
+            item.update(basePlane={"origin": vec(O + self.shift), "xAxis": vec(-n), "yAxis": vec(-u), "zAxis": vec(Zv)},
+                        extrusionVector={"x": -float(f["ext"]), "y": 0.0, "z": 0.0},
+                        profile={"coordinates": [{"x": float(x), "y": float(y)} for x, y in sq],
+                                 "closed": bool(p.params["closed"])})
+        if bm:
+            item["buildingMaterialId"] = bm
+        if sid:                                          # CreateShells takes no surfaces: set in pass 2
+            self.pending.setdefault(k, {})["shell_surface"] = sid
+        return item
+
+    def beam(self, k, p: Part):
+        v = _V(self.bodies[k])
+        a = np.array(p.params.get("axis") or p.axes[2], float)[:2]
+        a /= np.linalg.norm(a)
+        c = np.array(p.center)
+        L = float(np.ptp((v[:, :2] - c[:2]) @ a))
+        rnd = p.params.get("section") == "circle"
+        sid, bm = self._mat(k)
+        perp = np.array([-a[1], a[0]])
+        w = float(p.params["diameter"]) if rnd else float(np.ptp(v[:, :2] @ perp))
+        h = float(p.params["diameter"]) if rnd else float(np.ptp(v[:, 2]))
+        item = {"id": self._id(k), "begCoordinate": self._xy(c[:2] - a * L / 2),
+                "endCoordinate": self._xy(c[:2] + a * L / 2), "zCoordinate": self._z(c[2]),
+                "anchorPoint": "Center", "width": w, "height": h, "circleBased": rnd}
+        if bm:
+            item["buildingMaterialId"] = bm
+            seg = {"segmentIndex": 0, "geometry": {"structureType": "Basic", "buildingMaterialId": bm}}
+            if sid:
+                for key in ("topMaterial", "bottomMaterial", "leftMaterial", "rightMaterial", "endsMaterial"):
+                    seg[key] = self._ovr(sid)
+            item["segments"] = [seg]
+        return item
+
+    def morph(self, k, p: Part):
+        body = self.bodies[k]
+        v = _V(body) + self.shift
+        base = v.min(0)
+        polys = merge_coplanar(v, [q["vertexIds"] for q in body["polygons"]])
+        sid, bm = self._mat(k)
+        item = {"id": self._id(k), "basePoint": {"x": float(base[0]), "y": float(base[1]), "z": float(base[2])},
+                "body": {"vertices": [{"x": float(x), "y": float(y), "z": float(z)} for x, y, z in (v - base)],
+                         "polygons": [q if isinstance(q, dict) else {"vertexIds": q} for q in polys]}}
+        if sid:
+            item["surfaceId"] = sid
+            for q in item["body"]["polygons"]:     # element surfaceId loses to the building material's surface;
+                q["surfaceId"] = sid               # per-face surfaces take precedence (seen live, AC30)
+        if bm:
+            item["buildingMaterialId"] = bm
+        return item
+
+    # ---------------------------------------------------------------- run
+    COMMANDS = {"SLAB": ("CreateSlabs", "slabsData"), "WALL": ("CreateWalls", "wallsData"),
+                "COLUMN": ("CreateColumns", "columnsData"), "BEAM": ("CreateBeams", "beamsData"),
+                "SHELL": ("CreateShells", "shellsData"), "MORPH": ("CreateMorphs", "morphsData")}
+
+    def build(self) -> dict[str, list[tuple[int, dict]]]:
+        """Pass 1 payloads: every part as its simple (square) native element."""
+        self.prepare_attributes()
+        self.pending: dict[int, dict] = {}
+        items: dict[str, list[tuple[int, dict]]] = {t: [] for t in self.COMMANDS}
+        for k, p in enumerate(self.parts):
+            if p.tool in items:
+                out = getattr(self, p.tool.lower())(k, p)
+                for it in (out if isinstance(out, list) else [out]):
+                    items[p.tool].append((k, it))
+        return items
+
+    def run(self) -> dict:
+        items = self.build()
+        created: dict[int, list[str]] = {}
+        failed: list[dict] = []
+        for tool, lst in items.items():
+            if not lst or self.dry:
+                continue
+            cmd, key = self.COMMANDS[tool]
+            for start in range(0, len(lst), 50):
+                chunk = lst[start:start + 50]
+                try:
+                    r = self.ac.call(cmd, {key: [it for _, it in chunk]})
+                except Exception as e:                   # keep going: one bad command must not orphan the rest
+                    failed += [{"part": k, "tool": tool, "id": it.get("id"), "error": str(e)[:300]} for k, it in chunk]
+                    continue
+                for (k, it), res in zip(chunk, r.get("elements", [])):
+                    if not (isinstance(res, dict) and "elementId" in res) and tool == "SLAB" and it.get("holes"):
+                        it2 = {kk: vv for kk, vv in it.items() if kk != "holes"}   # hole touching the edge: retry
+                        try:
+                            res = self.ac.call(cmd, {key: [it2]})["elements"][0]
+                            self.log.append({"part": k, "note": "slab hole touches the outline: dropped"})
+                            self.parts[k].params["revise"] = [dict(o, loops=o["loops"][:1])
+                                                             for o in self.parts[k].params.get("revise", [])]
+                        except Exception:
+                            pass
+                    if isinstance(res, dict) and "elementId" in res:
+                        created.setdefault(k, []).append(res["elementId"]["guid"])
+                    else:
+                        failed.append({"part": k, "tool": tool, "id": it.get("id"), "error": res})
+        revised = [] if self.dry else self.revise(created)
+        groups = []
+        if not self.dry:
+            for gi, g in enumerate(self.data.get("groups") or []):
+                ids = [{"elementId": {"guid": gd}} for k in g for gd in created.get(k, [])]
+                if len(ids) >= 2:
+                    try:                                 # e.g. 4001 while the user is mid-command: keep the run
+                        r = self.ac.call("CreateGroups", {"elementGroups": [{"elements": ids}]})
+                    except Exception as e:
+                        r = {"error": str(e)[:200]}
+                        self.log.append({"group": gi, "note": "group not created", "error": r["error"]})
+                    groups.append({"object": gi, "elements": len(ids), "result": r})
+        source = {k: self.bodies[k].get("meta", {}).get("src", k) for k in created}
+        return {"created": sum(len(v) for v in created.values()), "failed": failed, "revised": revised,
+                "source": source,
+                "groups": groups, "shift": self.shift.tolist(),
+                "items": {t: len(v) for t, v in items.items()}, "log": self.log, "guids": created}
+
+    # ---------------------------------------------------------------- pass 2: revise
+    def _try(self, cmd, params):
+        try:
+            r = self.ac.call(cmd, params)
+            res = (r.get("executionResults") or r.get("elements") or [{}])
+            bad = [x for x in res if isinstance(x, dict) and x.get("success") is False or "error" in (x or {})]
+            return (not bad), (bad[0] if bad else r)
+        except Exception as e:                         # a revision that fails leaves the square element in place
+            return False, str(e)[:300]
+
+    @staticmethod
+    def _closed_poly(points, arcs, origin, xy):
+        pts = [xy(np.array(q) + origin) for q in points]
+        m = len(pts)
+        return pts + [pts[0]], [{"begIndex": a["begIndex"], "endIndex": a["endIndex"] if a["endIndex"] else m,
+                                 "arcAngle": a["arcAngle"]} for a in arcs]
+
+    def revise(self, created: dict[int, list[str]]) -> list[dict]:
+        out = []
+        for k, p in enumerate(self.parts):
+            guids = created.get(k)
+            sid = self.pending.get(k, {}).get("shell_surface")
+            if guids and sid:
+                ok, info = self._try("ModifyShells", {"shellsWithDetails": [{"elementId": {"guid": guids[0]},
+                                     "topMaterial": self._ovr(sid), "sideMaterial": self._ovr(sid),
+                                     "bottomMaterial": self._ovr(sid)}]})
+                out.append({"part": k, "op": "shell_surface", "ok": ok, **({} if ok else {"error": info})})
+            if guids is None and any(o["op"] == "wall_arcs" for o in p.params.get("revise", [])):
+                guids = created.setdefault(k, [])          # a path that is only arcs has no pass-1 wall
+            for op in p.params.get("revise", []) if guids is not None else []:
+                fn = getattr(self, "_rev_" + op["op"])
+                ok, info = fn(k, p, op, guids)
+                out.append({"part": k, "op": op["op"], "ok": ok, **({} if ok else {"error": info})})
+        return out
+
+    def _rev_slab_arcs(self, k, p, op, guids):
+        o = np.array(op["origin"])
+        loops = op["loops"]
+        outline, arcs = self._closed_poly(loops[0]["points"], loops[0]["arcs"], o, self._xy)
+        item = {"elementId": {"guid": guids[0]}, "polygonOutline": outline, "polygonArcs": arcs}
+        if len(loops) > 1:
+            item["holes"] = [dict(zip(("polygonOutline", "polygonArcs"),
+                                      self._closed_poly(h["points"], h["arcs"], o, self._xy))) for h in loops[1:]]
+        return self._try("ModifySlabs", {"slabsWithDetails": [item]})
+
+    def _rev_wall_arcs(self, k, p, op, guids):
+        d = self.pending[k]
+        mods = [{"elementId": {"guid": g}, "begCoordinate": self._xy(b), "endCoordinate": self._xy(e)}
+                for g, (b, e) in zip(guids, d["tangent"])]
+        ok, info = self._try("ModifyWalls", {"wallsWithDetails": mods}) if mods else (True, None)
+        if not ok:
+            return ok, info
+        arcs = []
+        for n, (b, e, ang) in enumerate(d["arcs"]):
+            flip = True
+            if ang < 0:                                  # wall arcAngle is stored positive (CCW from beg to end):
+                b, e, ang, flip = e, b, -ang, False      # a clockwise arc is the same arc drawn end -> beg
+            it = self._wall_item(k, b, e, p.params["z0"], p.params["height"], p.params["thickness"], 50 + n,
+                                 ref=p.params.get("ref"), flipped=flip)
+            it["arcAngle"] = float(ang)
+            arcs.append(it)
+        if not arcs:
+            return True, None
+        try:
+            r = self.ac.call("CreateWalls", {"wallsData": arcs})
+        except Exception as e:
+            return False, str(e)[:300]
+        new = [x["elementId"]["guid"] for x in r.get("elements", []) if isinstance(x, dict) and "elementId" in x]
+        guids.extend(new)                                # arc walls join the object's group
+        return len(new) == len(arcs), r if len(new) != len(arcs) else None
+
+    def _rev_openings(self, k, p, op, guids):
+        """Each cut-out -> an Opening in the slab (Opening tool), placed at its centre on the slab top."""
+        from shapely.geometry import Polygon
+        top = self._z(p.params["top"] if "src" in self.bodies[k].get("meta", {}) else _V(self.bodies[k])[:, 2].max())
+        data, made = [], []
+        for o in op["openings"]:
+            q = Polygon(o["loop"])
+            x0, y0, x1, y1 = q.bounds
+            rnd = o.get("round", False)
+            ext = {"shapeType": "Circular" if rnd else "Rectangular", "linkedStatus": "NotLinked",
+                   "width": float(x1 - x0), "height": float(y1 - y0), "anchor": "Center", "limitType": "Infinite"}
+            if rnd:
+                ext.update(linkedStatus="Linked", height=float(x1 - x0))
+            c = q.centroid
+            data.append({"parentElementId": {"guid": guids[0]},
+                         "point": {**self._xy((c.x, c.y)), "z": top}, "extrusionParameters": ext})
+        try:
+            r = self.ac.call("PlaceOpenings", {"openingsData": data})
+        except Exception as e:
+            return False, str(e)[:300]
+        res = r.get("elements") or r.get("openings") or []
+        new = [x["elementId"]["guid"] for x in res if isinstance(x, dict) and "elementId" in x]
+        guids.extend(new)
+        return len(new) == len(data), (None if len(new) == len(data) else r)
+
+    def _rev_wall_openings(self, k, p, op, guids):
+        """Rule A14: cut-outs in a board Wall -> Opening tool. On a Wall the Opening extrudes perpendicular to the
+        wall, x along it, y up (probed AC30), so a circle centred above the top edge cuts a curved notch."""
+        data = []
+        for o in op["openings"]:
+            x, y, z = o["point"]
+            best = None
+            for g in guids:                                  # the wall segment that holds the point
+                b = self.ac.call("Get3DBoundingBoxes", {"elements": [{"elementId": {"guid": g}}]})
+                bb = b["boundingBoxes3D"][0].get("boundingBox3D")
+                if not bb:
+                    continue
+                X, Y = x + self.shift[0], y + self.shift[1]
+                dd = max(bb["xMin"] - X, X - bb["xMax"], 0) + max(bb["yMin"] - Y, Y - bb["yMax"], 0)
+                if best is None or dd < best[0]:
+                    best = (dd, g)
+            if best is None:
+                return False, "no host wall"
+            ext = {"shapeType": o["shape"], "linkedStatus": "Linked" if o["shape"] == "Circular" else "NotLinked",
+                   "width": float(o["width"]), "height": float(o["height"]), "anchor": "Center",
+                   "limitType": "Infinite"}
+            data.append({"parentElementId": {"guid": best[1]}, "point": {**self._xy((x, y)), "z": self._z(z)},
+                         "extrusionParameters": ext})
+        try:
+            r = self.ac.call("PlaceOpenings", {"openingsData": data})
+        except Exception as e:
+            return False, str(e)[:300]
+        new = [x["elementId"]["guid"] for x in r.get("elements", []) if isinstance(x, dict) and "elementId" in x]
+        guids.extend(new)
+        return len(new) == len(data), (None if len(new) == len(data) else r)
+
+    def _rev_shell_contour(self, k, p, op, guids):
+        W, H = self.pending[k]["board"]
+        lp = op["loops"][0]
+        pts = [{"x": float(y + H / 2), "y": float(-(x + W / 2))} for x, y in lp["points"]]   # (s, h) -> (h, -s)
+        arcs = [{"begIndex": a["begIndex"], "endIndex": a["endIndex"], "arcAngle": a["arcAngle"]} for a in lp["arcs"]]
+        return self._try("ModifyShells", {"shellsWithDetails": [{"elementId": {"guid": guids[0]},
+                                                                 "contour": {"coordinates": pts, "arcs": arcs}}]})
+
+    def _bbox_err(self, k, guid):
+        b = self.ac.call("Get3DBoundingBoxes", {"elements": [{"elementId": {"guid": guid}}]})["boundingBoxes3D"][0]
+        b = b.get("boundingBox3D")
+        if not b:
+            return 1e9
+        v = _V(self.bodies[k]) + self.shift
+        return max(np.abs(np.array([b["xMin"], b["yMin"], b["zMin"]]) - v.min(0)).max(),
+                   np.abs(np.array([b["xMax"], b["yMax"], b["zMax"]]) - v.max(0)).max())
+
+    def _rev_shell_profile(self, k, p, op, guids):
+        """The shell thickness grows to one side of the profile: draw it on the face that keeps it inside the part."""
+        best = None
+        for side in (p.params["side"], p.params["side_b"]):
+            prof = {"coordinates": [{"x": float(x), "y": float(y)} for x, y in side["points"]],
+                    "arcs": side["arcs"], "closed": bool(p.params["closed"])}
+            ok, info = self._try("ModifyShells", {"shellsWithDetails": [{"elementId": {"guid": guids[0]},
+                                                                         "profile": prof}]})
+            err = self._bbox_err(k, guids[0]) if ok else 1e9
+            if best is None or err < best[0]:
+                best = (err, prof, ok, info)
+            if err < 1e-3:
+                return True, None
+        if best[2]:
+            self._try("ModifyShells", {"shellsWithDetails": [{"elementId": {"guid": guids[0]}, "profile": best[1]}]})
+        return best[2], best[3]
+
+    def _rev_profile(self, k, p, op, guids):
+        """Last resort (user rule): a new Profile Manager profile, then the column / beam takes it."""
+        sid, bm = self._mat(k)
+        contours = [{"polygonCoordinates": [{"x": float(x), "y": float(y)} for x, y in lp["points"]],
+                     "polygonArcs": lp["arcs"]} for lp in op["loops"]]
+        skin = {"contours": contours}
+        if bm:
+            skin["buildingMaterialId"] = {"attributeId": bm}
+        if sid:
+            skin["surfaceId"] = {"attributeId": sid}
+        name = f"N3DR {self.prefix} {op['elem']} {k:03d}"
+        try:
+            r = self.ac.call("CreateProfiles", {"profileDataArray": [{
+                "name": name, "coluType": op["elem"] == "column", "beamType": op["elem"] == "beam",
+                "wallType": False, "newSkins": [skin]}], "overwriteExisting": True})
+            pid = r["attributeIds"][0]["attributeId"]
+        except Exception as e:
+            return False, str(e)[:300]
+        cmd, key = ("ModifyColumns", "columnsWithDetails") if op["elem"] == "column" else ("ModifyBeams", "beamsWithDetails")
+        return self._try(cmd, {key: [{"elementId": {"guid": guids[0]}, "profileId": pid}]})
+
+
+def merge_coplanar(v: np.ndarray, faces: list[list[int]], ang=1e-4, dist=1e-5) -> list[list[int]]:
+    """Merge connected coplanar triangles into one polygon per planar region (when it has one simple boundary),
+    keeping the triangles' winding. Render meshes otherwise draw every triangle edge in sections and 3D."""
+    def normal(f):
+        n = np.zeros(3)
+        for a, b in zip(f, f[1:] + f[:1]):
+            n += np.cross(v[a], v[b])
+        ln = np.linalg.norm(n)
+        return n / ln if ln > 1e-15 else None
+
+    N = [normal(f) for f in faces]
+    edge_faces: dict[tuple, list[int]] = {}
+    for i, f in enumerate(faces):
+        for a, b in zip(f, f[1:] + f[:1]):
+            edge_faces.setdefault((min(a, b), max(a, b)), []).append(i)
+    seen, out = set(), []
+    for i in range(len(faces)):
+        if i in seen:
+            continue
+        if N[i] is None:
+            seen.add(i)
+            continue
+        region, stack = [], [i]
+        seen.add(i)
+        d0 = float(N[i] @ v[faces[i][0]])
+        while stack:
+            j = stack.pop()
+            region.append(j)
+            f = faces[j]
+            for a, b in zip(f, f[1:] + f[:1]):
+                for nb in edge_faces[(min(a, b), max(a, b))]:
+                    if nb in seen or N[nb] is None:
+                        continue
+                    if 1 - float(N[nb] @ N[i]) < ang and abs(float(N[i] @ v[faces[nb][0]]) - d0) < dist:
+                        seen.add(nb)
+                        stack.append(nb)
+        if len(region) == 1:
+            out.append(faces[i])
+            continue
+        # directed boundary edges of the region (an interior edge appears in both directions)
+        directed = {}
+        for j in region:
+            f = faces[j]
+            for a, b in zip(f, f[1:] + f[:1]):
+                directed[(a, b)] = True
+        pairs = [(a, b) for (a, b) in directed if (b, a) not in directed]
+        bnd = dict(pairs)
+        loops, ok = [], len(bnd) >= 3 and len(bnd) == len(pairs)   # no pinched vertices
+        todo = set(bnd)
+        while ok and todo:
+            start = todo.pop()
+            loop, cur = [start], bnd[start]
+            while cur != start:
+                if cur not in todo:
+                    ok = False
+                    break
+                todo.discard(cur)
+                loop.append(cur)
+                cur = bnd[cur]
+            loops.append(loop)
+        if ok:
+            # outer loop = largest area (projected on the region normal); the rest are holes, which already run
+            # the opposite way (clockwise from outside) because they follow the triangles' winding
+            n = N[i]
+            loops.sort(key=lambda lp: -abs(_loop_area(v, lp, n)))
+            # collinear points kept: neighbours may share them (no T-junctions)
+            out.append({"vertexIds": loops[0], "holes": [{"vertexIds": h} for h in loops[1:]]} if loops[1:]
+                       else loops[0])
+        else:
+            out.extend(faces[j] for j in region)
+    return out
+
+
+def _loop_area(v, loop, n):
+    s = np.zeros(3)
+    for a, b in zip(loop, loop[1:] + loop[:1]):
+        s += np.cross(v[a], v[b])
+    return 0.5 * float(s @ n)

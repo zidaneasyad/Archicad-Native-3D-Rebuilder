@@ -1,0 +1,259 @@
+{
+ "rows": [
+  {
+   "id": "N3DR-CABINET-G00-088-05",
+   "type": "Slab",
+   "rules": "G0 B3 B5 B1",
+   "what": "board (silhouette)",
+   "settings": "ref Top, t20",
+   "outside_mm": 2.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-289-01",
+   "type": "Slab",
+   "rules": "G0 B3 B5 B1",
+   "what": "board (silhouette)",
+   "settings": "ref Top, t18",
+   "outside_mm": 1.8,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-192-01-00",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-192-01-50",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-192-01-51",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.1,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-194-01-00",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.5,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-194-01-50",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.9,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-194-01-51",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 1.0,
+   "ok": true
+  },
+  {
+   "id": "OP - 020",
+   "type": "Opening",
+   "rules": "A14",
+   "what": "cut-out (finger pull)",
+   "settings": "Circular 215, cuts host True",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-196-01-00",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.5,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-196-01-50",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.9,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-196-01-51",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 1.0,
+   "ok": true
+  },
+  {
+   "id": "OP - 021",
+   "type": "Opening",
+   "rules": "A14",
+   "what": "cut-out (finger pull)",
+   "settings": "Circular 215, cuts host True",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-198-01-00",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.5,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-198-01-50",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.9,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-198-01-51",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 1.0,
+   "ok": true
+  },
+  {
+   "id": "OP - 022",
+   "type": "Opening",
+   "rules": "A14",
+   "what": "cut-out (finger pull)",
+   "settings": "Circular 215, cuts host True",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-243-01-00",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-243-01-01",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-243-01-50",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-243-01-51",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.4,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-288-01-00",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.5,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-288-01-50",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.4,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-288-01-51",
+   "type": "Wall",
+   "rules": "G0 B3 B5 B2",
+   "what": "board (silhouette)",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 1.1,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-088-01",
+   "type": "Column",
+   "rules": "G0 A13",
+   "what": "leg 45x44x58 (splay / taper simplified)",
+   "settings": "-",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-088-02",
+   "type": "Column",
+   "rules": "G0 A13",
+   "what": "leg 44x44x58 (splay / taper simplified)",
+   "settings": "-",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-088-03",
+   "type": "Column",
+   "rules": "G0 A13",
+   "what": "leg 44x44x58 (splay / taper simplified)",
+   "settings": "-",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-CABINET-G00-088-04",
+   "type": "Column",
+   "rules": "G0 A13",
+   "what": "leg 44x45x58 (splay / taper simplified)",
+   "settings": "-",
+   "outside_mm": 0.0,
+   "ok": true
+  }
+ ],
+ "clash": [],
+ "pass": 28,
+ "total": 28
+}

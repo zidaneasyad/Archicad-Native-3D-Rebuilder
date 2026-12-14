@@ -1,0 +1,45 @@
+# Semantic gaps (log as found: what was asked / what the API can do / workaround)
+
+1. **No native "board / panel / joinery" tool in Archicad.** Asked: rebuild a cabinet with native tools.
+   Available: Wall, Slab, Column, Beam, Shell, Morph (all building-element semantics, IFC exports IfcWall/IfcSlab…).
+   Workaround: Wall for vertical boards, Slab for horizontal boards + classification/IFC type overridden to
+   furniture, own layer, Group per object. Flag in every report. (Classification override not yet written: TODO M1.)
+2. **Slabs cannot tilt or slope** (known, see vault gap note). Tilted boards -> Morph, or single-plane Roof (flagged).
+3. **Morph solid operations are destructive** (`CreateSolidOperations` replaces target + operator); SEO links
+   (`CreateSolidElementLinks`) keep them editable. Prefer SEO for cut-outs.
+4. **No edge radius / bullnose on Wall or Slab** (2026-12-14, MSQM file). Most Rhino boards are 6 planar + 2 curved
+   faces (radiused edges). Workaround: a part filling >= 90 % of its bounding box is rebuilt as the box, flagged
+   "simplified" in the plan. The radius is lost in sections at 1:5 / 1:10.
+5. **`CreateSurfaces` with only `surfaceColor` renders black** in the AC30 3D window: ambient/diffuse reflection
+   default to 0. Always send ambientReflection / diffuseReflection (writer `surface_data`).
+6. **Morph element `surfaceId` loses to its Building Material's surface.** Seen live AC30: a Morph with both showed
+   the Plywood surface. Workaround: set `surfaceId` on every Morph polygon (per-face wins).
+7. ~~CreateColumns has no surface override~~ Corrected: column surfaces sit on `segments[].extrusionSurfaceMaterial /
+   endsMaterial` (Create/ModifyColumns). Writer still to use it.
+8. **Rhino texture paths are the last saver's (often a Mac `/Users/<name>/enzyme apd Dropbox/...`).** Re-rooted on the
+   local Dropbox; if the folder is not synced the surface colour falls back to a keyword tone. Textures not imported
+   yet (user decision 2026-12-14: skip until Dropbox is synced).
+9. **No wall profile through the API.** `CreateWalls`/`ModifyWalls` take profileType Normal/Slanted/Trapez only.
+   Workaround: elevation-rounded parts become an Extruded Shell (user method), not a profiled wall.
+   **Correction 2026-12-14:** `CreateWalls` *does* take `structureType: Profile` + `profileId` (a complex-profile wall);
+   only `ModifyWalls` cannot. A profile wall must be created with its profile, not revised into one.
+10. **Wall `arcAngle` is stored positive** (CCW from beg to end); a negative value is drawn on the wrong side.
+    Workaround: clockwise arc -> swap beg/end, send |angle|. Polygon arcs (slab, shell, profile) do honour the sign.
+11. **`CreateShells` takes no surface overrides** (top/side/bottomMaterial refused); `ModifyShells` does -> pass 2.
+12. **Shell orientation** (probed AC30): shapePlaneTilt pi/2 -> profile (px, py) lands at base (0, -px, py), extrusion
+    along base +x, clip contour in base XY seen along base z. Thickness grows outward from a closed profile:
+    the writer draws the profile on whichever face keeps the 3D box inside the source.
+13. **A slab hole that touches the outline is refused** ("Failed to create new Slab"). Writer retries without it, logs it.
+14. **Points closer than ~1 um make Archicad refuse a shell profile** (zero-length edge). Dedupe at 0.1 mm.
+15. **Archicad refuses writes while the user is mid-command** (code 4001 "ongoing user input"). Seen on CreateShells,
+    CreateGroups and every pass-2 Modify. Pass 2 then silently keeps the square elements. The writer now logs a
+    refused group and always writes its result; re-run when Archicad is idle (a delete is a cheap busy test).
+16. **New Openings get Archicad's automatic ID** ("OP - nnn"), not the rebuild's ID. Track them by GUID (stored
+    with their host slab), never by ID prefix.
+17. **Furniture as Wall/Slab/Opening is still a semantic stretch** (IFC: IfcWall/IfcSlab/IfcOpeningElement).
+    Classification override to furniture/joinery still to do (gap 1).
+18. **Profile walls put the profile on the opposite side to Basic walls** (probed AC30, 2026-12-14). Profile y = height
+    above the wall base; profile x = distance from the reference line, landing RIGHT of beg->end when `flipped: true`
+    (a Basic wall's thickness goes LEFT). Coordinates are absolute: an offset profile stays offset.
+    Stone edges #54/#55: an open edge band, constant 25 x 38 mm nosing section along a plan path (straight + R50 arc).
+    `boards.sweep()` finds path + width; the vertical section cut still returns no ring (unfinished, not wired in).

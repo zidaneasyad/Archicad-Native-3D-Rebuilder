@@ -1,0 +1,1113 @@
+{
+ "rows": [
+  {
+   "id": "N3DR-N3DR-MKC-G00-181",
+   "type": "Slab",
+   "rules": "- B1",
+   "what": "Z-prism with shaped outline",
+   "settings": "ref Top, t32",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-182",
+   "type": "Slab",
+   "rules": "A1 B1",
+   "what": "horizontal board",
+   "settings": "ref Top, t32",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-183",
+   "type": "Slab",
+   "rules": "A1 B1",
+   "what": "horizontal board",
+   "settings": "ref Top, t32",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-186",
+   "type": "Slab",
+   "rules": "A1 B1",
+   "what": "horizontal board",
+   "settings": "ref Top, t32",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-187",
+   "type": "Slab",
+   "rules": "A1 B1",
+   "what": "horizontal board",
+   "settings": "ref Top, t32",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-195-04",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass bottom (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-195-05",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass top (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-264-04",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass bottom (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-264-05",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass top (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-268-04",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass bottom (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-268-05",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass top (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-399-04",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass bottom (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-399-05",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass top (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-466-04",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass bottom (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-466-05",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass top (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-597-04",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass bottom (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-597-05",
+   "type": "Slab",
+   "rules": "A18 D1 D3 B1",
+   "what": "carcass top (A18)",
+   "settings": "ref Top, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-002-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-008-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-014-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-020-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-026-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-032-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-038-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-044-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-050-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-056-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-062-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-068-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-074-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-080-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-086-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-092-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-098-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-104-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-110-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-116-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-122-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-128-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-134-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-140-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-146-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-152-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-158-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-164-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-170-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-176-01-00",
+   "type": "Wall",
+   "rules": "A19 A7 B2",
+   "what": "handle bar (A19: one bar, standoffs / ends dropp",
+   "settings": "Outside, flipped True, t17",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-189-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 10 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t10",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-190-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 10 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t10",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-191-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 10 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t10",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-192-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 10 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t10",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-193-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 10 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t10",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-194-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 10 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t10",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-195-01-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-195-02-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-195-03-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass back (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-258-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-259-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-260-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-261-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-262-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-263-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-264-01-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-264-02-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-264-03-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass back (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-265-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 16 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-266-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 16 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-267-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 16 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t16",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-268-01-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-268-02-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-268-03-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass back (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-393-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-394-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-395-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-396-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-397-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-398-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-399-01-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-399-02-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-399-03-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass back (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-463-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 10 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t10",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-464-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 10 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t10",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-465-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 10 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t10",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-466-01-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-466-02-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-466-03-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass back (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-591-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-592-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-593-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-594-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-595-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-596-01-00",
+   "type": "Wall",
+   "rules": "A17 A1 B2",
+   "what": "panel 12 mm (A17: one board, grooves / slats dro",
+   "settings": "Outside, flipped True, t12",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-597-01-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-597-02-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass end (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  },
+  {
+   "id": "N3DR-N3DR-MKC-G00-597-03-00",
+   "type": "Wall",
+   "rules": "A18 D1 D3 B2",
+   "what": "carcass back (A18)",
+   "settings": "Outside, flipped True, t18",
+   "outside_mm": 0.0,
+   "ok": true
+  }
+ ],
+ "clash": [
+  [
+   "N3DR-N3DR-MKC-G00-195-04",
+   "N3DR-N3DR-MKC-G00-189-01-00",
+   "2686 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-04",
+   "N3DR-N3DR-MKC-G00-190-01-00",
+   "2746 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-04",
+   "N3DR-N3DR-MKC-G00-191-01-00",
+   "2746 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-04",
+   "N3DR-N3DR-MKC-G00-192-01-00",
+   "2746 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-04",
+   "N3DR-N3DR-MKC-G00-193-01-00",
+   "2746 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-04",
+   "N3DR-N3DR-MKC-G00-194-01-00",
+   "2726 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-05",
+   "N3DR-N3DR-MKC-G00-189-01-00",
+   "2686 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-05",
+   "N3DR-N3DR-MKC-G00-190-01-00",
+   "2746 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-05",
+   "N3DR-N3DR-MKC-G00-191-01-00",
+   "2746 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-05",
+   "N3DR-N3DR-MKC-G00-192-01-00",
+   "2746 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-05",
+   "N3DR-N3DR-MKC-G00-193-01-00",
+   "2746 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-05",
+   "N3DR-N3DR-MKC-G00-194-01-00",
+   "2726 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-01-00",
+   "N3DR-N3DR-MKC-G00-189-01-00",
+   "60 mm2 x 913 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-195-01-00",
+   "N3DR-N3DR-MKC-G00-267-01-00",
+   "119 mm2 x 911 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-04",
+   "N3DR-N3DR-MKC-G00-258-01-00",
+   "4008 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-04",
+   "N3DR-N3DR-MKC-G00-259-01-00",
+   "4103 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-04",
+   "N3DR-N3DR-MKC-G00-260-01-00",
+   "4103 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-04",
+   "N3DR-N3DR-MKC-G00-261-01-00",
+   "4103 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-04",
+   "N3DR-N3DR-MKC-G00-262-01-00",
+   "4103 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-04",
+   "N3DR-N3DR-MKC-G00-263-01-00",
+   "4085 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-05",
+   "N3DR-N3DR-MKC-G00-258-01-00",
+   "4008 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-05",
+   "N3DR-N3DR-MKC-G00-259-01-00",
+   "4103 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-05",
+   "N3DR-N3DR-MKC-G00-260-01-00",
+   "4103 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-05",
+   "N3DR-N3DR-MKC-G00-261-01-00",
+   "4103 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-05",
+   "N3DR-N3DR-MKC-G00-262-01-00",
+   "4103 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-05",
+   "N3DR-N3DR-MKC-G00-263-01-00",
+   "4085 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-264-01-00",
+   "N3DR-N3DR-MKC-G00-258-01-00",
+   "96 mm2 x 913 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-268-04",
+   "N3DR-N3DR-MKC-G00-267-01-00",
+   "8521 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-268-05",
+   "N3DR-N3DR-MKC-G00-267-01-00",
+   "8521 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-399-04",
+   "N3DR-N3DR-MKC-G00-393-01-00",
+   "2875 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-399-04",
+   "N3DR-N3DR-MKC-G00-395-01-00",
+   "2946 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-399-04",
+   "N3DR-N3DR-MKC-G00-397-01-00",
+   "2946 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-399-05",
+   "N3DR-N3DR-MKC-G00-394-01-00",
+   "2875 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-399-05",
+   "N3DR-N3DR-MKC-G00-396-01-00",
+   "2946 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-399-05",
+   "N3DR-N3DR-MKC-G00-398-01-00",
+   "2946 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-399-01-00",
+   "N3DR-N3DR-MKC-G00-393-01-00",
+   "71 mm2 x 527 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-399-01-00",
+   "N3DR-N3DR-MKC-G00-394-01-00",
+   "71 mm2 x 386 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-466-04",
+   "N3DR-N3DR-MKC-G00-463-01-00",
+   "2160 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-466-04",
+   "N3DR-N3DR-MKC-G00-464-01-00",
+   "2160 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-466-04",
+   "N3DR-N3DR-MKC-G00-465-01-00",
+   "2102 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-466-05",
+   "N3DR-N3DR-MKC-G00-463-01-00",
+   "2160 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-466-05",
+   "N3DR-N3DR-MKC-G00-464-01-00",
+   "2160 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-466-05",
+   "N3DR-N3DR-MKC-G00-465-01-00",
+   "2102 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-466-02-00",
+   "N3DR-N3DR-MKC-G00-465-01-00",
+   "58 mm2 x 913 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-597-04",
+   "N3DR-N3DR-MKC-G00-591-01-00",
+   "3408 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-597-04",
+   "N3DR-N3DR-MKC-G00-593-01-00",
+   "3408 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-597-04",
+   "N3DR-N3DR-MKC-G00-595-01-00",
+   "3408 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-597-05",
+   "N3DR-N3DR-MKC-G00-592-01-00",
+   "3408 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-597-05",
+   "N3DR-N3DR-MKC-G00-594-01-00",
+   "3408 mm2 x 18 mm"
+  ],
+  [
+   "N3DR-N3DR-MKC-G00-597-05",
+   "N3DR-N3DR-MKC-G00-596-01-00",
+   "3408 mm2 x 18 mm"
+  ]
+ ],
+ "pass": 95,
+ "total": 95
+}

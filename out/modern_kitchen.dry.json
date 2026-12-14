@@ -1,0 +1,22 @@
+{
+ "created": 0,
+ "failed": [],
+ "revised": [],
+ "source": {},
+ "groups": [],
+ "shift": [
+  22.486814498901367,
+  7.168902635574341,
+  -5.450287818908691
+ ],
+ "items": {
+  "SLAB": 17,
+  "WALL": 78,
+  "COLUMN": 0,
+  "BEAM": 0,
+  "SHELL": 0,
+  "MORPH": 0
+ },
+ "log": [],
+ "guids": {}
+}

@@ -1,0 +1,239 @@
+{
+ "rows": [
+  [
+   "N3DR-KITCHEN-G00-006",
+   "Slab",
+   "A1 B1",
+   "horizontal board",
+   "ref Top, t21",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-007",
+   "Slab",
+   "A1 B1",
+   "horizontal board",
+   "ref Top, t21",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-06",
+   "Slab",
+   "A3 D3 B1",
+   "bottom",
+   "ref Top, t18",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-11",
+   "Slab",
+   "A3 D3 B1",
+   "niche bottom",
+   "ref Top, t18",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-12",
+   "Slab",
+   "A3 D6 B1",
+   "niche top",
+   "ref Top, t18",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-011-01",
+   "Slab",
+   "D7 B1",
+   "worktop (edge bevel dropped)",
+   "ref Top, t30",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-008",
+   "Wall",
+   "A1 B2 B4",
+   "vertical board",
+   "Center, flipped True, t22",
+   0.0,
+   false
+  ],
+  [
+   "N3DR-KITCHEN-G00-009",
+   "Wall",
+   "A1 B2 B4",
+   "vertical board",
+   "Center, flipped True, t22",
+   0.0,
+   false
+  ],
+  [
+   "N3DR-KITCHEN-G00-010",
+   "Wall",
+   "A1 B2 B4",
+   "vertical board",
+   "Center, flipped True, t22",
+   0.0,
+   false
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-01-00",
+   "Wall",
+   "A3 D1 D3 B2",
+   "end panel (skin member 52 mm)",
+   "Outside, flipped True, t36",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-02-00",
+   "Wall",
+   "A3 D1 D4 B2",
+   "bay divider (stile 82 mm)",
+   "Outside, flipped True, t36",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-03-00",
+   "Wall",
+   "A3 D1 D4 B2",
+   "bay divider (stile 49 mm)",
+   "Outside, flipped True, t36",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-04-00",
+   "Wall",
+   "A3 D1 D3 B2",
+   "end panel (skin member 19 mm)",
+   "Outside, flipped True, t18",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-05-00",
+   "Wall",
+   "A3 D3 B2",
+   "back",
+   "Outside, flipped True, t18",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-07-00",
+   "Wall",
+   "A3 D3 B2",
+   "toe-kick, set back 28 mm",
+   "Outside, flipped True, t18",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-08-00",
+   "Wall",
+   "A3 D3 B2",
+   "niche back",
+   "Outside, flipped True, t18",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-09-00",
+   "Wall",
+   "A3 D6 B2",
+   "niche side",
+   "Outside, flipped True, t18",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-10-00",
+   "Wall",
+   "A3 D6 B2",
+   "niche side",
+   "Outside, flipped True, t18",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-13-00",
+   "Wall",
+   "A3 D6 B2",
+   "door in 264 mm recess (assumed from the skin",
+   "Outside, flipped True, t18",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-005-14-00",
+   "Wall",
+   "A3 D6 B2",
+   "door in 264 mm recess (assumed from the skin",
+   "Outside, flipped True, t18",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-011-02-00",
+   "Wall",
+   "D7 B2",
+   "upstand",
+   "Outside, flipped True, t34",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-000",
+   "Morph",
+   "A7",
+   "hardware-size part (all dims < tiny)",
+   "-",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-001",
+   "Morph",
+   "A7",
+   "hardware-size part (all dims < tiny)",
+   "-",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-002",
+   "Morph",
+   "A7",
+   "hardware-size part (all dims < tiny)",
+   "-",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-003",
+   "Morph",
+   "A7",
+   "hardware-size part (all dims < tiny)",
+   "-",
+   0.0,
+   "True"
+  ],
+  [
+   "N3DR-KITCHEN-G00-004",
+   "Morph",
+   "A7",
+   "hardware-size part (all dims < tiny)",
+   "-",
+   0.0,
+   "True"
+  ]
+ ],
+ "clash": []
+}
