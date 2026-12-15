@@ -403,14 +403,507 @@ def _concave(segs, thr=np.radians(10)):
     return out
 
 
-def outline(sil, min_feature=0.005):
-    """[{"outer": Loop, "holes": [Loop]}] in frame (u, v) metres."""
+# ------------------------------------------------------------------ fillet snap (L9 doubt applied to arcs)
+SNAP_LINE_MIN = 0.008      # a straight run this long is a real edge of the shape
+SNAP_AXIS_DEG = 1.0        # long lines within this of the frame axes are snapped onto them
+FILLET_MIN_R = 0.005       # below this a rounded corner is detail (L7): sharp corner
+SNAP_TURN_MIN = np.radians(3)
+SNAP_TURN_MAX = np.radians(150)
+
+
+def _dense_ring(coords, step=0.0005):
+    P = np.array(coords, float)
+    if np.allclose(P[0], P[-1]):
+        P = P[:-1]
+    Pn = np.roll(P, -1, axis=0)
+    return np.vstack([np.linspace(a, b, max(1, int(np.ceil(np.linalg.norm(b - a) / step))), endpoint=False)
+                      for a, b in zip(P, Pn)])
+
+
+def _seg_len(s):
+    if s["t"] == "line":
+        return float(np.linalg.norm(np.subtract(s["b"], s["a"])))
+    return abs(s["sweep"]) * s["r"]
+
+
+def _seg_dist(E, A, B):
+    AB = B - A
+    L2 = float(AB @ AB)
+    t = np.clip(((E - A) @ AB) / L2, 0, 1) if L2 > 1e-18 else np.zeros(len(E))
+    return np.linalg.norm(E - (A + t[:, None] * AB), axis=1)
+
+
+def _fillet_dist(E, X, d0, d1, th, r, w):
+    """Distance of points E to: line 0 (w back from the corner X) -> tangent fillet r (turn th) -> line 1."""
+    tl = r * np.tan(abs(th) / 2)
+    TA, TB = X - d0 * tl, X + d1 * tl
+    L = max(w, tl)
+    d = np.minimum(_seg_dist(E, X - d0 * L, TA), _seg_dist(E, TB, X + d1 * L))
+    if r > 0:
+        c = TA + np.array([-d0[1], d0[0]]) * np.sign(th) * r
+        a0 = np.arctan2(TA[1] - c[1], TA[0] - c[0])
+        rel = ((np.arctan2(E[:, 1] - c[1], E[:, 0] - c[0]) - a0) * np.sign(th)) % (2 * np.pi)
+        inside = rel <= abs(th)
+        da = np.abs(np.linalg.norm(E - c, axis=1) - r)
+        d = np.where(inside, np.minimum(d, da), d)
+    return d
+
+
+def _fillet_curve(X, d0, d1, th, r, w, step=0.0005):
+    """Polyline: along line 0 up to the tangent point, the tangent fillet of radius r, then along line 1 (w each way)."""
+    tl = r * np.tan(abs(th) / 2)
+    TA, TB = X - d0 * tl, X + d1 * tl
+    n0 = np.array([-d0[1], d0[0]]) * np.sign(th)
+    pts = [np.linspace(X - d0 * max(w, tl), TA, max(2, int(max(w, tl) / step)))]
+    if r > 0:
+        c = TA + n0 * r
+        a0 = np.arctan2(*(TA - c)[::-1])
+        t = a0 + np.linspace(0, th, max(3, int(abs(th) * r / step)))
+        pts.append(c + r * np.c_[np.cos(t), np.sin(t)])
+    pts.append(np.linspace(TB, X + d1 * max(w, tl), max(2, int(max(w, tl) / step))))
+    return np.vstack(pts), TA, TB
+
+
+def snap_loop(loop, ring, res=0.001):
+    """Fillet snap: between two long straight runs, whatever the fitter left (a short / long arc, chords, a step) is
+    replaced by ONE tangent fillet whose sweep is the exact turn between the two lines and whose radius is the best
+    fit to the mask contour (`ring`, same orientation as the loop), rounded to 1 mm; r < 5 mm -> sharp corner.
+    A middle line whose removal lets one fillet explain the whole corner is absorbed (a corner split in two partial
+    arcs). A corner the fillet cannot explain within max(2 mm, 2.5 px) keeps the fitter's segments.
+    Long lines within 1 deg of the frame axes are snapped onto them. Returns a new Loop."""
+    from scipy.spatial import cKDTree
+    segs = [dict(s) for s in loop["segs"]]
+    n = len(segs)
+    long = [i for i, s in enumerate(segs) if s["t"] == "line" and _seg_len(s) >= SNAP_LINE_MIN]
+    if len(long) < 2 or len(ring) < 8:
+        return loop
+    tol = max(0.002, 2.5 * res)
+    R = np.asarray(ring, float)
+    NR = len(R)
+    tree = cKDTree(R)
+    L = {}
+    for i in long:                                       # infinite lines (mid point, unit dir), axis-snapped
+        a, b = np.array(segs[i]["a"]), np.array(segs[i]["b"])
+        d = (b - a) / np.linalg.norm(b - a)
+        ang = np.degrees(np.arctan2(d[1], d[0]))
+        q = round(ang / 90.0) * 90.0
+        if abs(ang - q) <= SNAP_AXIS_DEG:
+            d = np.array([np.cos(np.radians(q)), np.sin(np.radians(q))])
+            d[np.abs(d) < 1e-12] = 0.0
+        L[i] = ((a + b) / 2, d, a, b)
+
+    def isect(i, j):
+        p0, d0 = L[i][0], L[i][1]
+        p1, d1 = L[j][0], L[j][1]
+        den = d0[0] * d1[1] - d0[1] * d1[0]
+        if abs(den) < 1e-9:
+            return None
+        t = ((p1[0] - p0[0]) * d1[1] - (p1[1] - p0[1]) * d1[0]) / den
+        return p0 + d0 * t
+
+    proj = lambda i, p: L[i][0] + L[i][1] * float((np.asarray(p) - L[i][0]) @ L[i][1])
+    turn = lambda i, j: float(np.arctan2(L[i][1][0] * L[j][1][1] - L[i][1][1] * L[j][1][0], L[i][1] @ L[j][1]))
+
+    def X_of(i, j):
+        return isect(i, j) if SNAP_TURN_MIN <= abs(turn(i, j)) <= SNAP_TURN_MAX else None
+
+    def span(i, lg):
+        k = lg.index(i)
+        pv, nx = lg[k - 1], lg[(k + 1) % len(lg)]
+        s0 = X_of(pv, i)
+        e0 = X_of(i, nx)
+        s0 = proj(i, L[i][2]) if s0 is None else s0
+        e0 = proj(i, L[i][3]) if e0 is None else e0
+        return float((e0 - s0) @ L[i][1])
+
+    def cap(i, j):
+        """Antiparallel long lines joined by a round end: one exact semicircle, r = half their spacing,
+        slid along the lines to fit the contour."""
+        d0 = L[i][1]
+        nl = np.array([-d0[1], d0[0]])
+        w = float((L[j][0] - L[i][0]) @ nl)
+        sg = np.sign(w)
+        r = abs(w) / 2
+        if r < FILLET_MIN_R / 2:
+            return None
+        Pe, Ps = np.asarray(segs[i]["b"]), np.asarray(segs[j]["a"])
+        ia, ib = int(tree.query(Pe)[1]), int(tree.query(Ps)[1])
+        kk = (ib - ia) % NR
+        if kk < 3 or kk > NR / 2:
+            return None
+        E = R[(ia + np.arange(kk + 1)) % NR]
+        base = proj(i, Pe)
+        reg_len = sum(_seg_len(segs[z]) for z in region(i, j))
+        if reg_len > 1.5 * np.pi * r + 0.004:             # the lines are not joined by a round end
+            return None
+        best = None
+        span_ = min(r, 0.005)
+        for sl in np.arange(-span_, span_ + 1e-9, 0.00025):
+            TA = base + d0 * sl
+            c = TA + sg * nl * r
+            TB = c + sg * nl * r
+            d = np.minimum(_seg_dist(E, TA - d0 * 0.004, TA), _seg_dist(E, TB, TB - d0 * 0.004))
+            rel = ((np.arctan2(E[:, 1] - c[1], E[:, 0] - c[0]) - np.arctan2(*(TA - c)[::-1])) * sg) % (2 * np.pi)
+            d = np.where(rel <= np.pi, np.minimum(d, np.abs(np.linalg.norm(E - c, axis=1) - r)), d)
+            sc = float(np.mean(d ** 2))
+            if best is None or sc < best[0]:
+                best = (sc, TA, c, float(d.max()))
+        _, TA, c, dmax = best
+        if dmax > tol:
+            return None
+        return {"mode": "fillet", "r": float(r), "TA": TA, "TB": c + sg * nl * r, "th": float(sg * np.pi)}
+
+    def region(i, j):
+        return [(i + 1 + q) % n for q in range((j - i - 1) % n)]
+
+    def fit(i, j, lg, allow_cap=True):
+        """Best tangent fillet at the corner of long lines i -> j, or None (keep the fitter's segments).
+        A corner the fitter left without an arc stays sharp when the sharp corner explains the contour within
+        tolerance; otherwise (or when it fitted an arc) r is fitted around the estimate from the corner gap."""
+        X = X_of(i, j)
+        si, sj = span(i, lg), span(j, lg)
+        if X is None and allow_cap and abs(turn(i, j)) > np.radians(170) and si > 0 and sj > 0:
+            return cap(i, j)
+        if X is None or si <= 0 or sj <= 0:
+            return None
+        d0, d1, th = L[i][1], L[j][1], turn(i, j)
+        tmax = 0.5 * min(si, sj)
+        rmax = tmax / np.tan(abs(th) / 2)
+        k_gap = 1 / np.cos(abs(th) / 2) - 1               # corner-to-arc-midpoint gap = r * k_gap
+        dX = float(tree.query(X)[0])
+        r_est = min(dX / max(k_gap, 1e-6), rmax)
+        tl_est = r_est * np.tan(abs(th) / 2)
+        w = min(0.95 * min(si, sj), max(1.5 * tl_est, tl_est + 0.004, 0.004))
+        ia, ib = int(tree.query(X - d0 * w)[1]), int(tree.query(X + d1 * w)[1])
+        kk = (ib - ia) % NR
+        if kk < 3 or kk > NR / 2:
+            return None
+        E = R[(ia + np.arange(kk + 1)) % NR]
+        had_arc = any(segs[q]["t"] == "arc" for q in region(i, j))
+        d_sharp = float(_fillet_dist(E, X, d0, d1, th, 0.0, w).max())
+        if not had_arc and d_sharp <= tol:
+            return {"mode": "sharp", "r": 0.0, "TA": X, "TB": X, "th": th}
+        rs = np.unique(np.round(np.clip(np.r_[np.linspace(0.5, 1.5, 41) * r_est], 0, rmax), 4))
+        best = None
+        for r in rs:
+            if r <= 0:
+                continue
+            dist = _fillet_dist(E, X, d0, d1, th, r, w)
+            sc = float(np.mean(dist ** 2))
+            if best is None or sc < best[0]:
+                best = (sc, r)
+        if best is None:
+            return None
+        r = min(round(best[1] * 1000) / 1000, rmax)
+        if r < FILLET_MIN_R:                             # detail below 5 mm: a sharp corner, if that explains it
+            r = 0.0
+        dmax = float(_fillet_dist(E, X, d0, d1, th, r, w).max())
+        if dmax > tol:
+            return None
+        tl = r * np.tan(abs(th) / 2)
+        return {"mode": "fillet" if r > 0 else "sharp", "r": float(r), "TA": X - d0 * tl, "TB": X + d1 * tl,
+                "th": th}
+
+    # absorb middle lines that are part of one rounded corner: a fitter split (an arc next to them) or chords /
+    # a zigzag much shorter than the two lines they join; up to 3 in a row, longest run first
+    changed = True
+    while changed and len(long) > 3:
+        changed = False
+        for k in range(len(long)):
+            for q in (3, 2, 1):
+                if len(long) - q < 3:
+                    continue
+                i = long[k]
+                mids = [long[(k + 1 + x) % len(long)] for x in range(q)]
+                j = long[(k + q + 1) % len(long)]
+                lim = 0.4 * min(_seg_len(segs[i]), _seg_len(segs[j]))
+                near_arc = any(segs[z]["t"] == "arc" for z in region(i, j))
+                if not all(_seg_len(segs[m]) < lim for m in mids) and not (q == 1 and near_arc):
+                    continue
+                lg = [x for x in long if x not in mids]
+                f = fit(i, j, lg, allow_cap=False)
+                if f is not None and (f["mode"] == "fillet" or q > 1 or not near_arc):
+                    long = lg
+                    changed = True
+                    break
+            if changed:
+                break
+    corners = []
+    for k, i in enumerate(long):
+        j = long[(k + 1) % len(long)]
+        reg = [(i + 1 + q) % n for q in range((j - i - 1) % n)]
+        c = {"i": i, "j": j, "reg": reg, "mode": "keep"}
+        f = fit(i, j, long)
+        if f is not None:
+            c.update(f)
+        corners.append(c)
+    if not any(c["mode"] != "keep" for c in corners):
+        return loop
+    cin = {c["j"]: c for c in corners}
+    cout = {c["i"]: c for c in corners}
+
+    def entry(i):                                        # where line i starts
+        c = cin[i]
+        return c["TB"] if c["mode"] != "keep" else proj(i, L[i][2])
+
+    def exit_(i):
+        c = cout[i]
+        return c["TA"] if c["mode"] != "keep" else proj(i, L[i][3])
+
+    out = []
+    for c in corners:
+        i = c["i"]
+        out.append({"t": "line", "a": list(map(float, entry(i))), "b": list(map(float, exit_(i)))})
+        if c["mode"] == "fillet":
+            d0 = L[i][1]
+            cc = np.asarray(c["TA"]) + np.array([-d0[1], d0[0]]) * np.sign(c["th"]) * c["r"]
+            out.append({"t": "arc", "a": list(map(float, c["TA"])), "b": list(map(float, c["TB"])),
+                        "c": list(map(float, cc)), "r": c["r"], "sweep": float(c["th"]), "snap": True})
+        elif c["mode"] == "keep":
+            rs = [dict(segs[q]) for q in c["reg"]]
+            if rs:
+                rs[0]["a"] = list(map(float, exit_(i)))
+                rs[-1]["b"] = list(map(float, entry(c["j"])))
+                out += rs
+            elif np.linalg.norm(exit_(i) - entry(c["j"])) > 1e-6:
+                out.append({"t": "line", "a": list(map(float, exit_(i))), "b": list(map(float, entry(c["j"])))})
+    out = [s for s in out if s["t"] == "arc" or np.linalg.norm(np.subtract(s["b"], s["a"])) > 1e-6]
+    new = {"segs": out, "concave": _concave(out)}
+    try:                                                 # sanity: same shape, valid ring
+        from shapely.geometry import Polygon
+        A, B = Polygon(sample_loop(loop)), Polygon(sample_loop(new))
+        if not B.is_valid or abs(B.area - A.area) > 0.03 * A.area + 2e-6:
+            return loop
+    except Exception:
+        return loop
+    return new
+
+
+def _rot(v, a):
+    c, s_ = np.cos(a), np.sin(a)
+    return np.array([c * v[0] - s_ * v[1], s_ * v[0] + c * v[1]])
+
+
+def _ang(u, v):
+    return float(np.arctan2(u[0] * v[1] - u[1] * v[0], u @ v))
+
+
+def _tangents(s):
+    """(start, end) unit tangents of a segment."""
+    a, b = np.array(s["a"]), np.array(s["b"])
+    d = (b - a) / max(np.linalg.norm(b - a), 1e-12)
+    if s["t"] == "line":
+        return d, d
+    return _rot(d, -s["sweep"] / 2), _rot(d, s["sweep"] / 2)
+
+
+def snap_end_arcs(loop, ring, res=0.001, axis_tol=np.radians(25), tan_tol=np.radians(20)):
+    """One-sided arcs (a band end: line -> arc -> square cap corner): the arc keeps the tangent point on its long
+    line, its free end tangent is snapped to the nearest frame axis (within 25 deg) and the radius is refit to the
+    contour. A short (< 5 mm) line between the arc and its long line is fit noise and is absorbed."""
+    from scipy.spatial import cKDTree
+    segs = [dict(x) for x in loop["segs"]]
+    R = np.asarray(ring, float)
+    NR = len(R)
+    if NR < 8 or not any(x["t"] == "arc" for x in segs):
+        return loop
+    tree = cKDTree(R)
+    tol = max(0.002, 2.5 * res)
+    is_long = lambda x: x["t"] == "line" and _seg_len(x) >= SNAP_LINE_MIN
+    is_short = lambda x: x["t"] == "line" and _seg_len(x) < 0.005
+    changed = False
+    k = 0
+    while k < len(segs):
+        n = len(segs)
+        s_ = segs[k]
+        if s_["t"] != "arc" or abs(s_["sweep"]) > SNAP_TURN_MAX:
+            k += 1
+            continue
+        ts, te = _tangents(s_)
+        pv, nx = segs[(k - 1) % n], segs[(k + 1) % n]
+        nx2 = segs[(k + 2) % n]
+        pv2 = segs[(k - 2) % n]
+        start_long = pv if is_long(pv) else (pv2 if is_short(pv) and is_long(pv2) else None)
+        start_ok = start_long is not None and abs(_ang(_tangents(start_long)[1], ts)) <= tan_tol
+        end_long = nx if is_long(nx) else (nx2 if is_short(nx) and is_long(nx2) else None)
+        end_ok = end_long is not None and abs(_ang(te, _tangents(end_long)[0])) <= tan_tol
+        if start_ok == end_ok:                           # both: a two-sided fillet (snap_loop); none: free arc
+            k += 1
+            continue
+        sg = np.sign(s_["sweep"])
+        if start_ok:
+            d0 = _tangents(start_long)[1]
+            P0 = np.array(start_long["b"])
+            q = round(np.degrees(np.arctan2(te[1], te[0])) / 90.0) * 90.0
+            tq = np.array([np.cos(np.radians(q)), np.sin(np.radians(q))])
+            if abs(_ang(te, tq)) > axis_tol:
+                k += 1
+                continue
+            th = _ang(d0, tq)
+            if np.sign(th) != sg or abs(th) < SNAP_TURN_MIN:
+                k += 1
+                continue
+            ia, ib = int(tree.query(P0)[1]), int(tree.query(s_["b"])[1])
+        else:
+            d1 = _tangents(end_long)[0]
+            P1 = np.array(end_long["a"])
+            q = round(np.degrees(np.arctan2(ts[1], ts[0])) / 90.0) * 90.0
+            tq = np.array([np.cos(np.radians(q)), np.sin(np.radians(q))])
+            if abs(_ang(ts, tq)) > axis_tol:
+                k += 1
+                continue
+            th = _ang(tq, d1)
+            if np.sign(th) != sg or abs(th) < SNAP_TURN_MIN:
+                k += 1
+                continue
+            ia, ib = int(tree.query(s_["a"])[1]), int(tree.query(P1)[1])
+        kk = (ib - ia) % NR
+        if kk < 3 or kk > NR / 2:
+            k += 1
+            continue
+        E = R[(ia + np.arange(kk + 1)) % NR]
+        cr = lambda u, v: float(u[0] * v[1] - u[1] * v[0])
+        skip = None                                      # a < 5 mm line on the free side is absorbed too
+        if start_ok:                                     # tangent point slides on line pv; free end on nx's line
+            dL, L0 = d0, np.array(start_long["a"])
+            other = nx
+            if is_short(nx) and nx2["t"] == "line":
+                other, skip = nx2, (k + 1) % n
+        else:                                            # tangent point slides on end_long; free end on pv's line
+            dL, L0 = d1, np.array(end_long["a"])
+            other = pv
+            if is_short(pv) and pv2["t"] == "line":
+                other, skip = pv2, (k - 1) % n
+        other = other if other["t"] == "line" else None
+        Q, e_ = None, None
+        if other is not None:
+            e_ = np.subtract(other["b"], other["a"])
+            e_ = e_ / max(np.linalg.norm(e_), 1e-12)
+            Q = np.array(other["b"] if start_ok else other["a"])
+        par_r = None                                     # free end on a line parallel to the tangent line:
+        if Q is not None and abs(cr(dL, e_)) < 0.2:      # the spacing fixes r, the fit picks the tangent point
+            nl = np.array([-dL[1], dL[0]])
+            c1 = sg * np.array([-dL[1], dL[0]])
+            off1 = c1 + _rot(-c1, th if start_ok else -th)
+            den = float(off1 @ nl)
+            dist_q = float((Q - L0) @ nl)
+            par_r = dist_q / den if abs(den) > 1e-6 and dist_q / den > 0 else None
+            Q = None
+        Lmax = float(np.linalg.norm(np.subtract((start_long if start_ok else end_long)["b"],
+                                                (start_long if start_ok else end_long)["a"])))
+
+        def geom(r, slide=0.0):
+            c_rel = sg * r * np.array([-dL[1], dL[0]])
+            off = c_rel + _rot(-c_rel, th if start_ok else -th)
+            if Q is None:
+                T = (P0 if start_ok else P1) + slide * dL
+            else:
+                s_t = -cr(L0 - Q + off, e_) / cr(dL, e_)
+                if not (0.0 < s_t < Lmax + 0.002) if start_ok else not (-0.002 < s_t < Lmax):
+                    return None
+                T = L0 + s_t * dL
+            return T, T + c_rel, T + off            # tangent point, centre, free end
+
+        best = None
+        if par_r is not None:
+            pr = round(par_r * 1000) / 1000
+            trials = [(pr, sl) for sl in np.arange(-0.5 * pr, 0.5 * pr + 1e-9, 0.0005)]
+        else:
+            trials = [(r, 0.0) for r in np.arange(max(0.001, 0.5 * s_["r"]), 1.5 * s_["r"] + 1e-9, 0.0005)]
+        for r, sl in trials:
+            g = geom(r, sl)
+            if g is None:
+                continue
+            T, c, F = g
+            a0 = np.arctan2(*((T if start_ok else F) - c)[::-1])
+            t = a0 + np.linspace(0, th, max(3, int(abs(th) * r / 0.0005)))
+            C = c + r * np.c_[np.cos(t), np.sin(t)]
+            rel = (np.arctan2(E[:, 1] - c[1], E[:, 0] - c[0]) - t[0]) * sg % (2 * np.pi)
+            Ein = E[rel <= abs(th) + 1e-6]                # evidence inside the arc's own sector only
+            if len(Ein) < 0.3 * len(E) or len(Ein) < 3:
+                continue
+            dist = cKDTree(C).query(Ein)[0]
+            sc = float(np.mean(dist ** 2))
+            if best is None or sc < best[0]:
+                best = (sc, r, float(dist.max()), sl)
+        if best is None:
+            k += 1
+            continue
+        _, r, dmax, sl = best
+        r = round(r * 1000) / 1000
+        g = geom(r, sl) if r > 0 else None
+        if dmax > tol + 0.0005 or g is None:
+            k += 1
+            continue
+        T, c, F = g
+        A_, B_ = (T, F) if start_ok else (F, T)
+        segs[k] = {"t": "arc", "a": list(map(float, A_)), "b": list(map(float, B_)), "c": list(map(float, c)),
+                   "r": float(r), "sweep": float(th), "snap": True}
+        def setp(i, key, p):
+            segs[i % n][key] = list(map(float, p))
+
+        def kill(i, p):                                  # absorbed short line: degenerate, filtered below
+            segs[i % n] = {"t": "line", "a": list(map(float, p)), "b": list(map(float, p))}
+
+        if start_ok:
+            if start_long is not pv:
+                kill(k - 1, T)
+                setp(k - 2, "b", T)
+            else:
+                setp(k - 1, "b", T)
+            if skip is None:
+                setp(k + 1, "a", F)
+            else:
+                kill(k + 1, F)
+                setp(k + 2, "a", F)
+        else:
+            if end_long is not nx:
+                kill(k + 1, T)
+                setp(k + 2, "a", T)
+            else:
+                setp(k + 1, "a", T)
+            if skip is None:
+                setp(k - 1, "b", F)
+            else:
+                kill(k - 1, F)
+                setp(k - 2, "b", F)
+        changed = True
+        k += 1
+    if not changed:
+        return loop
+    segs = [x for x in segs if x["t"] == "arc" or np.linalg.norm(np.subtract(x["b"], x["a"])) > 1e-6]
+    new = {"segs": segs, "concave": _concave(segs)}
+    try:
+        from shapely.geometry import Polygon
+        A, B = Polygon(sample_loop(loop)), Polygon(sample_loop(new))
+        if not B.is_valid or abs(B.area - A.area) > 0.03 * A.area + 2e-6:
+            return loop
+    except Exception:
+        return loop
+    return new
+
+
+def _unit_mid(s):
+    c, a = np.array(s["c"]), np.array(s["a"])
+    t = np.arctan2(*(a - c)[::-1]) + s["sweep"] / 2
+    return np.array([np.cos(t), np.sin(t)])
+
+
+def outline(sil, min_feature=0.005, snap=True):
+    """[{"outer": Loop, "holes": [Loop]}] in frame (u, v) metres. snap: fillet snap on every loop (snap_loop)."""
     from shapely.geometry import polygon as _sp
     res = []
     for g in _mask_polygons(sil, min_feature):
         g = _sp.orient(g, 1.0)                          # outer CCW, holes CW
         outer = _loop_from_ring(g.exterior.coords)
-        holes = [_loop_from_ring(h.coords) for h in g.interiors if len(h.coords) >= 4]
+        holes = [(_loop_from_ring(h.coords), h.coords) for h in g.interiors if len(h.coords) >= 4]
+        if snap:
+            ro = _dense_ring(g.exterior.coords)
+            outer = snap_end_arcs(snap_loop(outer, ro, sil["res"]), ro, sil["res"])
+            holes = [snap_end_arcs(snap_loop(h, rh, sil["res"]), rh, sil["res"])
+                     for h, rh in ((h, _dense_ring(hc)) for h, hc in holes)]
+        else:
+            holes = [h for h, _ in holes]
         res.append({"outer": outer, "holes": holes})
     return res
 

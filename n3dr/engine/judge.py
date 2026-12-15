@@ -23,6 +23,7 @@ The engine never reads the hand model. No Archicad calls.
 from __future__ import annotations
 
 import time
+from dataclasses import replace as dc_replace
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -50,6 +51,10 @@ BUILD, FLAG = 0.80, 0.55
 MARGIN_SPAN = 0.10
 EXTRA_ELEMENT_SEGS = 2              # simple: each extra element of a decomposition costs like 2 more segments
 VIS_FLOOR = 0.5
+RING_DRAW = 0.006                   # m: a closed plan band thinner than this reads at 1:50 as its filled outline (L7)
+OVERFILL = 1.20                     # a solid part's candidate this much bigger than the mesh volume: MAKER -0.05
+ARC_TOL_DEG = 2.0                   # an arc closes its corner when |sweep - turn| <= this
+ARC_CONF = 0.30                     # confidence *= (1 - ARC_CONF) + ARC_CONF * arc consistency
 Z3 = np.array([0.0, 0.0, 1.0])
 
 
@@ -200,6 +205,52 @@ def _band_path(outer, holes, t_est, gc):
     arcs = [{"begIndex": q, "endIndex": q + 1, "arcAngle": arcb[e]} for q, e in enumerate(edges) if e in arcb]
     return {"points": [list(map(float, P[v])) for v in vid], "arcs": arcs, "closed": False}, \
         float((L[i] + L[j]) / 2)
+
+
+def _drop_end_arcs(path, t):
+    """F5: an arc at an open path END shorter than the band thickness is a rounded board end, not a wall: the
+    end becomes the straight continuation of its neighbour (the arc's chord projected on it)."""
+    if path.get("closed") or len(path["points"]) < 3 or not path.get("arcs"):
+        return path
+    P = [np.asarray(p, float) for p in path["points"]]
+    arcs = [dict(a) for a in path["arcs"]]
+    arcb = {a["begIndex"]: a for a in arcs}
+    alen = lambda i: (np.linalg.norm(P[i + 1] - P[i]) * abs(arcb[i]["arcAngle"]) /
+                      max(2 * np.sin(abs(arcb[i]["arcAngle"]) / 2), 1e-9))
+    changed = False
+    m = len(P)
+    if m >= 3 and (m - 2) in arcb and (m - 3) not in arcb and alen(m - 2) < t:     # last edge
+        d = P[m - 2] - P[m - 3]
+        d = d / max(np.linalg.norm(d), 1e-12)
+        P[m - 1] = P[m - 2] + d * float((P[m - 1] - P[m - 2]) @ d)
+        P.pop(m - 2)
+        arcs = [a for a in arcs if a["begIndex"] != m - 2]
+        changed = True
+    m = len(P)
+    arcb = {a["begIndex"]: a for a in arcs}
+    if m >= 3 and 0 in arcb and 1 not in arcb and alen(0) < t:                     # first edge
+        d = P[2] - P[1]
+        d = d / max(np.linalg.norm(d), 1e-12)
+        P[0] = P[1] - d * float((P[1] - P[0]) @ d)
+        P.pop(1)
+        arcs = [{**a, "begIndex": a["begIndex"] - 1, "endIndex": a["endIndex"] - 1} for a in arcs if a["begIndex"] != 0]
+        changed = True
+    if not changed:
+        return path
+    return {**path, "points": [list(map(float, p)) for p in P], "arcs": arcs}
+
+
+def _wall_q_drop_end_arcs(q):
+    """WALL params with end-cap arcs dropped (F5), or None when nothing changes."""
+    if "path" not in q:
+        return None
+    path = _drop_end_arcs(q["path"], float(q["thickness"]))
+    if path is q["path"]:
+        return None
+    rev = [o for o in q.get("revise", []) if o.get("op") != "wall_arcs"]
+    if path["arcs"]:
+        rev = [{"op": "wall_arcs"}] + rev
+    return {**q, "path": path, "revise": rev}
 
 
 def _shift(pa, o):
@@ -387,6 +438,43 @@ def member_prisms(tool, q, part, V, virtual):
     raise ValueError(tool)
 
 
+def _edge_tangents(P, i, arcb):
+    """(start tangent, end tangent) unit vectors of edge i of a points/arcs loop."""
+    a, b = np.asarray(P[i], float)[:2], np.asarray(P[(i + 1) % len(P)], float)[:2]
+    d = b - a
+    th = np.arctan2(d[1], d[0])
+    s = arcb.get(i, 0.0) or 0.0
+    t0, t1 = th - s / 2, th + s / 2
+    return np.array([np.cos(t0), np.sin(t0)]), np.array([np.cos(t1), np.sin(t1)])
+
+
+def arc_errors(pa, one_sided=True):
+    """Per arc of a loop / path: |sweep - turn| (deg) where turn = signed angle from the previous edge's end tangent
+    to the next edge's start tangent. 0 = the arc is tangent to both neighbours and closes the corner exactly.
+    Arcs at the open ends of a path have no corner to close: skipped."""
+    P = pa["points"]
+    m = len(P)
+    closed = pa.get("closed", True)
+    arcb = {a["begIndex"]: float(a["arcAngle"]) for a in pa.get("arcs", [])}
+    out = []
+    for i, s in arcb.items():
+        if m < 3 or (not closed and (i == 0 or i >= m - 2)):
+            continue
+        _, tin = _edge_tangents(P, (i - 1) % m, arcb)
+        tout, _ = _edge_tangents(P, (i + 1) % m, arcb)
+        a0, a1 = _edge_tangents(P, i, arcb)
+        ang = lambda u, v: abs(np.arctan2(u[0] * v[1] - u[1] * v[0], float(u @ v)))
+        turn = np.arctan2(tin[0] * tout[1] - tin[1] * tout[0], float(tin @ tout))
+        err = abs((s - turn + np.pi) % (2 * np.pi) - np.pi)
+        tol = np.radians(ARC_TOL_DEG)
+        if one_sided and (ang(tin, a0) <= tol) != (ang(a1, tout) <= tol):   # tangent on one side only: a fillet that used up
+            q = abs(s) / (np.pi / 2)                           # its straight edge (a sharp corner beside it)
+            if round(q) >= 1:                                  # closes a quarter turn (or two)
+                err = min(err, abs(q - round(q)) * np.pi / 2)
+        out.append(float(np.degrees(err)))
+    return out
+
+
 def _has_detail(pa, tol=0.005):
     """DRAWING lens: a straight edge shorter than 5 mm between two straight edges (a step / notch kept as shape).
     Short tangent stubs next to arcs are fit leftovers, not detail."""
@@ -500,11 +588,19 @@ def _cand(source, geon, members, k, part=None, subparts=None):
 
 def _rules_candidates(k, p, subs):
     if p.tool == "BOARDS":
+        subs2 = []
+        for b, sp in subs:                                    # F5 on the rules board paths too
+            q2 = _wall_q_drop_end_arcs(sp.params) if sp.tool == "WALL" else None
+            subs2.append((b, dc_replace(sp, params=q2) if q2 is not None else sp))
+        subs = subs2
         members = [(sp.tool, sp.params, sp, True) for _, sp in subs]
         if not members:
             return []
         return [_cand("rules", p.reason, members, k, subparts=subs)]
     if p.tool in EDIT_COST and p.tool != "MORPH":
+        q2 = _wall_q_drop_end_arcs(p.params) if p.tool == "WALL" else None
+        if q2 is not None:
+            p = dc_replace(p, params=q2)
         return [_cand("rules", p.reason, [(p.tool, p.params, p, False)], k, part=p)]
     if p.tool == "MORPH":
         return [_cand("rules", p.reason, [("MORPH", {}, p, False)], k, part=p)]
@@ -583,6 +679,7 @@ def _plan_candidates(k, body, V, frame, items, gc):
             if path is None or len(path["points"]) < 2:
                 bands = None
                 continue
+            path = _drop_end_arcs(path, tw)
             bands.append(("WALL", {"path": path, "origin": org.tolist(), "z0": zlo, "height": H, "thickness": tw,
                                    "ref": "Outside", "revise": [{"op": "wall_arcs"}] if path["arcs"] else []}, None))
         else:
@@ -766,6 +863,8 @@ def _score(c, real, frame, V, ctx):
         maker = 0.0
         if th and all(min(abs(x * 1000 - s) for s in STOCK_MM) <= 2 for x in th):
             maker = 0.05
+        if not ctx["hollow"] and ctx["volume"] and vol > OVERFILL * ctx["volume"]:
+            maker = -0.05                                 # a solid part built > 20 % bigger: material that is not there
         if ctx["hollow"] and ctx["volume"]:
             if vol > 1.6 * ctx["volume"]:
                 maker = -0.10
@@ -774,12 +873,37 @@ def _score(c, real, frame, V, ctx):
         if maker:
             crit["MAKER"] = maker
         crit["_vol_ratio"] = round(vol / ctx["volume"], 3) if ctx["volume"] else None
-    # DRAWING: detail under 5 mm kept
+    # DRAWING: detail under 5 mm kept; a real plan / profile corner radius >= 5 mm dropped (shape, not detail)
+    unexp = 0
+    if not morph:
+        dts = {}
+        for vn, mid, thr in ctx.get("fillets", []):
+            rv = real[vn]
+            if vn not in dts:
+                bp = _boundary(pred[vn])
+                dts[vn] = ndimage.distance_transform_edt(~bp) if bp.any() else None
+            if dts[vn] is None:
+                unexp += 1
+                continue
+            res = rv.sil["res"]
+            col, row = np.round((mid - np.asarray(rv.sil["lo"])) / res).astype(int)
+            row, col = min(max(row, 0), rv.mask.shape[0] - 1), min(max(col, 0), rv.mask.shape[1] - 1)
+            if dts[vn][row, col] * res > thr:
+                unexp += 1
+    drawing = 0.0
     if morph:
         if ctx["morph_small_edges"]:
-            crit["DRAWING"] = -0.05
+            drawing -= 0.05
     elif any(_has_detail(pa) for pa in loops):
-        crit["DRAWING"] = -0.05
+        drawing -= 0.05
+    if unexp:
+        drawing -= 0.05
+    if drawing:
+        crit["DRAWING"] = drawing
+    # arc consistency (F4): arcs that close their corner / (arcs checked + real fillets the candidate drops)
+    errs = [e for pa in loops for e in arc_errors(pa)]
+    n_ok = sum(e <= ARC_TOL_DEG for e in errs)
+    arc_ok = 1.0 if not errs and not unexp else n_ok / (len(errs) + unexp)
     # DOUBT: heights on the datums
     if not morph and ctx["datums"] is not None and prisms:
         zs = [z for p in prisms for z in _prism_z(p)]
@@ -794,7 +918,9 @@ def _score(c, real, frame, V, ctx):
     c["score"] = {"iou": {vn: round(v, 4) for vn, v in ious.items()}, "iou_min": round(iou, 4),
                   "edge_mm": {vn: round(v, 2) for vn, v in edges.items()}, "edge": round(edge, 4),
                   "segments": int(nseg), "segments_eff": round(seg_eff, 1), "simple": round(simple, 4), "fit": round(fit, 4),
-                  "critics": crit, "total": round(total, 4)}
+                  "critics": crit, "total": round(total, 4),
+                  "arcs": len(errs), "arcs_ok": int(n_ok), "fillets_real": len(ctx.get("fillets", [])),
+                  "fillets_dropped": int(unexp), "arc_ok": round(arc_ok, 4)}
     return c
 
 
@@ -810,7 +936,33 @@ def _winner_for_lower(c):
     return w
 
 
-def judge(data: dict, views: dict | None = None, log=print):
+def _ring_t(it):
+    try:
+        g = Polygon(cad.sample_loop(it["outer"]), [cad.sample_loop(h) for h in it["holes"]]).buffer(0)
+        return 2 * g.area / max(g.length, 1e-12)
+    except Exception:
+        return np.inf
+
+
+def _real_fillets(outl, sils):
+    """Snapped fillets (r >= 5 mm) of the real outlines: (view, arc mid point (u, v), tolerance m). A candidate whose
+    predicted boundary misses the mid point by more than half the sharp-corner gap r (1 - cos(turn / 2)), capped at
+    2 mm, floored at 1.5 px, drops that corner."""
+    out = []
+    for vn, items in outl.items():
+        res = sils[vn]["res"]
+        for it in items:
+            for lp in [it["outer"]] + it["holes"]:
+                for sg in lp["segs"]:
+                    if sg["t"] != "arc" or not sg.get("snap") or sg["r"] < cad.FILLET_MIN_R:
+                        continue
+                    mid = np.asarray(sg["c"]) + sg["r"] * cad._unit_mid(sg)
+                    gap = sg["r"] * (1 - np.cos(min(abs(sg["sweep"]), np.pi) / 2))
+                    out.append((vn, mid, max(1.5 * res, min(0.002, 0.5 * gap))))
+    return out
+
+
+def judge(data: dict, views: dict | None = None, log=print, only=None):
     """Stages 3-5. Returns (decisions for lower(), info {per-part candidates summary, seconds})."""
     t0 = time.time()
     bodies = bodies_of(data)
@@ -828,6 +980,8 @@ def judge(data: dict, views: dict | None = None, log=print):
     decisions, info = [], {}
     for k, body in enumerate(bodies):
         p = rules[k]
+        if only is not None and k not in only:
+            continue
         if p.tool in ("SKIP", "OBJECT"):
             w = {"tool": p.tool, "params": {}, "geon": p.reason, "source": "rules", "part": p}
             decisions.append({"part": k, "winner": w, "runner_up": None, "confidence": 1.0,
@@ -845,6 +999,12 @@ def judge(data: dict, views: dict | None = None, log=print):
         if thin:                                              # one pixel is a big share of a thin band: re-read
             sils = cad.silhouettes(V, polys, frame, THIN_RES)
             outl = {vn: cad.outline(s) for vn, s in sils.items()}
+        filled = False
+        rings = [it for it in outl["PLAN"] if it["holes"]]
+        if rings and all(_ring_t(it) < RING_DRAW for it in rings):   # F3 / L7: a sheet ring encloses its plan
+            sils["PLAN"] = {**sils["PLAN"], "mask": ndimage.binary_fill_holes(sils["PLAN"]["mask"])}
+            outl["PLAN"] = cad.outline(sils["PLAN"])
+            filled = True
         real = {vn: _RealView(s) for vn, s in sils.items()}
         closed = _is_closed(polys)
         vol = _mesh_volume(V, polys) if closed else 0.0
@@ -857,7 +1017,7 @@ def judge(data: dict, views: dict | None = None, log=print):
                 small = True
                 break
         ctx = {"thin": thin, "hollow": closed and fill < 0.6, "volume": vol, "datums": datums,
-               "morph_faces": len(merged), "morph_small_edges": small}
+               "morph_faces": len(merged), "morph_small_edges": small, "fillets": _real_fillets(outl, sils)}
         gc = np.asarray(body.get("meta", {}).get("group_center", V.mean(0)))[:2]
         cands = _rules_candidates(k, p, subs_of.get(k, []))
         try:
@@ -882,10 +1042,13 @@ def judge(data: dict, views: dict | None = None, log=print):
         other = next((c for c in scored[1:] if c["sig"] != best["sig"]), None)
         margin = 1.0 if other is None else _clamp((best["score"]["total"] - other["score"]["total"]) / MARGIN_SPAN)
         vis, vis_per = _visibility(V, polys, views, k)
-        conf = best["score"]["fit"] * (0.6 + 0.4 * margin) * (0.8 + 0.2 * vis)
+        arc_ok = best["score"]["arc_ok"]
+        conf = best["score"]["fit"] * (0.6 + 0.4 * margin) * (0.8 + 0.2 * vis) * (1 - ARC_CONF + ARC_CONF * arc_ok)
         action = "build" if conf >= BUILD else "flag" if conf >= FLAG else "ask"
         if best["sig"] == ("MORPH",) and action == "build":
             action = "flag"                                    # L8: the fallback is reported, not trusted
+        if arc_ok < 1 and action == "build":
+            action = "flag"                                    # F4: unclosed arcs / dropped fillets are not trusted
         sc = best["score"]
         why = [f"{best['source']}: {best['tool']} x{len(best['members'])} - {best['geon']}",
                f"fit {sc['fit']:.2f} (iou {sc['iou_min']:.2f}, edge {sc['edge']:.2f}, simple {sc['simple']:.2f}"
@@ -893,7 +1056,11 @@ def judge(data: dict, views: dict | None = None, log=print):
                + ", ".join(f"{a} {b:+.2f}" for a, b in sc["critics"].items() if not a.startswith('_')),
                (f"runner-up {other['source']}: {other['tool']} {other['score']['total']:.2f} vs "
                 f"{sc['total']:.2f} (margin {margin:.2f})") if other else "no rival tool signature",
-               f"visibility {vis:.2f}"]
+               f"visibility {vis:.2f}",
+               f"arcs {sc['arcs_ok']}/{sc['arcs']} close their corner, real fillets {sc['fillets_real']} "
+               f"(dropped {sc['fillets_dropped']}) -> arc consistency {arc_ok:.2f}"]
+        if filled:
+            why.append("plan read filled: a closed band < 6 mm encloses its plan (L7)")
         if best["sig"] == ("MORPH",):
             why.append("MORPH winner: no native hypothesis explains the three views well enough")
         dec = {"part": k, "winner": _winner_for_lower(best),
@@ -902,7 +1069,7 @@ def judge(data: dict, views: dict | None = None, log=print):
                "confidence": round(float(conf), 4), "action": action, "why": why,
                "margin": round(margin, 4), "visibility": round(vis, 4)}
         decisions.append(dec)
-        info[k] = {"thin": thin, "hollow": ctx["hollow"], "fill": round(fill, 3), "visibility_per_view": vis_per,
+        info[k] = {"thin": thin, "hollow": ctx["hollow"], "plan_filled": filled, "fill": round(fill, 3), "visibility_per_view": vis_per,
                    "candidates": [{"source": c["source"], "tool": c["tool"], "members": list(c["sig"]),
                                    "geon": c["geon"], "score": c["score"]} for c in scored]}
         log(f"#{k:3d} {best['source']:5s} {best['tool']:7s} x{len(best['members']):<2d} conf {conf:.2f} {action:5s} "

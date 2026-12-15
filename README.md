@@ -21,7 +21,7 @@ C: assemblies, D: skin carcasses with 18 mm boards, G: process). Rebuilt objects
 | Cabinet (GLB, 1.1 M triangles, sculpted) | silhouette reading (G0), arc walls, finger pulls as Wall Openings | 28/28, `docs/PROOF_cabinet.md` |
 | Modern kitchen (FBX, 831 k faces, 722 parts) | simplify rules A15-A19: 95 native elements, 0 Morph | 95/95 checks, `out/modern_kitchen.proof.json` |
 | Office Cabinet (AC30 library) | first dry run | 72.7 % native |
-| MSQM, **translation engine** (2026-12-15) | look -> CAD lens -> judge with lens critics -> confidence; live in test.pln: 154 elements, 0 failed, 51/51 revisions | tool match vs hand model 0.794 (v4 0.781), 29/44 exact; 94.7 % native; `docs/ENGINE.md`, `out/msqm_park_royal.engine.png` |
+| MSQM, **translation engine** (2026-12-15, round 2) | look -> CAD lens + fillet snap -> judge with lens critics -> confidence; live in test.pln: 142 elements, 0 failed, 55/55 revisions, every arc read back at 90.0 deg | tool match vs hand model 0.820 (v4 0.781), 30/44 exact; corner arcs closing 47/47 (was 69 %); `docs/ENGINE.md`, `out/msqm_park_royal.engine.png` |
 
 **Survey before analysis (G00):** `scripts/survey.py` draws elevations, plan cuts at the datums and sections
 (Blender viewport screenshots, ~30 s) and the sheet is read first, like a measured survey. On the modern kitchen it

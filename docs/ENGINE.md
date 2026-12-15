@@ -113,6 +113,45 @@ maximum. Weights are starting values, tuned on real objects, never on synthetic 
 types (8) 0.764; exact count matches 0.877 vs 0.835 (the count misses are mostly wall paths that the Writer splits
 into one Wall per segment where the user drew one Wall: #17 #36 #54 #55 #63 #71).
 
+**Round 2 (2026-12-15), after the live MSQM audit. Algorithm changes, not per-part fixes:**
+- **Fillet snap (L9 doubt applied to arcs), `cad.snap_loop` + `cad.snap_end_arcs`, run on every outline loop.**
+  Raster-fitted arcs landed short / long (#40 77/81 deg, #49 63-101, #54 79, #36 54) and lost tangency.
+  - Long lines (>= 8 mm) within 1 deg of the frame axes are snapped onto them.
+  - Between two consecutive long lines, whatever the fitter left (arc, chords, zigzag; up to 3 short lines
+    absorbed) becomes ONE tangent fillet: sweep = the exact turn of the two lines, r = least-squares fit to the
+    mask contour around the estimate from the corner gap, rounded to 1 mm.
+  - r < 5 mm: sharp corner. A corner without a fitted arc stays sharp if the sharp corner explains the contour.
+  - Antiparallel lines joined by a round end: one semicircle, r = half their spacing (slot ends, #40/#41).
+  - One-sided arcs (tangent to one long line, the other end at a sharp corner / band cap): the free-end tangent
+    is snapped to the frame axis and r refitted. A cap parallel to the tangent line fixes r = spacing (#76: 50/32/32/50 mm
+    = the Rhino fillets exactly).
+  - Accepted only within max(2 mm, 2.5 px) of the contour and +-3 % of the area; else the fitter's segments stay.
+    Snapped arcs carry `snap: true`.
+- **Dropped plan / profile corners (DRAWING, F2):** every snapped real fillet (r >= 5 mm) is checked against the
+  candidate's predicted boundary at the arc mid point. Tolerance = half the sharp-corner gap r (1 - cos(turn / 2)),
+  capped at 2 mm, floored at 1.5 px. Any miss: DRAWING -0.05. A rounded plan corner is shape, not detail: the
+  geon Slab with fillets now beats the squared rules Slab (#14, #15).
+- **Thin closed ring reads filled (L7, F3):** if every plan item with holes has band thickness 2A/P < 6 mm, the PLAN
+  silhouette is hole-filled before candidates and scoring. At 1:50 such a sheet ring is its filled outline, so
+  #49 (2.8 mm tray, no bottom) becomes one Slab with 4 x 90 deg arcs instead of an 8-wall ring. Open C / U bands
+  have no hole: unaffected (#16 #17 stay walls).
+- **Arc consistency in confidence (F4):** `arc_ok` = arcs whose |sweep - turn| <= 2 deg / (arcs checked + real fillets
+  the candidate drops). Confidence *= 0.7 + 0.3 arc_ok, and arc_ok < 1 caps the action at `flag`. `arc_errors` also accepts
+  a one-sided fillet that used up its straight edge (tangent on one side, sweep a multiple of 90 deg; #76 notch).
+- **End-cap arcs (F5):** an arc at an open wall-path end shorter than the band thickness becomes the straight
+  continuation of its neighbour (geon band paths and rules board paths). #63 / #71 do NOT trigger it: their end
+  arcs are 90 deg turns longer than the board thickness, so the W2-vs-W1 miss remains.
+- **Overfill (MAKER):** a closed, non-hollow part whose candidate volume is > 1.20 x the mesh volume gets -0.05 instead
+  of the stock bonus (material that is not there). Without it the cleaner snapped plan band let a Wall beat the
+  rules Beam on two bronze rods (#5, #75).
+
+**Result MSQM round 2 (one run, dry):** Jaccard 0.820, 30/44 exact (round 1: 0.794, 29/44; v4 0.781, 29/44).
+Arcs in the lowered key parts: 52 (round 1: 44; source Rhino fillets on the same parts 77, many of them edge rounds
+that are dropped as detail). Within 2 deg of their corner turn: 47/47 = 100 % (round 1: 69 %, mean error 6.4 deg,
+max 143 deg). Confidence: exact parts 0.894 (n=30) vs mismatches 0.819 (n=14) (round 1: 0.877 vs 0.835). The remaining
+count misses are mainly the Writer's one-Wall-per-segment split (#17 #36 #54 #55 #63 #71). #54 / #55 have one rounded
+and one sharp plan corner in the source mesh (fillets r50 / r25 on z only), so 1 arc each is correct there.
+
 ## 5. Data contracts (units: metres inside, mm in reports)
 - **views.json** (render.py): `{source, lo, overall_mm, datums_mm, res_m, views: [{name, beauty, id, u_axis, v_axis,
   w_axis, u_range, v_range, px: [w, h]}], visible: {"<part>": {"<view>": pixels}}, seconds}`.

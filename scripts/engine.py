@@ -45,6 +45,39 @@ def element_types(w: Writer, items: dict, report: dict) -> dict[int, Counter]:
     return out
 
 
+def arc_geometry(w: Writer, report: dict) -> dict[int, dict]:
+    """Per SOURCE part: every arc of the lowered output (slab polygon arcs, wall-path arcs = arc walls, shell profile /
+    contour arcs, beam profile arcs) with |sweep - turn of its corner| (deg), plus the source's fillet count
+    (Rhino meta, rhino_in._fillets: cylinder faces that are not full tubes)."""
+    from n3dr.engine.judge import arc_errors, member_prisms
+    order = report["order"]
+    out: dict[int, dict] = {}
+    for k, p in enumerate(w.parts):
+        if p.tool not in ("SLAB", "WALL", "SHELL", "COLUMN", "BEAM"):
+            continue
+        b = w.bodies[k]
+        src = order[b.get("meta", {}).get("src", k)]
+        V = np.array([[q["x"], q["y"], q["z"]] for q in b["vertices"]], float)
+        try:
+            loops = member_prisms(p.tool, p.params, p, V, "src" in b.get("meta", {}))[2]
+        except Exception:
+            continue
+        r = out.setdefault(src, {"arcs": 0, "sweeps_deg": [], "err_deg": []})
+        for pa in loops:
+            r["arcs"] += len(pa.get("arcs", []))
+            r["sweeps_deg"] += [round(float(np.degrees(a["arcAngle"])), 1) for a in pa.get("arcs", [])]
+            r["err_deg"] += [round(e, 2) for e in arc_errors(pa)]
+            r.setdefault("err_deg_strict", []).extend(round(e, 2) for e in arc_errors(pa, one_sided=False))
+    for new, old in enumerate(order):
+        b = w.bodies[new]
+        if "src" in b.get("meta", {}):
+            continue
+        fil = b.get("meta", {}).get("fillets")
+        if fil is not None:
+            out.setdefault(old, {"arcs": 0, "sweeps_deg": [], "err_deg": []})["source_fillets"] = sum(1 for f in fil if f.get("ok") and f.get("sweep", 0) < 350)
+    return out
+
+
 def _jac(a: Counter, b: Counter) -> float:
     return sum((a & b).values()) / max(sum((a | b).values()), 1)
 
@@ -56,6 +89,7 @@ def score(engine_json: Path, key_path: Path) -> dict:
     types = {int(k): Counter(v) for k, v in e["types"].items()}
     dec = {d["part"]: d for d in e["decisions"]}
     rows, jv4, je, conf_ok, conf_bad = [], [], [], [], []
+    errs, errs_s, n_arcs, n_src_fil = [], [], 0, 0
     for k, ci, cm, j4 in key["rows"]:
         ci, cm = Counter(ci), Counter(cm)
         mine = types.get(k, Counter())
@@ -66,14 +100,29 @@ def score(engine_json: Path, key_path: Path) -> dict:
         c = d.get("confidence")
         if c is not None and d.get("action") not in ("skip", "object"):
             (conf_ok if j == 1 else conf_bad).append(c)
+        ag = e.get("arcs", {}).get(str(k), {})
+        errs += ag.get("err_deg", [])
+        errs_s += ag.get("err_deg_strict", ag.get("err_deg", []))
+        n_arcs += ag.get("arcs", 0)
+        n_src_fil += ag.get("source_fillets") or 0
         rows.append({"part": k, "intended": dict(ci), "v4": dict(cm), "engine": dict(mine), "j_v4": round(_jac(ci, cm), 2),
+                     "arcs": ag.get("arcs", 0), "sweeps_deg": ag.get("sweeps_deg", []), "arc_err_deg": ag.get("err_deg", []),
+                     "source_fillets": ag.get("source_fillets"),
                      "j_engine": round(j, 2), "winner": f"{d.get('winner', {}).get('source')}/{d.get('winner', {}).get('tool')}",
                      "confidence": c, "action": d.get("action")})
     res = {"parts": len(rows), "engine_mean": round(float(np.mean(je)), 4), "engine_exact": sum(j == 1 for j in je),
            "v4_mean": round(float(np.mean(jv4)), 4), "v4_exact": sum(j == 1 for j in jv4),
            "conf_exact_mean": round(float(np.mean(conf_ok)), 4) if conf_ok else None,
            "conf_mismatch_mean": round(float(np.mean(conf_bad)), 4) if conf_bad else None,
-           "n_exact_conf": len(conf_ok), "n_mismatch_conf": len(conf_bad), "rows": rows}
+           "n_exact_conf": len(conf_ok), "n_mismatch_conf": len(conf_bad),
+           "arc_metric": {"arcs": n_arcs, "corner_arcs_checked": len(errs),
+                          "share_within_2deg": round(float(np.mean([x <= 2 for x in errs])), 4) if errs else None,
+                          "mean_err_deg": round(float(np.mean(errs)), 2) if errs else None,
+                          "max_err_deg": round(float(np.max(errs)), 1) if errs else None,
+                          "share_within_2deg_strict": round(float(np.mean([x <= 2 for x in errs_s])), 4) if errs_s else None,
+                          "mean_err_deg_strict": round(float(np.mean(errs_s)), 2) if errs_s else None,
+                          "source_fillets": n_src_fil},
+           "rows": rows}
     by_action: dict[str, list] = {}
     for r in rows:
         by_action.setdefault(r["action"], []).append(r["j_engine"])
@@ -109,6 +158,7 @@ def main():
     w = Writer(ldata, parts, prefix=a.prefix, origin=(a.x, a.y), dry=True)
     items = w.build()
     types = element_types(w, items, report)
+    arcs = arc_geometry(w, report)
     live = None
     if not a.dry:                                   # BUILD (one writer at a time): same lowered parts, sent to Archicad
         if not a.project:
@@ -157,6 +207,7 @@ def main():
                           "candidates": info["parts"].get(d["part"], {}).get("candidates")}
                          for d in decisions],
            "types": {str(k): dict(v) for k, v in sorted(types.items())},
+           "arcs": {str(k): v for k, v in sorted(arcs.items())},
            "lower_report": {kk: vv for kk, vv in report.items() if kk != "parts"}}
     dst = ROOT / "out" / f"{src.stem}.engine.json"
     dst.write_text(json.dumps(out, indent=1, default=str), encoding="utf-8")
@@ -173,6 +224,11 @@ def main():
         (ROOT / "out" / f"{src.stem}.engine.score.json").write_text(json.dumps(s, indent=1), encoding="utf-8")
         print(f"\nSCORE vs hand model ({s['parts']} parts): engine mean Jaccard {s['engine_mean']:.3f}, exact "
               f"{s['engine_exact']}/{s['parts']}  |  v4 {s['v4_mean']:.3f}, exact {s['v4_exact']}/{s['parts']}")
+        am = s["arc_metric"]
+        print(f"arcs: {am['arcs']} in lowered output of the key parts; corner arcs checked {am['corner_arcs_checked']}, "
+              f"within 2 deg {am['share_within_2deg']}, mean err {am['mean_err_deg']} deg, max {am['max_err_deg']}; "
+              f"source fillets (same parts) {am['source_fillets']}; strict two-sided: within 2 deg "
+              f"{am.get('share_within_2deg_strict')}, mean err {am.get('mean_err_deg_strict')} deg")
         print(f"confidence: exact-match parts {s['conf_exact_mean']} (n={s['n_exact_conf']}), mismatches "
               f"{s['conf_mismatch_mean']} (n={s['n_mismatch_conf']})  by action {s['jaccard_by_action']}")
         for r in s["rows"]:
