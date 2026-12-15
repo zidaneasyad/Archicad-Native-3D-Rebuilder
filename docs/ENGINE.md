@@ -25,7 +25,9 @@ How an experienced Archicad modeller looks at an object before rebuilding it. Ea
 ```
 fixture JSON (any route: .3dm / glb / fbx / Archicad)      size-independent: renders + rasters, no per-face loops in Python
  0 LOOK      n3dr/engine/render.py  Blender: beauty + part-ID passes per survey view    -> views.json, *.png
- 1 SPLIT     scene / fragments dropped (A9 A11 A15 A16), parts = fixture parts; concave creases noted per outline
+ 1 SPLIT     scene / fragments dropped (A9 A11 A15 A16), parts = fixture parts; a closed part with a concave crease
+            (or no native fit) is also cut at its creases and the assembly competes (minima rule,
+            judge._split_candidates, after stage 4 - see s4 rounds 3 and 4)
  2 DESCRIBE  n3dr/engine/cad.py     per part: plan / front / side silhouettes -> lines + arcs only
  3 PROPOSE   n3dr/engine/judge.py   candidates per part: existing rules (classify + boards) + geon hypotheses + MORPH
  4 JUDGE     n3dr/engine/judge.py   predicted vs real silhouettes + lens critics -> score per candidate
@@ -151,6 +153,104 @@ that are dropped as detail). Within 2 deg of their corner turn: 47/47 = 100 % (r
 max 143 deg). Confidence: exact parts 0.894 (n=30) vs mismatches 0.819 (n=14) (round 1: 0.877 vs 0.835). The remaining
 count misses are mainly the Writer's one-Wall-per-segment split (#17 #36 #54 #55 #63 #71). #54 / #55 have one rounded
 and one sharp plan corner in the source mesh (fillets r50 / r25 on z only), so 1 arc each is correct there.
+
+**Round 3 (2026-12-15): SPLIT stage, minima rule (`judge._split_candidates`, `cad.split_cells`, `cad.clip_to_cell`).**
+Every geon hypothesis needs ONE section swept along ONE axis to explain the WHOLE part. A compound solid (a bar handle:
+round grip + two standoffs) had no geon candidate, only MORPH and the A19 envelope box.
+- **Trigger:** the part is closed and the best native candidate (by total) fits < 0.85, or none exists. A board
+  carcass that fits well never gets here.
+- **Cut:** take the view whose single outline (no holes) has the most concave creases (turn away from the material
+  > 20 deg, at most 8). At each crease, either of the two edges meeting there can be extended to the far boundary
+  (exact ray against the loop's own lines / arcs).
+  - All choices are tried (one extension per crease; one cut may close two creases).
+  - The kept choice has the largest biggest cell (the main member stays whole), then the fewest cells.
+  - Limits: at most 8 cells, each >= 4 mm across.
+- **Lift:** a cell is a prism along the view's depth axis. Faces near one of the cell's own cuts are clipped by the
+  cut plane, then kept when their projected centroid is in the cell. An edge-on face is tested a pixel behind itself
+  (on its material side), so a face lying on a cut goes to the member it bounds. The cut faces stay open: the
+  silhouettes do not need them.
+- **Judge the pieces** on their own silhouettes with the existing single-geon generators (one level, no recursion).
+  - The largest cell asks every generator.
+  - An attached cell is swept along the normal of the cut that freed it: a standoff / leg runs away from the main
+    member. Only that generator is asked, with an attached-rod rule: run >= 1.5 x section, section compact
+    (< 3:1) and >= 60 % of its box -> BEAM with the section box. If nothing comes back, all generators are asked.
+  - No native winner for a cell -> no split.
+- **Candidates (source `split`):**
+  - the ASSEMBLY of the members' winners (`subparts` [(piece body, Part)] as boards.expand; `member_V` carries each
+    member's own vertices for prediction);
+  - the dominant member alone ("attached members dropped"), the replacement for A19's envelope box.
+  - Both are scored on the whole part's real views with the same fit and critics.
+
+**Result round 3 (one run each, dry):**
+- kitchen_vertical: the 4 bar handles (#3 #4 #6 #7) = ASSEMBLY of COLUMN round D9.9 x 120 + 2 BEAM rect about
+  5.5 x 5.6-6.9 x 12.5 mm along frame y. Conf 0.93-0.94 build (was MORPH, 0.51 ask).
+- kitchen_vertical totals: native 100 % (24/24, was 75 %), build 15 / flag 1, judge 23 s.
+- MSQM: unchanged, 0.820 / 30/44, arcs 100 % within 2 deg.
+  - Split tried on #0 #18 #19 #28 #51. Only #28 produced an assembly (3 walls in plan, 0.72 vs 0.73): it lost, and
+    the winner's confidence fell from 0.49 to 0.32 (still `ask`).
+  - #18 #19 #51: no concave crease. #0: one cell had no native geon.
+  - #53 (fit 0.96), #4, #64 / #65 do not trigger.
+
+**Round 4 (2026-12-15): SPLIT always competes.**
+- **Trigger:** closed part AND (best native fit < 0.85 OR any single-outline, no-hole view has >= 1 concave crease).
+  Skipped when a rules candidate already explains the geometry: min(IoU, edge) >= 0.97 (`SPLIT_SKIP_RULES`), so
+  carcass boards and frames are untouched. Time cap `SPLIT_BUDGET_S` = 10 s per part (keeps what it has).
+- **Attached run axis:** the cell's long side in the split view (>= 1.2:1), else the cut normal.
+- **Round section first:** in `_profile_candidates` a section read as a circle is a round BEAM before the stub-box rule.
+- **Rods joined at the main axis:** when attached BEAMs butt into a rod main member (COLUMN / BEAM) along their own
+  run, a second assembly runs them on to the main member's axis (how a bent / mitred rod is modelled). Scoring decides.
+- **Critics (no hand bias, evidence only):**
+  - MAKER stock-board +0.05 and "hollow part built as boards" +0.05 now need every board member to BE a board (middle
+    3D extent >= 3 x thickness). A 10 x 10 mm U-bar read as a SHELL band was getting both.
+  - DRAWING round ends: a snapped arc with sweep >= 120 deg and r >= 2.5 mm (a bar >= 5 mm read round) is tested at
+    +-45 deg from its mid point; a squared end misses those points.
+  - COLUMN circle diameter <= the part's own plan box.
+- `cad.split_cells(top=n)` returns the n best different partitions; `SPLIT_PARTITIONS` = 1 (2 only added
+  near-duplicate readings that diluted the margin of the kitchen handles).
+
+**Result round 4 (one run each, dry):**
+- bathroom_sink: handles #18 #19 = ASSEMBLY COLUMN round D9.5 x 110 + 2 BEAM round D9.9-10 x 20.1 along y, joined at
+  the grip axis; conf 0.47 / 0.50 ask (was SHELL band 0.91 build). Fit 0.93 beats SHELL 0.92 once the bonus for
+  boards is gone. Ask because arc consistency 0: the FRONT view's round grip ends (mitred bent rod) cannot come from
+  COLUMN + BEAM. #11 drain trap: ASSEMBLY SLAB x3 + WALL, 0.32 ask (was SLAB 0.41 ask). #7 conf 0.64 -> 0.73.
+  Native 96.3 % (26/27), judge 47 s.
+- kitchen_vertical: unchanged (handles COLUMN + 2 BEAM build 0.93-0.94, now joined at the axis), 100 % native, 18 s.
+- MSQM: 0.820 / 30/44, arcs 100 %, judge 100 s. Changed: #59 #76 rules/geon WALL -> split ASSEMBLY 3 WALL (flag);
+  #37 #38 rules -> geon COLUMN; #40 #41 SLAB build -> flag (round ends); #67 SHELL flag -> build.
+
+**Round 5 (2026-12-15): lessons from the user's hand builds (cantilever chair, living table legs).**
+- **SUBTRACT reading** (`_subtract_candidates`, source `subtract`): a FRONT / SIDE outline with through-holes -> the
+  top 3 native readings of the FILLED outline + one operator per hole: a SHELL (band kind, closed profile = the
+  hole, thickness = the hole's inradius = a solid prism) extruded along the view depth over the part + 10 mm.
+  Only bases that fill >= half of the hole; never on WALL / SLAB bases (a hole in a wall / slab is an Opening,
+  user rule). Operation `Subtraction` (a through-prism; `SubtractionDownwards` would also cut whatever lies under
+  the hole, e.g. the runner of the chair). Also runs on split pieces.
+- **CARVE reading** (`_taper_candidates`, source `carve`): when a tapered leg keeps one corner fixed: round tapered
+  column centred on that corner (radius = the sides) minus an L-shaped SLAB operator laid on the top
+  (`SubtractionDownwards`, keeps one quadrant). The user's table build. General residual cover (any stock minus
+  <= 3 prisms found from the voxel residual) is NOT built: only these two patterns.
+- **Tapered COLUMN** (source `geon`): horizontal sections at 2 / 50 / 98 % of the height, same kind (rect: area /
+  bbox >= 0.85; circle), linear, a change >= 1 mm, height >= 2 x the section. Anchor = what stays put (centre, an
+  edge, a corner -> `coreAnchor`). Judged as 16 stacked prisms. Writer: base width / depth + `coreAnchor`, then
+  revise `column_taper` (ModifyColumns `segments[0].taper {isHomogeneous: false, endWidth, endDepth}`): taper is
+  NOT in the catalog's CreateColumns / ModifyColumns schema (gap; the live GetDetailsOfElements returns it).
+- **Scoring operators:** predicted views = main minus operators: an operator's own view (it runs through the depth)
+  removes its projection exactly; other views on a voxel grid (<= 2e6 voxels, >= 1.5 mm), a pixel goes only when
+  all main material on that line of sight is cut. `SubtractionDownwards` operators reach down to the part bottom.
+  EDIT +0.05 per operator (`EDIT_SEO`); operator segments count in simplicity.
+- **Writer SEO:** operators get Element ID suffix `-OP`; after revise, `CreateSolidElementLinks {solidLinks:
+  [{targetId, operatorId, operation, linkFlags: {inheritOperatorAttributes: false, skipPolygonHoles: false}}]}`;
+  dry run lists the planned links (`run()["seo"]`). Target = same source object, `sub == operator.target_sub`.
+- **SPLIT view choice:** every view with >= 1 concave crease competes (holes filled; the outer outline is cut);
+  10 s budget per view; stops at the first view whose members all fit >= 0.85. Attached pieces try ALL generators
+  unless a stub (depth along the split view <= 1.5 x its smaller in-view side).
+- **Open band** (`_open_band`, L5): a constant-width strip outline -> SHELL with ONE open face (lines + arcs) +
+  thickness w. Caps: arcs >= 75 deg (r 0.3-1.2 w) or square lines. Straight bars and tapers (faces not 0.8-1.25 w
+  apart) are not bands. The user's own shells are CLOSED outlines with thickness = half the width; ours = one face
+  + full width (same solid, simpler profile).
+- **cad:** ray cuts snap to a concave vertex within half the min side (a 1 mm jog no longer turns the cut);
+  clipped hairlines (< 1.5 px across the cut) dropped; a fused joint leaves a cap face on the cut (`_cut_cap`);
+  a pinched mask splits instead of being dropped.
 
 ## 5. Data contracts (units: metres inside, mm in reports)
 - **views.json** (render.py): `{source, lo, overall_mm, datums_mm, res_m, views: [{name, beauty, id, u_axis, v_axis,

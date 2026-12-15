@@ -96,7 +96,11 @@ Archicad 30 + Tapir 2.2 over HTTP (ports 19723-19743). Element IDs `N3DR-<PREFIX
 
 ## Known gaps (beta)
 - Bathroom-style domed rod ends: the right tools win but confidence reads "ask" (accepted).
-- Carve reading, tapered Column and SEO writing are being implemented (2026-12-15).
+- Round 5 (2026-12-15), live-tested in a test project: tapered Column (written by ModifyColumns `segments[0].taper`) and
+  SEO subtract links work. Open: Column origin must be the base-section centre (legs landed 15 mm off); a band Shell
+  extruded along x came out mirrored front-to-back; operators are not yet moved to a hidden layer (GAPS 23-26).
+- Carve is built for two patterns only (filled sweep minus holes; corner quadrant of a tapered column); the general
+  residual search is not built yet.
 - The Writer makes one Wall per path segment; furniture built from Wall/Slab needs a classification override.
 - Full list: `docs/GAPS.md`.
 

@@ -46,12 +46,20 @@ STOCK_MM = (6, 9, 12, 15, 16, 18, 19, 25, 36)
 BAND_MAX = 0.060                    # m: a plan / profile band this thin is a board
 EDIT_COST = {"SLAB": 0.0, "WALL": 0.0, "COLUMN": 0.0, "BEAM": 0.0, "SHELL": 0.03, "MORPH": 0.15}
 EDIT_PROFILE = 0.05
+EDIT_SEO = 0.05                     # per Solid Element Operation operator (carve / subtract readings)
 DATUM_TOL = 0.003                   # m
 BUILD, FLAG = 0.80, 0.55
 MARGIN_SPAN = 0.10
 EXTRA_ELEMENT_SEGS = 2              # simple: each extra element of a decomposition costs like 2 more segments
 VIS_FLOOR = 0.5
 RING_DRAW = 0.006                   # m: a closed plan band thinner than this reads at 1:50 as its filled outline (L7)
+SPLIT_FIT = 0.85                    # no native candidate fits this well -> try the SPLIT stage (minima rule)
+SPLIT_MIN_SIDE = 0.004              # m: a split cell narrower than this is not a member
+SPLIT_SKIP_RULES = 0.97             # a rules candidate this exact (IoU and edge; carcass boards, frames) is not split
+SPLIT_PARTITIONS = 1                # cut sets that compete (minima rule first); 2 only added near-duplicate readings
+SPLIT_BUDGET_S = 10.0               # s per part and view: the SPLIT stage stops (keeps what it has) past this
+SPLIT_VIEWS_BUDGET_S = 20.0         # s per part over all views
+STUB_ROD = 1.5                      # an attached split member is a rod when its run >= 1.5 x its section
 OVERFILL = 1.20                     # a solid part's candidate this much bigger than the mesh volume: MAKER -0.05
 ARC_TOL_DEG = 2.0                   # an arc closes its corner when |sweep - turn| <= this
 ARC_CONF = 0.30                     # confidence *= (1 - ARC_CONF) + ARC_CONF * arc consistency
@@ -153,6 +161,109 @@ def _segs_to_pa(loop, xf, mirror=False, ccw=True):
     if len(pa["points"]) >= 2 and (_signed_area(_dense(pa["points"], pa["arcs"])) > 0) != ccw:
         pa = _reverse(pa)
     return pa
+
+
+def _open_simplify(pa, tol):
+    """Open path version of _simplify_pa: drop a vertex between two line edges that sits < tol off the chord."""
+    P = [np.asarray(p, float) for p in pa["points"]]
+    arcb = {a["begIndex"]: a["arcAngle"] for a in pa["arcs"]}
+    ang = [arcb.get(i) for i in range(len(P) - 1)]
+    i = 1
+    while i < len(P) - 1:
+        if ang[i - 1] is None and ang[i] is None:
+            a, b, c = P[i - 1], P[i], P[i + 1]
+            ac = c - a
+            ln = np.linalg.norm(ac)
+            d = abs(ac[0] * (b - a)[1] - ac[1] * (b - a)[0]) / ln if ln > 1e-12 else np.linalg.norm(b - a)
+            if d < tol:
+                P.pop(i)
+                ang.pop(i)
+                continue
+        i += 1
+    return {"points": [list(map(float, p)) for p in P],
+            "arcs": [{"begIndex": i, "endIndex": i + 1, "arcAngle": float(g)} for i, g in enumerate(ang) if g is not None]}
+
+
+def _open_band(loop, xf, mirror, og):
+    """L5 band, open strip with ROUND or square end caps (a bent board / tube seen side-on): constant width w along
+    one path. Returns {side, side_b (same direction), side_square, thickness w} in the shell's (u, Z) frame shifted
+    by og, or None. The shell is ONE open profile (a face of the strip) + thickness w, not the closed double outline.
+    Width: the strip's area A and perimeter L give w (A = w Lc, L = 2 Lc + 2 w); constant when the strip survives an
+    inward offset of 0.4 w and is gone at 0.62 w. Caps: an arc >= 120 deg with r 0.3-0.75 w, or a line 0.6-1.4 w
+    long; the pair that splits the outline into two sides of most equal length."""
+    G = Polygon(cad.sample_loop(loop, 0.001)).buffer(0)
+    if G.geom_type != "Polygon" or G.area <= 0:
+        return None
+    A, L = G.area, G.length
+    disc = L * L / 4 - 4 * A
+    if disc <= 0:
+        return None
+    w = (L / 2 - np.sqrt(disc)) / 2
+    if not 0.002 < w <= BAND_MAX:
+        return None
+    inner = G.buffer(-0.40 * w)
+    parts = sorted((g.area for g in getattr(inner, "geoms", [inner])), reverse=True)
+    if inner.is_empty or parts[0] < 0.9 * inner.area or G.buffer(-0.62 * w).area > 0.03 * A:
+        return None                                        # one strip (a noise pinch may split off a crumb)
+    segs = loop["segs"]
+    n = len(segs)
+    def turn(t0, t1):
+        return abs(np.arctan2(t0[0] * t1[1] - t0[1] * t1[0], float(t0 @ t1)))
+
+    caps, soft = [], set()
+    for i, sg in enumerate(segs):
+        if sg["t"] == "arc" and abs(sg["sweep"]) >= np.radians(75) and 0.3 * w <= sg["r"] <= 1.2 * w:
+            caps.append(i)                                   # round end (>= 150 deg) or an end cut on a curve
+            if abs(sg["sweep"]) < np.radians(150):
+                soft.add(i)
+        elif sg["t"] == "line" and 0.6 * w <= cad._seg_len(sg) <= 1.4 * w:
+            d = cad._tan(sg, False)
+            if turn(cad._tan(segs[i - 1], True), d) >= np.radians(60) and \
+                    turn(d, cad._tan(segs[(i + 1) % n], False)) >= np.radians(60):
+                caps.append(i)                               # square end: both corners turn
+                soft.add(i)
+    lens = [cad._seg_len(sg) for sg in segs]
+    best = None
+    for x in range(len(caps)):
+        for y in range(x + 1, len(caps)):
+            i, j = caps[x], caps[y]
+            la, lb = sum(lens[i + 1:j]), sum(lens[j + 1:]) + sum(lens[:i])
+            if min(la, lb) < 2 * w:
+                continue
+            key = abs(la - lb) / (la + lb) + 0.05 * ((i in soft) + (j in soft))
+            if best is None or key < best[0]:
+                best = (key, i, j)
+    if best is None or best[0] > 0.35:
+        return None
+    _, i, j = best
+
+    def open_pa(ss):
+        if not ss:
+            return None
+        pts = xf(np.array([q["a"] for q in ss] + [ss[-1]["b"]], float))
+        arcs = [{"begIndex": m, "endIndex": m + 1, "arcAngle": float(-q["sweep"] if mirror else q["sweep"])}
+                for m, q in enumerate(ss) if q["t"] == "arc"]
+        pa = _open_simplify({"points": [list(map(float, p)) for p in pts], "arcs": arcs}, max(0.0015, 0.04 * w))
+        return _shift(pa, og)
+
+    sa = open_pa(segs[i + 1:j])
+    sb = open_pa(segs[j + 1:] + segs[:i])
+    if sa is None or sb is None:
+        return None
+    if len(sa["points"]) <= 2 and len(sb["points"]) <= 2 and not sa["arcs"] and not sb["arcs"]:
+        return None                                        # a straight bar: a board / column / beam, not a band
+    from shapely.geometry import Point
+    la_ = LineString(_dense(sa["points"], sa["arcs"], closed=False))
+    dd = [la_.distance(Point(q)) for q in _dense(sb["points"], sb["arcs"], closed=False)[1:-1]]
+    if dd and (np.percentile(dd, 10) < 0.8 * w or np.percentile(dd, 90) > 1.25 * w):
+        return None                                        # the two faces are not a constant w apart (a taper)
+    P = sb["points"][::-1]
+    m = len(P)
+    sb = {"points": P, "arcs": [{"begIndex": m - 2 - a["begIndex"], "endIndex": m - 1 - a["begIndex"],
+                                 "arcAngle": -a["arcAngle"]} for a in sb["arcs"]]}
+    if len(sb["points"]) > len(sa["points"]):              # the cleaner face is the profile
+        sa, sb = sb, sa
+    return {"side": sa, "side_b": sb, "side_square": [list(p) for p in sa["points"]], "thickness": float(w)}
 
 
 def _edge_len(P, i, arcb):
@@ -376,6 +487,8 @@ def member_prisms(tool, q, part, V, virtual):
         nr = np.array([-d[1], d[0]])
         rect = [c[:2] + s1 * d * L / 2 + s2 * nr * t / 2 for s1, s2 in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
         return [_prism((0, 0, 0), (1, 0, 0), (0, 1, 0), Z3, zlo, zhi, rect)], 4, loops
+    if tool == "COLUMN" and "taper" in q:
+        return _frustum_prisms(q), 4, loops
     if tool == "COLUMN":
         B = np.asarray(q["box"], float) if "box" in q else V
         lo, hi = B.min(0), B.max(0)
@@ -425,6 +538,10 @@ def member_prisms(tool, q, part, V, virtual):
                 sec = np.array([(-W / 2, -H / 2), (W / 2, -H / 2), (W / 2, H / 2), (-W / 2, H / 2)])
                 nseg = 4
             return [_prism(o, u, Z3, n, f["nmin"], f["nmin"] + float(q["thickness"]), sec)], nseg, loops
+        if q.get("operator"):                              # SEO operator: a solid prism of its closed profile
+            sec = _dense(q["side"]["points"], q["side"]["arcs"])
+            loops.append({**q["side"], "closed": True})
+            return [_prism(o, u, Z3, n, f["nmin"], f["nmin"] + f["ext"], sec)], len(q["side"]["points"]), loops
         reg = _band_region(q["side"], q["side_b"], bool(q["closed"]))
         k = len(q["side"]["points"])
         nseg = 2 * k + (0 if q["closed"] else 2)
@@ -496,6 +613,20 @@ def _has_detail(pa, tol=0.005):
     return False
 
 
+def _is_board(prs, t):
+    """A member is a board when its middle 3D extent is >= 3x its thickness (a 10 x 10 mm bar is not a 10 mm board:
+    stock board thickness is no evidence for it)."""
+    pts = []
+    for pr in prs:
+        o2 = np.asarray(pr["outer"], float)
+        base = pr["o"] + o2[:, :1] * pr["e1"] + o2[:, 1:2] * pr["e2"]
+        pts += [base + pr["l0"] * pr["d"], base + pr["l1"] * pr["d"]]
+    if not pts:
+        return True
+    ext = np.sort(np.ptp(np.vstack(pts), axis=0))
+    return bool(ext[1] >= 3 * t)
+
+
 def _prism_volume(pr):
     try:
         a = Polygon(pr["outer"], pr["holes"]).buffer(0).area
@@ -547,6 +678,330 @@ def _raster_prisms(prisms, frame, view, like):
                     dr.polygon(b1, fill=255, outline=255)
         total |= np.array(img) > 0
     return total
+
+
+# ------------------------------------------------------------------ SUBTRACT (solid element operation)
+SEO_OPERATION = "Subtraction"       # a solid through-prism operator: plain subtraction (Downwards would also cut
+                                    # whatever lies below the hole, e.g. a runner under a front leg opening)
+SEO_MARGIN = 0.010                  # m: an operator runs this far past the part on both sides of its depth
+VOX_MAX = 2e6                       # voxels (at most) when an operator must be judged in another view
+
+
+def _vox_prisms(prisms, frame, lo, vr, shape):
+    """Prisms swept along a frame axis -> bool voxel grid (frame axes order), or None (a slanted sweep)."""
+    R = np.stack([frame["x"], frame["y"], frame["z"]])
+    fo = np.asarray(frame["o"], float)
+    grid = np.zeros(shape, bool)
+    for pr in prisms:
+        o = R @ (pr["o"] - fo)
+        e1, e2, d = R @ pr["e1"], R @ pr["e2"], R @ pr["d"]
+        a = int(np.argmax(np.abs(d)))
+        if abs(d[a]) < 0.999:
+            return None
+        b, cc = [i for i in range(3) if i != a]
+        img = Image.new("L", (shape[cc], shape[b]), 0)
+        dr = ImageDraw.Draw(img)
+
+        def px(loop):
+            Q = o[[b, cc]] + loop[:, :1] * e1[[b, cc]] + loop[:, 1:2] * e2[[b, cc]]
+            Q = (Q - lo[[b, cc]]) / vr - 0.5
+            return [(float(y), float(x)) for x, y in Q]
+
+        dr.polygon(px(pr["outer"]), fill=1, outline=1)
+        for h in pr["holes"]:
+            dr.polygon(px(h), fill=0, outline=0)
+        m2 = np.array(img) > 0
+        z0, z1 = sorted((o[a] + d[a] * pr["l0"], o[a] + d[a] * pr["l1"]))
+        i0, i1 = int(np.ceil((z0 - lo[a]) / vr - 0.5)), int(np.floor((z1 - lo[a]) / vr - 0.5))
+        sl = [slice(None)] * 3
+        sl[a] = slice(max(i0, 0), max(min(i1 + 1, shape[a]), 0))
+        grid[tuple(sl)] |= np.expand_dims(m2, a)
+    return grid
+
+
+def _subtract_pred(prisms, ops, frame, V, real, pred):
+    """Predicted views of (main minus operators). In an operator's own view (it runs through the whole depth) it
+    removes exactly its projection. In the other views a pixel goes only when every bit of main material along the
+    line of sight lies inside an operator: judged on a coarse voxel grid (<= VOX_MAX voxels, >= 1.5 mm).
+    Returns (pred, removed share of the stock volume)."""
+    R = np.stack([frame["x"], frame["y"], frame["z"]])
+    pts = [V] + [pr["o"] + pr["outer"][:, :1] * pr["e1"] + pr["outer"][:, 1:2] * pr["e2"] + l * pr["d"]
+                 for pr in prisms for l in (pr["l0"], pr["l1"])]
+    F = cad.to_frame(np.vstack(pts), frame)               # the stock may stand out of the part (a carve)
+    lo = F.min(0) - 0.02
+    ext = F.max(0) + 0.02 - lo
+    vr = max(float(np.prod(ext) / VOX_MAX) ** (1 / 3), 0.0015)
+    shape = tuple(int(np.ceil(e / vr)) for e in ext)
+    main, op = _vox_prisms(prisms, frame, lo, vr, shape), _vox_prisms(ops, frame, lo, vr, shape)
+    out = dict(pred)
+    removed_vol = 0.0
+    if main is not None and op is not None:
+        rest = main & ~op
+        removed_vol = float((main & op).sum()) / max(float(main.sum()), 1.0)   # share of the stock cut away
+    for vn, rv in real.items():
+        iu, iv = cad.VIEWS[vn]
+        w = 3 - iu - iv
+        own = [pr for pr in ops if abs(float((R @ pr["d"])[w])) > 0.999]
+        if own:
+            out[vn] = out[vn] & ~_raster_prisms(own, frame, vn, rv.sil)
+            continue
+        if main is None or op is None:
+            continue
+        gone = main.any(axis=w) & ~rest.any(axis=w)            # [u index, v index]
+        if not gone.any():
+            continue
+        sl, res = np.asarray(rv.sil["lo"], float), rv.sil["res"]
+        H, Wd = rv.mask.shape
+        cu = np.clip(((sl[0] + np.arange(Wd) * res) - lo[iu]) / vr, 0, gone.shape[0] - 1).astype(int)
+        cv = np.clip(((sl[1] + np.arange(H) * res) - lo[iv]) / vr, 0, gone.shape[1] - 1).astype(int)
+        out[vn] = out[vn] & ~gone[cu[None, :], cv[:, None]]
+    return out, removed_vol
+
+
+def _inradius(poly):
+    lo_, hi_ = 0.0, max(poly.bounds[2] - poly.bounds[0], poly.bounds[3] - poly.bounds[1]) / 2
+    for _ in range(20):
+        mid = (lo_ + hi_) / 2
+        if poly.buffer(-mid).is_empty:
+            hi_ = mid
+        else:
+            lo_ = mid
+    return hi_
+
+
+def _operator_member(k, body, V, frame, view, hole):
+    """A through-hole of a FRONT / SIDE outline -> SHELL operator member (closed profile = the hole, extruded along
+    the view's depth over the whole part + SEO_MARGIN, thickness = the hole's inradius so the tube walls meet: a
+    solid prism) and its virtual body (the prism's box corners). PLAN holes are not here: SLAB holes / Openings."""
+    ax = {"x": np.asarray(frame["x"]), "y": np.asarray(frame["y"])}
+    iu = cad.VIEWS[view][0]
+    a_u = ax["x"] if iu == 0 else ax["y"]
+    n = ax["y"] if iu == 0 else ax["x"]
+    u = np.array([-n[1], n[0], 0.0])
+    mirror = float(a_u @ u) < 0
+    o = np.asarray(frame["o"])
+
+    def xf(P):
+        P3 = o + P[:, :1] * a_u + P[:, 1:2] * Z3
+        return np.c_[P3 @ u, P3[:, 2]]
+
+    sn = V @ n
+    nmin, ext = float(sn.min()) - SEO_MARGIN, float(np.ptp(sn)) + 2 * SEO_MARGIN
+    pa = _segs_to_pa(hole, xf, mirror, ccw=True)
+    poly = _polygon(pa)
+    if poly is None or poly.area < (2 * SPLIT_MIN_SIDE) ** 2:
+        return None
+    u0, z0, u1, z1 = poly.bounds
+    og = np.array([(u0 + u1) / 2, (z0 + z1) / 2])
+    side = _shift(pa, og)
+    sq = _square_loop(side) if side["arcs"] else side["points"]
+    frm = {"origin_uw": og.tolist(), "u": u.tolist(), "n": n.tolist(), "nmin": nmin, "ext": ext}
+    q = {"kind": "band", "frame": frm, "side": side, "side_b": _reverse(side),
+         "side_square": [list(map(float, p)) for p in sq], "closed": True, "thickness": float(_inradius(poly)),
+         "revise": [{"op": "shell_profile"}], "operator": {"operation": SEO_OPERATION, "target_sub": 0}}
+    corners = np.array([u * uu + Z3 * zz + n * nn for uu in (u0, u1) for zz in (z0, z1)
+                        for nn in (nmin, nmin + ext)])
+    Pop = _base_part(k, corners, "SHELL", f"subtract: {view.lower()} through-hole operator (SEO)", q)
+    return q, Pop, corners
+
+
+def _subtract_candidates(k, body, V, frame, outl, real, scored, log=print, top=3):
+    """SUBTRACT reading: a FRONT / SIDE outline with through-holes whose filled outline is explained by a sweep the
+    other way -> that sweep + one operator per hole (Solid Element Operation, SEO_OPERATION). Only base candidates
+    whose prediction fills >= half of the hole are extended; scoring decides against them."""
+    out = []
+    base = sorted([c for c in scored if c["sig"] != ("MORPH",) and "pred" in c
+                   and not any(q.get("operator") for _, q, _, _ in c["members"])
+                   and not {"WALL", "SLAB"} & set(c["sig"])],   # a hole in a wall / slab is an Opening (user rule)
+                  key=lambda c: -c["score"]["total"])[:top]
+    for vh in ("FRONT", "SIDE"):
+        items = outl.get(vh) or []
+        if len(items) != 1 or not items[0]["holes"]:
+            continue
+        rv = real[vh]
+        for c in base:
+            ops = []
+            for h in items[0]["holes"]:
+                hm = cad.predict_mask([{"outer": h, "holes": []}], rv.sil)
+                if hm.sum() == 0 or (c["pred"][vh] & hm).sum() < 0.5 * hm.sum():
+                    continue
+                r = _operator_member(k, body, V, frame, vh, h)
+                if r is not None:
+                    ops.append(r)
+            if not ops:
+                continue
+            if c["subparts"]:
+                subs = list(c["subparts"])
+                members = list(c["members"])
+                mV = list(c.get("member_V") or [V] * len(members))
+            else:
+                t, q, P, vf = c["members"][0]
+                subs = [({**body, "meta": {**body.get("meta", {}), "src": k, "sub": 0}}, P)]
+                members = [(t, q, P, vf)]
+                mV = [V]
+            for q, Pop, corners in ops:
+                q = {**q, "operator": {**q["operator"], "target_sub": 0}}
+                ob = {**body, "vertices": [{"x": float(a), "y": float(b), "z": float(z)} for a, b, z in corners],
+                      "polygons": [], "meta": {**body.get("meta", {}), "src": k, "sub": len(subs)}}
+                Pop = dc_replace(Pop, params=q)
+                subs.append((ob, Pop))
+                members.append(("SHELL", q, Pop, True))
+                mV.append(corners)
+            nc = _cand("subtract", f"{c['geon']} minus {len(ops)} {vh.lower()} through-hole operator(s) (SEO)",
+                       members, k, subparts=subs)
+            nc["member_V"] = mV
+            nc["tool"] = "ASSEMBLY"                         # main member(s) + operator(s), linked by SEO
+            out.append(nc)
+    return out
+
+
+# ------------------------------------------------------------------ TAPER / CARVE (columns)
+TAPER_SLICES = 16                   # a tapered column is judged as this many stacked prisms (0.6 mm steps on a leg)
+TAPER_MIN = 0.001                   # m: a section change below this is a plain column
+OP_SLAB_T = 0.02                    # m: thickness of a SubtractionDownwards operator slab laid on the part top
+
+
+def _hsection(V, tris, z):
+    """Horizontal section of a closed mesh at height z -> shapely (Multi)Polygon or None."""
+    from shapely.ops import polygonize
+    sd = V[:, 2] - z
+    lines = []
+    for tri in tris:
+        s_ = sd[tri]
+        if s_.max() <= 1e-9 or s_.min() >= -1e-9:
+            continue
+        pts = []
+        for a_, b_ in ((0, 1), (1, 2), (2, 0)):
+            sa, sb = s_[a_], s_[b_]
+            if (sa < 0) != (sb < 0):
+                t = sa / (sa - sb)
+                p_ = V[tri[a_]] + t * (V[tri[b_]] - V[tri[a_]])
+                pts.append((round(float(p_[0]), 7), round(float(p_[1]), 7)))
+        if len(pts) == 2 and pts[0] != pts[1]:
+            lines.append(LineString(pts))
+    if not lines:
+        return None
+    g = unary_union(list(polygonize(unary_union(lines))))
+    return None if g.is_empty else g
+
+
+def _section_kind(g):
+    x0, y0, x1, y1 = g.bounds
+    w, d = x1 - x0, y1 - y0
+    if w <= 0 or d <= 0:
+        return None
+    if abs(w - d) <= 0.05 * max(w, d) and 0.93 <= g.area / (np.pi * w * d / 4) <= 1.05:
+        return "circle"
+    if g.area / (w * d) >= 0.85:
+        return "rect"
+    return None
+
+
+_ANCH = {("L", "B"): "BottomLeft", ("C", "B"): "BottomCenter", ("R", "B"): "BottomRight",
+         ("L", "M"): "MiddleLeft", ("C", "M"): "Center", ("R", "M"): "MiddleRight",
+         ("L", "T"): "TopLeft", ("C", "T"): "TopCenter", ("R", "T"): "TopRight"}
+
+
+def _frustum_prisms(q):
+    """Tapered column (q: section, taper w0 d0 w1 d1, origin + anchor or centre, z0 z1) -> stacked prisms."""
+    tp = q["taper"]
+    z0, z1 = float(q["z0"]), float(q["z1"])
+    ox, oy = q["origin"]
+    ax, ay = q["anchor_xy"]                                 # -1 / 0 / +1: the origin is the min / centre / max edge
+    out = []
+    for i in range(TAPER_SLICES):
+        t = (i + 0.5) / TAPER_SLICES
+        w, d = tp["w0"] + t * (tp["w1"] - tp["w0"]), tp["d0"] + t * (tp["d1"] - tp["d0"])
+        cx, cy = ox - ax * w / 2, oy - ay * d / 2
+        if q["section"] == "circle":
+            a = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+            outer = np.c_[cx + w / 2 * np.cos(a), cy + d / 2 * np.sin(a)]
+        else:
+            outer = [(cx - w / 2, cy - d / 2), (cx + w / 2, cy - d / 2), (cx + w / 2, cy + d / 2), (cx - w / 2, cy + d / 2)]
+        out.append(_prism((0, 0, 0), (1, 0, 0), (0, 1, 0), Z3, z0 + (z1 - z0) * i / TAPER_SLICES,
+                          z0 + (z1 - z0) * (i + 1) / TAPER_SLICES, outer))
+    return out
+
+
+def _taper_candidates(k, body, V, polys, log=print):
+    """A vertical prism whose horizontal section grows linearly (a tapered leg) -> COLUMN with a segment taper
+    (Archicad column segments taper: width/depth at the base, endWidth/endDepth at the top), anchored where the
+    sections stay put (centre, an edge or a corner). When a corner stays put, also the CARVE reading: a round tapered
+    column centred on that corner (radius = the sides) minus an L-shaped operator slab on the top (SubtractionDownwards)
+    that keeps one quadrant (the user's hand build of a quarter-round leg)."""
+    zlo, zhi = float(V[:, 2].min()), float(V[:, 2].max())
+    H = zhi - zlo
+    if H < 2 * float(np.ptp(V[:, :2], axis=0).max()) or len(polys) > 2000:
+        return []                                           # not a slender vertical member: no sectioning
+    tris = [[ids[0], ids[q], ids[q + 1]] for ids in cad._polys_idx(polys) for q in range(1, len(ids) - 1)]
+    secs = []
+    for f in (0.02, 0.5, 0.98):
+        g = _hsection(V, tris, zlo + f * H)
+        if g is None or g.geom_type != "Polygon":
+            return []
+        secs.append(g)
+    kinds = {_section_kind(g) for g in secs}
+    if len(kinds) != 1 or None in kinds:
+        return []
+    kind = kinds.pop()
+    B = np.array([g.bounds for g in secs])                  # rows x0 y0 x1 y1 at 2 / 50 / 98 %
+    if np.abs(B[1] - (B[0] + B[2]) / 2).max() > max(0.001, 0.03 * float(np.ptp(B[:, [0, 2]]))):
+        return []                                           # not linear
+    bot = B[0] + (B[0] - B[2]) * 0.02 / 0.96                # extrapolate to the ends
+    top = B[2] + (B[2] - B[0]) * 0.02 / 0.96
+    w0, d0, w1, d1 = bot[2] - bot[0], bot[3] - bot[1], top[2] - top[0], top[3] - top[1]
+    if max(abs(w1 - w0), abs(d1 - d0)) < TAPER_MIN or H < 2 * max(w0, d0, w1, d1):
+        return []
+    tol = max(0.0007, 0.02 * max(w0, d0, w1, d1))
+
+    def fixed(i0, i1):
+        if abs(bot[i0] - top[i0]) <= tol:
+            return -1
+        if abs(bot[i1] - top[i1]) <= tol:
+            return 1
+        if abs((bot[i0] + bot[i1]) - (top[i0] + top[i1])) / 2 <= tol:
+            return 0
+        return None
+    fx, fy = fixed(0, 2), fixed(1, 3)
+    if fx is None or fy is None:
+        return []                                           # the axis leans: a slanted column, not here
+    ox = {-1: top[0], 1: top[2], 0: (top[0] + top[2]) / 2}[fx]
+    oy = {-1: top[1], 1: top[3], 0: (top[1] + top[3]) / 2}[fy]
+    anchor = _ANCH[({-1: "L", 0: "C", 1: "R"}[fx], {-1: "B", 0: "M", 1: "T"}[fy])]
+    q = {"section": kind, "taper": {"w0": float(w0), "d0": float(d0), "w1": float(w1), "d1": float(d1)},
+         "origin": [float(ox), float(oy)], "anchor_xy": [fx, fy], "anchor": anchor, "z0": zlo, "z1": zhi,
+         "revise": [{"op": "column_taper", "endWidth": float(w1), "endDepth": float(d1)}]}
+    if kind == "circle":
+        q["diameter"] = float(w0)
+    out = [_single_or_subs("geon", f"tapered {kind} column {w0 * 1000:.0f}x{d0 * 1000:.0f} -> {w1 * 1000:.0f}x"
+                                   f"{d1 * 1000:.0f} (anchor {anchor}) -> COLUMN segment taper", k, body, V,
+                           [("COLUMN", q, None)])]
+    if fx != 0 and fy != 0:                                 # CARVE: round column on the fixed corner, 3 quadrants cut
+        r0, r1 = max(w0, d0), max(w1, d1)
+        qc = {"section": "circle", "diameter": float(2 * r0),
+              "taper": {"w0": float(2 * r0), "d0": float(2 * r0), "w1": float(2 * r1), "d1": float(2 * r1)},
+              "origin": [float(ox), float(oy)], "anchor_xy": [0, 0], "anchor": "Center", "z0": zlo, "z1": zhi,
+              "revise": [{"op": "column_taper", "endWidth": float(2 * r1), "endDepth": float(2 * r1)}]}
+        R = r1 + SEO_MARGIN
+        sx, sy = -fx, -fy                                   # the kept quadrant runs away from the fixed edges
+        L = [(ox - sx * R, oy - sy * R), (ox + sx * R, oy - sy * R), (ox + sx * R, oy), (ox, oy),
+             (ox, oy + sy * R), (ox - sx * R, oy + sy * R)]
+        L = [tuple(map(float, p_)) for p_ in L]
+        if Polygon(L).exterior.is_ccw is False:
+            L = L[::-1]
+        qo = {"outline": L, "holes": [], "top": zhi + OP_SLAB_T, "thickness": OP_SLAB_T,
+              "operator": {"operation": "SubtractionDownwards", "target_sub": 0, "reach": zlo - SEO_MARGIN}}
+        c = _single_or_subs("carve", f"round tapered column {2 * r0 * 1000:.0f} -> {2 * r1 * 1000:.0f} on the fixed "
+                                     f"corner minus L operator slab (SubtractionDownwards) keeping one quadrant",
+                            k, body, V, [("COLUMN", qc, None), ("SLAB", qo, None)])
+        cz = np.array([[x_, y_, z_] for x_, y_ in L for z_ in (zhi, zhi + OP_SLAB_T)])
+        c["member_V"] = [V, cz]
+        c["subparts"][1] = ({**c["subparts"][1][0], "vertices": [{"x": float(a_), "y": float(b_), "z": float(z_)}
+                                                                 for a_, b_, z_ in cz], "polygons": []},
+                            c["subparts"][1][1])
+        c["tool"] = "ASSEMBLY"
+        out.append(c)
+    return out
 
 
 # ------------------------------------------------------------------ scoring
@@ -694,8 +1149,10 @@ def _plan_candidates(k, body, V, frame, items, gc):
         lo, hi = V.min(0), V.max(0)
         circ = _is_circle(items[0]["outer"])
         if circ is not None and H >= 1.5 * 2 * circ[1]:
+            pe = np.ptp(cad.to_frame(V, frame)[:, :2], axis=0)        # never wider than the part's own plan box
             out.append(_single_or_subs("geon", "circle swept up -> COLUMN", k, body, V, [
-                ("COLUMN", {"box": [lo.tolist(), hi.tolist()], "section": "circle", "diameter": 2 * circ[1]}, None)]))
+                ("COLUMN", {"box": [lo.tolist(), hi.tolist()], "section": "circle",
+                            "diameter": float(min(2 * circ[1], pe.min()))}, None)]))
         elif circ is None and len(items[0]["outer"]["segs"]) == 4 and max(hi[:2] - lo[:2]) <= 0.12 \
                 and H >= 4 * max(hi[:2] - lo[:2]) and max(hi[:2] - lo[:2]) < 2 * min(hi[:2] - lo[:2]):
             # compact plan only (boards._compact): a thin plan rectangle is a board standing up, not a column
@@ -704,7 +1161,7 @@ def _plan_candidates(k, body, V, frame, items, gc):
     return out
 
 
-def _profile_candidates(k, body, V, frame, view, items, gc):
+def _profile_candidates(k, body, V, frame, view, items, gc, stub=False):
     """Front (frame x, z) or side (frame y, z) profile swept along the remaining horizontal axis."""
     if not items:
         return []
@@ -753,12 +1210,16 @@ def _profile_candidates(k, body, V, frame, view, items, gc):
                                               "closed": False}, "origin": og.tolist(), "z0": z0, "height": Hh,
                                      "thickness": ext, "ref": "Outside", "revise": []}, None))
             kinds.append("rectangle -> WALL")
-        elif rect and ext >= 4 * max(W, Hh) and max(W, Hh) < 3 * min(W, Hh):    # rod section, not a board
+        elif rect and ext >= (STUB_ROD if stub else 4) * max(W, Hh) and max(W, Hh) < 3 * min(W, Hh):  # rod, not a board
             members.append(("BEAM", {"section": "rect", "axis": n.tolist(), "width": W, "height": Hh}, centre))
             kinds.append("rectangle rod -> BEAM")
-        elif circ is not None and ext >= 1.5 * 2 * circ[1]:
+        elif circ is not None and ext >= 1.5 * 2 * circ[1]:   # a round section is read round before any box rule
             members.append(("BEAM", {"section": "circle", "diameter": 2 * circ[1], "axis": n.tolist()}, centre))
             kinds.append("circle rod -> BEAM")
+        elif stub and not holes and ext >= STUB_ROD * max(W, Hh) and max(W, Hh) < 3 * min(W, Hh) \
+                and poly.area > 0.6 * W * Hh:              # attached rod (standoff): its section box, swept along its run
+            members.append(("BEAM", {"section": "rect", "axis": n.tolist(), "width": W, "height": Hh}, centre))
+            kinds.append("attached rod -> BEAM")
         elif t <= BAND_MAX and (holes or not rect):
             og = np.array([cu, cz])
             if len(holes) == 1:
@@ -771,13 +1232,17 @@ def _profile_candidates(k, body, V, frame, view, items, gc):
                 kinds.append("ring band -> SHELL")
             elif not holes:
                 band = _band([_shift(outer, og)])
+                kind = "open band -> SHELL"
+                if band is None:                           # round end caps / noisy faces: one face + thickness
+                    band = _open_band(it["outer"], xf, mirror, og)
+                    kind = "open band (one face + thickness) -> SHELL"
                 if band is None:
                     return []
                 members.append(("SHELL", {"kind": "band", "frame": frm, "side": band["side"],
                                           "side_b": band["side_b"], "side_square": band["side_square"],
                                           "closed": False, "thickness": band["thickness"],
                                           "revise": [{"op": "shell_profile"}]}, None))
-                kinds.append("open band -> SHELL")
+                kinds.append(kind)
             else:
                 return []
         elif not holes and not rect and ext <= BAND_MAX:   # flat board shaped in its own plane
@@ -839,12 +1304,26 @@ def _score(c, real, frame, V, ctx):
         pred = {vn: rv.mask.copy() for vn, rv in real.items()}
         nseg = ctx["morph_faces"]
     else:
-        for tool, q, P, virtual in c["members"]:
-            pr, ns, lp = member_prisms(tool, q, P, V, virtual)
-            prisms += pr
+        mV = c.get("member_V")
+        boardy, ops = [], []
+        for i, (tool, q, P, virtual) in enumerate(c["members"]):
+            pr, ns, lp = member_prisms(tool, q, P, mV[i] if mV else V, virtual)
             nseg += ns
             loops += lp
+            if q.get("operator"):
+                reach = q["operator"].get("reach")
+                if reach is not None:                        # SubtractionDownwards: cuts everything below it
+                    for pr_ in pr:
+                        pr_["l0"] = min(pr_["l0"], float(reach) - float(pr_["o"][2]))
+                ops += pr
+                continue
+            if tool in ("SLAB", "WALL", "SHELL") and "thickness" in q:
+                boardy.append(_is_board(pr, float(q["thickness"])))
+            prisms += pr
         pred = {vn: _raster_prisms(prisms, frame, vn, rv.sil) for vn, rv in real.items()}
+        removed_vol = 0.0
+        if ops:
+            pred, removed_vol = _subtract_pred(prisms, ops, frame, V, real, pred)
     ious = {vn: _iou(pred[vn], rv.mask) for vn, rv in real.items()}
     edges = {vn: _edge_mm(pred[vn], rv) for vn, rv in real.items()}
     iou = min(ious.values())
@@ -858,18 +1337,19 @@ def _score(c, real, frame, V, ctx):
     crit = {}
     # MAKER: stock board thickness, or a hollow part built as boards; a solid standing for a hollow part
     if not morph:
-        th = [float(q["thickness"]) for t, q, _, _ in c["members"] if t in ("SLAB", "WALL", "SHELL") and "thickness" in q]
-        vol = sum(_prism_volume(p) for p in prisms)
+        th = [float(q["thickness"]) for t, q, _, _ in c["members"]
+              if t in ("SLAB", "WALL", "SHELL") and "thickness" in q and not q.get("operator")]
+        vol = sum(_prism_volume(p) for p in prisms) * (1.0 - removed_vol)
         maker = 0.0
-        if th and all(min(abs(x * 1000 - s) for s in STOCK_MM) <= 2 for x in th):
+        if th and all(boardy) and all(min(abs(x * 1000 - s) for s in STOCK_MM) <= 2 for x in th):
             maker = 0.05
         if not ctx["hollow"] and ctx["volume"] and vol > OVERFILL * ctx["volume"]:
             maker = -0.05                                 # a solid part built > 20 % bigger: material that is not there
         if ctx["hollow"] and ctx["volume"]:
             if vol > 1.6 * ctx["volume"]:
                 maker = -0.10
-            elif all(t in ("SLAB", "WALL", "SHELL") for t in tools):
-                maker = max(maker, 0.05)
+            elif all(t in ("SLAB", "WALL", "SHELL") for t in tools) and all(boardy):
+                maker = max(maker, 0.05)                  # a hollow part built as boards (bars are no boards)
         if maker:
             crit["MAKER"] = maker
         crit["_vol_ratio"] = round(vol / ctx["volume"], 3) if ctx["volume"] else None
@@ -877,7 +1357,7 @@ def _score(c, real, frame, V, ctx):
     unexp = 0
     if not morph:
         dts = {}
-        for vn, mid, thr in ctx.get("fillets", []):
+        for vn, pts, thr in ctx.get("fillets", []):
             rv = real[vn]
             if vn not in dts:
                 bp = _boundary(pred[vn])
@@ -886,10 +1366,12 @@ def _score(c, real, frame, V, ctx):
                 unexp += 1
                 continue
             res = rv.sil["res"]
-            col, row = np.round((mid - np.asarray(rv.sil["lo"])) / res).astype(int)
-            row, col = min(max(row, 0), rv.mask.shape[0] - 1), min(max(col, 0), rv.mask.shape[1] - 1)
-            if dts[vn][row, col] * res > thr:
-                unexp += 1
+            for mid in pts:
+                col, row = np.round((mid - np.asarray(rv.sil["lo"])) / res).astype(int)
+                row, col = min(max(row, 0), rv.mask.shape[0] - 1), min(max(col, 0), rv.mask.shape[1] - 1)
+                if dts[vn][row, col] * res > thr:
+                    unexp += 1
+                    break
     drawing = 0.0
     if morph:
         if ctx["morph_small_edges"]:
@@ -909,9 +1391,11 @@ def _score(c, real, frame, V, ctx):
         zs = [z for p in prisms for z in _prism_z(p)]
         if all(np.min(np.abs(ctx["datums"] - z)) <= DATUM_TOL for z in zs):
             crit["DOUBT"] = 0.02
-    edit = max(EDIT_COST.get(t, 0.15) for t in tools)
+    nops = sum(bool(q.get("operator")) for _, q, _, _ in c["members"])
+    edit = max(EDIT_COST.get(t, 0.15) for (t, q, _, _) in c["members"] if not q.get("operator"))
     if any(o.get("op") == "profile" for _, q, _, _ in c["members"] for o in (q.get("revise") or [])):
         edit = max(edit, EDIT_PROFILE)
+    edit += EDIT_SEO * nops                                 # each operator + its SEO link is one more edit
     crit["EDIT"] = -edit
     total = fit + sum(v for kk, v in crit.items() if not kk.startswith("_"))
     c["pred"] = pred
@@ -936,6 +1420,208 @@ def _winner_for_lower(c):
     return w
 
 
+def _piece_body(body, Vp, T, k, j):
+    return {**body, "vertices": [{"x": float(a), "y": float(b), "z": float(c)} for a, b, c in Vp],
+            "polygons": [{"vertexIds": list(map(int, t))} for t in T],
+            "meta": {**body.get("meta", {}), "src": k, "sub": j}}
+
+
+DEPTH_VIEW = {0: "SIDE", 1: "FRONT", 2: "PLAN"}         # frame axis -> the view that looks along it
+
+
+def _judge_piece(k, pb, frame, res, gc, run_axis=None, log=print):
+    """Best single-geon candidate for one split piece, scored on the piece's own silhouettes. An attached member
+    (run_axis given: the normal of the cut that freed it) is swept along that axis: it runs away from the main
+    member (a standoff, a leg, a rail end), so only the generator that sweeps along it is asked."""
+    Vp = _V(pb)
+    polys = pb["polygons"]
+    sils = cad.silhouettes(Vp, polys, frame, res, min_feature=0.002)
+    outl = {vn: cad.outline(sv, 0.002) for vn, sv in sils.items()}
+    real = {vn: _RealView(sv) for vn, sv in sils.items()}
+    ext = np.ptp(cad.to_frame(Vp, frame), axis=0)
+    ctx = {"thin": float(ext.min()) < THIN, "hollow": False, "volume": 0.0, "datums": None, "morph_faces": 0,
+           "morph_small_edges": False, "fillets": _real_fillets(outl, sils)}
+    views = ["PLAN", "FRONT", "SIDE"] if run_axis is None else [DEPTH_VIEW[run_axis]]
+    cands = []
+    for vn in views:
+        try:
+            if vn == "PLAN":
+                cands += _plan_candidates(k, pb, Vp, frame, outl["PLAN"], gc)
+            else:
+                cands += _profile_candidates(k, pb, Vp, frame, vn, outl[vn], gc, stub=run_axis is not None)
+        except Exception as e:
+            log(f"  #{k} split piece {vn} geon failed: {e!r}")
+    scored = []
+    for c in cands:
+        try:
+            scored.append(_score(c, real, frame, Vp, ctx))
+        except Exception as e:
+            log(f"  #{k} split piece candidate {c['tool']} not scored: {e!r}")
+    scored = [c for c in scored if c["sig"] != ("MORPH",)]
+    if run_axis is None:
+        try:
+            for c in _subtract_candidates(k, pb, Vp, frame, outl, real, scored, log):
+                scored.append(_score(c, real, frame, Vp, ctx))
+        except Exception as e:
+            log(f"  #{k} split piece subtract failed: {e!r}")
+    if not scored and run_axis is not None:                  # nothing sweeps along the run: ask every generator
+        return _judge_piece(k, pb, frame, res, gc, None, log)
+    return max(scored, key=lambda c: c["score"]["total"]) if scored else None
+
+
+def _split_assembly(k, body, V, polys, frame, vn, cells, cuts, res, gc, log, tag, deadline=np.inf):
+    """One partition -> ([assembly candidate(s)], pieces, subs) or None (a cell without faces or without a native
+    geon). When attached rods (BEAM) butt into a rod main member (COLUMN / BEAM) along their own run, a second
+    assembly runs them on to the main member's axis (how a bent / mitred rod is modelled: members meet at axes);
+    the scoring decides which one the drawing supports."""
+    from shapely.geometry import Point
+    iu, iv = cad.VIEWS[vn]
+    cells = sorted(cells, key=lambda c: -c.area)
+    pieces, meta = [], []
+    for j, cell in enumerate(cells):
+        if time.time() > deadline:
+            log(f"  #{k} split {tag}: time budget {SPLIT_BUDGET_S:.0f} s spent at cell {j} of {len(cells)}")
+            return None
+        Vp, T = cad.clip_to_cell(V, polys, frame, vn, cell, cuts, res)
+        if len(T) < 4:
+            log(f"  #{k} split {tag}: cell {j} of {vn} has no faces")
+            return None
+        pb = _piece_body(body, Vp, T, k, j)
+        run = None
+        pe = np.ptp(cad.to_frame(Vp, frame), axis=0)
+        stub = pe[3 - iu - iv] <= 1.5 * min(pe[iu], pe[iv])  # a rod-like stub: no deeper than its own section
+        if j > 0 and stub:                                   # attached stub: its run = its long side in this view,
+            bx0, by0, bx1, by1 = cell.bounds                 # else (near square) the normal of its own cut
+            lu, lv = bx1 - bx0, by1 - by0
+            if max(lu, lv) >= 1.2 * min(lu, lv):
+                run = iu if lu > lv else iv
+            else:
+                for X, Y in cuts:
+                    if cell.boundary.distance(Point((X + Y) / 2)) < 1e-4:
+                        d = (Y - X) / max(np.linalg.norm(Y - X), 1e-12)
+                        nrm2 = np.array([-d[1], d[0]])
+                        run = [iu, iv][int(np.argmax(np.abs(nrm2)))]
+                        break
+        best = _judge_piece(k, pb, frame, res, gc, run, log)
+        if best is None:
+            log(f"  #{k} split {tag}: no native geon for cell {j} of {vn}")
+            return None
+        pieces.append((pb, Vp, best))
+        meta.append((cell, run, T))
+
+    def build(pcs, label):
+        members, mV, subs = [], [], []
+        for pb, Vp, best in pcs:
+            first = len(subs)
+            bsubs = best.get("subparts") or []
+            bmV = best.get("member_V") or []
+            for i, (t, q, P, _) in enumerate(best["members"]):
+                b0 = bsubs[i][0] if i < len(bsubs) else pb
+                sb = {**b0, "meta": {**pb["meta"], "sub": len(subs)}}
+                if q.get("operator"):                        # SEO operator: its target = this piece's first member
+                    q = {**q, "operator": {**q["operator"], "target_sub": first}}
+                    P = dc_replace(P, params=q)
+                members.append((t, q, P, True))
+                mV.append(bmV[i] if i < len(bmV) else Vp)
+                subs.append((sb, P))
+        kinds = ", ".join(f"{b['tool']}" for _, _, b in pcs)
+        asm = _cand("split", f"split in {vn.lower()} ({label}) at {len(cuts)} concave crease cut(s) -> {len(pcs)} "
+                             f"members: {kinds}", members, k, subparts=subs)
+        asm["member_V"] = mV
+        asm["tool"] = "ASSEMBLY"                            # members of different tools, one object group
+        return asm, subs
+
+    asm, subs = build(pieces, tag)
+    out = [asm]
+    # joined variant: attached rods run on to the main rod's axis
+    joined, changed = list(pieces), False
+    if pieces[0][2]["tool"] in ("COLUMN", "BEAM"):
+        axes3 = [np.asarray(frame["x"], float), np.asarray(frame["y"], float), np.asarray(frame["z"], float)]
+        dom_b = cells[0].bounds
+        for j in range(1, len(pieces)):
+            pb, Vp, best = pieces[j]
+            cell, run, T = meta[j]
+            if best["tool"] != "BEAM" or time.time() > deadline:
+                continue
+            for X, Y in cuts:
+                if cell.boundary.distance(Point((X + Y) / 2)) >= 1e-4:
+                    continue
+                d = (Y - X) / max(np.linalg.norm(Y - X), 1e-12)
+                nax = int(np.argmax(np.abs([-d[1], d[0]])))
+                if [iu, iv][nax] != run:
+                    continue
+                c0 = float(((X + Y) / 2)[nax])
+                m = (dom_b[nax] + dom_b[nax + 2]) / 2
+                dist = m - c0
+                if abs(dist) < 2 * res or not (min(dom_b[nax], dom_b[nax + 2]) - res <= c0
+                                                <= max(dom_b[nax], dom_b[nax + 2]) + res):
+                    continue
+                Vf = cad.to_frame(Vp, frame)[:, [iu, iv][nax]]
+                on = np.where(np.abs(Vf - c0) < 1.5 * res)[0]
+                if len(on) < 3:
+                    continue
+                remap = {int(i): len(Vp) + n for n, i in enumerate(on)}
+                Vx = np.vstack([Vp, Vp[on] + dist * axes3[[iu, iv][nax]]])
+                Tx = [list(t) for t in T] + [[remap[int(i)] for i in t] for t in T if all(int(i) in remap for i in t)]
+                pbx = _piece_body(body, Vx, Tx, k, j)
+                bx = _judge_piece(k, pbx, frame, res, gc, run, log)
+                if bx is not None and bx["tool"] == "BEAM":
+                    joined[j] = (pbx, Vx, bx)
+                    changed = True
+                break
+    if changed:
+        out.append(build(joined, tag + ", rods joined at the main axis")[0])
+    return out, pieces, subs
+
+
+def _split_candidates(k, body, V, polys, frame, outl, sils, gc, log=print):
+    """SPLIT stage (minima rule): the view whose single outline has the most concave creases is partitioned into
+    cells (cad.split_cells). The two best different partitions (first: the main member stays whole; second: the
+    other way of closing the creases) are lifted to sub-meshes (cad.clip_to_cell), each cell judged alone. Returns
+    the assembly candidates + the dominant member alone of the first one (source 'split'), or []; scoring decides."""
+    order = []
+    for vn, items in outl.items():                         # holes are filled: the cut runs on the outer outline
+        if len(items) == 1:                                # (a through-hole is the SUBTRACT reading's business)
+            order.append((len(items[0]["outer"]["concave"]), vn))
+    order.sort(key=lambda x: -x[0])
+    found = []
+    for nc, vn in order:                                   # every view with a crease competes (round 5): the best
+        if nc < 1:                                         # scoring assembly wins, not the most creases
+            continue
+        r = cad.split_cells(outl[vn][0]["outer"], SPLIT_MIN_SIDE, top=SPLIT_PARTITIONS)
+        if r:
+            found.append((vn, r))
+    if not found:
+        log(f"  #{k} split: no view with a partitionable outline (concave creases {[o[0] for o in order]})")
+        return []
+    out, first = [], None
+    t_end = time.time() + SPLIT_VIEWS_BUDGET_S
+    for vn, parts in found:
+        deadline = min(time.time() + SPLIT_BUDGET_S, t_end)  # per view: one slow view must not starve the others
+        res = sils[vn]["res"]
+        good = False
+        for rank, (cells, cuts) in enumerate(parts):
+            r = _split_assembly(k, body, V, polys, frame, vn, cells, cuts, res, gc, log,
+                                "main member whole" if rank == 0 else f"partition {rank + 1}", deadline)
+            if r is None:
+                continue
+            out += r[0]
+            if first is None:
+                first = r
+            good = good or min(b["score"]["fit"] for _, _, b in r[1]) >= SPLIT_FIT
+        if good:
+            break                                          # this view already explains every member: done
+    if first is not None:
+        _, pieces, subs = first
+        pb, Vp, best = pieces[0]
+        n0 = len(best["members"])
+        dom = _cand("split", f"dominant member only ({best['tool']}; attached members dropped)",
+                    [(t, q, P, True) for t, q, P, _ in best["members"]], k, subparts=subs[:n0])
+        dom["member_V"] = [Vp] * n0
+        out.append(dom)
+    return out
+
+
 def _ring_t(it):
     try:
         g = Polygon(cad.sample_loop(it["outer"]), [cad.sample_loop(h) for h in it["holes"]]).buffer(0)
@@ -945,20 +1631,29 @@ def _ring_t(it):
 
 
 def _real_fillets(outl, sils):
-    """Snapped fillets (r >= 5 mm) of the real outlines: (view, arc mid point (u, v), tolerance m). A candidate whose
-    predicted boundary misses the mid point by more than half the sharp-corner gap r (1 - cos(turn / 2)), capped at
-    2 mm, floored at 1.5 px, drops that corner."""
+    """Snapped fillets (r >= 5 mm) and round ends (sweep >= 120 deg, r >= 2.5 mm: a bar >= 5 mm read round) of the
+    real outlines: (view, test points (u, v), tolerance m). A fillet is tested at its mid point; a round end at the
+    two points 45 deg either side of it (its mid point lies ON the squared end, so it proves nothing). A candidate whose
+    predicted boundary misses a test point by more than half the squared gap (r (1 - cos(turn / 2)) for a fillet,
+    r (1 - cos 45) for a round end), capped at 2 mm, floored at 1.5 px, drops that round shape."""
     out = []
     for vn, items in outl.items():
         res = sils[vn]["res"]
         for it in items:
             for lp in [it["outer"]] + it["holes"]:
                 for sg in lp["segs"]:
-                    if sg["t"] != "arc" or not sg.get("snap") or sg["r"] < cad.FILLET_MIN_R:
+                    if sg["t"] != "arc" or not sg.get("snap"):
                         continue
-                    mid = np.asarray(sg["c"]) + sg["r"] * cad._unit_mid(sg)
-                    gap = sg["r"] * (1 - np.cos(min(abs(sg["sweep"]), np.pi) / 2))
-                    out.append((vn, mid, max(1.5 * res, min(0.002, 0.5 * gap))))
+                    c, um = np.asarray(sg["c"]), cad._unit_mid(sg)
+                    if abs(sg["sweep"]) >= np.radians(120) and sg["r"] >= cad.FILLET_MIN_R / 2:
+                        pts = [c + sg["r"] * cad._rot(um, a) for a in (np.pi / 4, -np.pi / 4)]
+                        gap = sg["r"] * (1 - np.cos(np.pi / 4))
+                    elif sg["r"] >= cad.FILLET_MIN_R:
+                        pts = [c + sg["r"] * um]
+                        gap = sg["r"] * (1 - np.cos(min(abs(sg["sweep"]), np.pi) / 2))
+                    else:
+                        continue
+                    out.append((vn, pts, max(1.5 * res, min(0.002, 0.5 * gap))))
     return out
 
 
@@ -1037,6 +1732,37 @@ def judge(data: dict, views: dict | None = None, log=print, only=None):
                 scored.append(_score(c, real, frame, V, ctx))
             except Exception as e:
                 log(f"  #{k} candidate {c['source']}/{c['tool']} not scored: {e!r}")
+        if closed:
+            try:                                              # TAPER / CARVE: tapered column (+ quadrant carve)
+                for c in _taper_candidates(k, body, V, polys, log):
+                    scored.append(_score(c, real, frame, V, ctx))
+                    log(f"  #{k} {c['source']}: {c['geon']} -> {scored[-1]['score']['total']}")
+            except Exception as e:
+                log(f"  #{k} taper failed: {e!r}")
+        try:                                                  # SUBTRACT: a sweep minus through-hole operators
+            for c in _subtract_candidates(k, body, V, frame, outl, real, scored, log):
+                scored.append(_score(c, real, frame, V, ctx))
+                log(f"  #{k} subtract: {c['geon']} -> {scored[-1]['score']['total']}")
+        except Exception as e:
+            log(f"  #{k} subtract failed: {e!r}")
+        nat_c = [c for c in scored if c["sig"] != ("MORPH",)]
+        nat = [max(nat_c, key=lambda c: c["score"]["total"])["score"]["fit"]] if nat_c else []   # the best native
+        split_tried = False
+        rules_fit = max([min(c["score"]["iou_min"], c["score"]["edge"]) for c in scored
+                         if c["source"] == "rules" and c["sig"] != ("MORPH",)], default=0.0)   # geometry explained
+        creased = any(len(it) == 1 and not it[0]["holes"] and len(it[0]["outer"]["concave"]) >= 1
+                      for it in outl.values())
+        if closed and rules_fit < SPLIT_SKIP_RULES and (not nat or max(nat) < SPLIT_FIT or creased):
+            # SPLIT always competes when an outline has a concave crease; rules boards that fit already are left alone
+            split_tried = True
+            try:
+                sc_ = _split_candidates(k, body, V, polys, frame, outl, sils, gc, log)
+                for c in sc_:
+                    scored.append(_score(c, real, frame, V, ctx))
+                for c in sc_:
+                    log(f"  #{k} split: {c['geon']}")
+            except Exception as e:
+                log(f"  #{k} split failed: {e!r}")
         scored.sort(key=lambda c: -c["score"]["total"])
         best = scored[0]
         other = next((c for c in scored[1:] if c["sig"] != best["sig"]), None)

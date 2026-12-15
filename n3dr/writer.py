@@ -98,9 +98,24 @@ class Writer:
 
     def _id(self, k):
         m = self.bodies[k].get("meta", {})
+        op = "-OP" if self.parts[k].params.get("operator") else ""   # SEO operator: tagged, hidden later by layer
         if "src" in m:                                   # board of a decomposed part: <source>-<board nn>
-            return f"N3DR-{self.prefix}-G{self.group_of.get(k, 0):02d}-{m['src']:03d}-{m['sub'] + 1:02d}"
-        return f"N3DR-{self.prefix}-G{self.group_of.get(k, 0):02d}-{k:03d}"
+            return f"N3DR-{self.prefix}-G{self.group_of.get(k, 0):02d}-{m['src']:03d}-{m['sub'] + 1:02d}{op}"
+        return f"N3DR-{self.prefix}-G{self.group_of.get(k, 0):02d}-{k:03d}{op}"
+
+    def seo_links(self) -> list[dict]:
+        """Solid Element Operation links: operator part -> its target part (same source object, sub = target_sub)."""
+        out = []
+        for k, p in enumerate(self.parts):
+            o = p.params.get("operator")
+            if not o:
+                continue
+            m = self.bodies[k].get("meta", {})
+            kt = next((j for j, b in enumerate(self.bodies) if j != k and "src" in m
+                       and b.get("meta", {}).get("src") == m["src"] and b.get("meta", {}).get("sub") == o["target_sub"]
+                       and self.parts[j].tool not in ("SKIP", "OBJECT")), None)
+            out.append({"operator": k, "target": kt, "operation": o.get("operation", "Subtraction")})
+        return out
 
     def _mat(self, k):
         layer = self.bodies[k].get("meta", {}).get("layer", "")
@@ -225,6 +240,15 @@ class Writer:
         c = (v.min(0) + v.max(0)) / 2
         rnd = p.params.get("section") == "circle"
         _, bm = self._mat(k)
+        tp = p.params.get("taper")
+        if tp:                                              # tapered column: base size + anchor; the taper is a revise
+            ox, oy = p.params["origin"]
+            item = {"id": self._id(k), "coordinates": {**self._xy(np.array([ox, oy, 0.0])), "z": self._z(p.params["z0"])},
+                    "height": float(p.params["z1"] - p.params["z0"]), "circleBased": rnd,
+                    "width": float(tp["w0"]), "depth": float(tp["d0"]), "coreAnchor": p.params.get("anchor", "Center")}
+            if bm:
+                item["buildingMaterialId"] = bm
+            return item
         item = {"id": self._id(k), "coordinates": {**self._xy(c), "z": self._z(v[:, 2].min())},
                 "height": float(np.ptp(v[:, 2])), "circleBased": rnd}
         if rnd:
@@ -353,6 +377,16 @@ class Writer:
                     else:
                         failed.append({"part": k, "tool": tool, "id": it.get("id"), "error": res})
         revised = [] if self.dry else self.revise(created)
+        seo = []
+        for ln in self.seo_links():                      # pass 3: operators cut their targets (SEO links)
+            gt, go = created.get(ln["target"]), created.get(ln["operator"])
+            rec = {**ln}
+            if not self.dry and gt and go:
+                ok, info = self._try("CreateSolidElementLinks", {"solidLinks": [{
+                    "targetId": {"guid": gt[0]}, "operatorId": {"guid": go[0]}, "operation": ln["operation"],
+                    "linkFlags": {"inheritOperatorAttributes": False, "skipPolygonHoles": False}}]})
+                rec.update(ok=ok, **({} if ok else {"error": info}))
+            seo.append(rec)
         groups = []
         if not self.dry:
             for gi, g in enumerate(self.data.get("groups") or []):
@@ -367,7 +401,7 @@ class Writer:
         source = {k: self.bodies[k].get("meta", {}).get("src", k) for k in created}
         return {"created": sum(len(v) for v in created.values()), "failed": failed, "revised": revised,
                 "source": source,
-                "groups": groups, "shift": self.shift.tolist(),
+                "groups": groups, "shift": self.shift.tolist(), "seo": seo,
                 "items": {t: len(v) for t, v in items.items()}, "log": self.log, "guids": created}
 
     # ---------------------------------------------------------------- pass 2: revise
@@ -414,6 +448,16 @@ class Writer:
             item["holes"] = [dict(zip(("polygonOutline", "polygonArcs"),
                                       self._closed_poly(h["points"], h["arcs"], o, self._xy))) for h in loops[1:]]
         return self._try("ModifySlabs", {"slabsWithDetails": [item]})
+
+    def _rev_column_taper(self, k, p, op, guids):
+        """Column segment taper. NOT in the Tapir catalog's CreateColumns / ModifyColumns schema (gap G-taper); the
+        live GetDetailsOfElements returns segments[].taper {isHomogeneous, endWidth, endDepth,
+        isEndWidthAndDepthLinked}. Tried through ModifyColumns segments; a refusal is logged, the column stays
+        untapered at its base size (re-check the 3D)."""
+        lk = abs(op["endWidth"] - op["endDepth"]) < 1e-6 and p.params.get("section") == "circle"
+        return self._try("ModifyColumns", {"columnsWithDetails": [{"elementId": {"guid": guids[0]}, "segments": [{
+            "taper": {"isHomogeneous": False, "endWidth": op["endWidth"], "endDepth": op["endDepth"],
+                      "isEndWidthAndDepthLinked": lk}}]}]})
 
     def _rev_wall_arcs(self, k, p, op, guids):
         d = self.pending[k]

@@ -134,8 +134,9 @@ def _mask_polygons(sil, min_feature):
             if pg.is_valid and pg.area > 4e-6:
                 polys.append(pg)
     # the raster includes the polygon outline: contour sits ~0.5 px outside the true edge; undo it (holes grow)
-    polys = [q for q in (g.buffer(-0.5 * res, join_style=2, mitre_limit=4) for g in polys)
-             if not q.is_empty and q.geom_type == "Polygon" and q.area > 4e-6]
+    polys = [q for g in polys for q in getattr(g.buffer(-0.5 * res, join_style=2, mitre_limit=4), "geoms",
+                                                [g.buffer(-0.5 * res, join_style=2, mitre_limit=4)])
+             if not q.is_empty and q.geom_type == "Polygon" and q.area > 4e-6]   # a pinch splits, never drops
     polys.sort(key=lambda g: -g.area)
     out = []                                           # even-odd: holes inside outers
     for g in polys:
@@ -1069,3 +1070,266 @@ def main(argv):
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
+
+
+# ------------------------------------------------------------------ SPLIT (minima rule)
+SPLIT_CONCAVE_DEG = 20.0     # a concave crease: the outline turns away from the material by more than this
+SPLIT_MAX_CONCAVE = 8
+SPLIT_MAX_CELLS = 8
+
+
+def _ray_cut(poly, X, d, segs, snaps=(), tol=0.0):
+    """Segment from concave vertex X along d to the first crossing of the loop's own lines / arcs (exact, not the
+    sampled ring: a ray running along a collinear edge must stop at that edge's end), if it runs inside.
+    A ray that passes within `tol` of another concave vertex (snaps) before its hit ends there: a 1 mm jog in a
+    drawn edge (two faces 1 mm apart) must not turn one crease cut into a sliver."""
+    from shapely.geometry import Point
+    best = np.inf
+    for s in segs:
+        a, b = np.array(s["a"], float), np.array(s["b"], float)
+        if s["t"] == "line":
+            e = b - a
+            den = d[0] * (-e[1]) - d[1] * (-e[0])
+            r = a - X
+            if abs(den) < 1e-12:                         # parallel / collinear: its end points are hits
+                for q in (a, b):
+                    w = q - X
+                    if abs(w[0] * d[1] - w[1] * d[0]) < 1e-7 and w @ d > 1e-6:
+                        best = min(best, float(w @ d))
+                continue
+            t = (r[0] * (-e[1]) - r[1] * (-e[0])) / den
+            u = (d[0] * r[1] - d[1] * r[0]) / den
+            if t > 1e-6 and -1e-7 <= u <= 1 + 1e-7:
+                best = min(best, float(t))
+        else:
+            c, rr = np.array(s["c"], float), float(s["r"])
+            f = X - c
+            B, C = float(f @ d), float(f @ f) - rr * rr
+            disc = B * B - C
+            if disc < 0:
+                continue
+            a0 = np.arctan2(a[1] - c[1], a[0] - c[0])
+            for t in (-B - np.sqrt(disc), -B + np.sqrt(disc)):
+                if t <= 1e-6:
+                    continue
+                q = X + t * d
+                rel = ((np.arctan2(q[1] - c[1], q[0] - c[0]) - a0) * np.sign(s["sweep"])) % (2 * np.pi)
+                if rel <= abs(s["sweep"]) + 1e-9:
+                    best = min(best, float(t))
+    near = [(float((np.asarray(S, float) - X) @ d), np.asarray(S, float)) for S in snaps]
+    near = [(al, S) for al, S in near if 1e-6 < al <= best + tol
+            and abs((S - X)[0] * d[1] - (S - X)[1] * d[0]) <= tol]
+    if near:                                            # the nearest concave vertex on (or just past) the ray
+        best, Y = min(near, key=lambda x: x[0])
+    elif np.isfinite(best):
+        Y = X + best * d
+    else:
+        return None
+    if not poly.buffer(1e-6).contains(Point((X + Y) / 2)):
+        return None
+    return (np.asarray(X, float), np.asarray(Y, float))
+
+
+def _split_poly(poly, cuts):
+    """Cells = polygon minus hairline (2 um) strips along the cuts (robust where a cut runs along a collinear edge)."""
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+    knife = unary_union([LineString([X, Y]).buffer(1e-6, cap_style=3) for X, Y in cuts])
+    g = poly.difference(knife)
+    return [q for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon" and q.area > 1e-10]
+
+
+def split_cells(loop, min_side=0.004, top=None):
+    """Minima rule on one outline loop: cut at the concave creases by extending one of the two edges meeting there
+    to the far boundary (classic rectilinear partition). Of all choices (one extension per crease) keep the one whose
+    largest cell is largest (the main member stays whole), then the fewest cells. Every cell must be >= min_side in
+    its narrow direction (drawing tolerance) and there are at most SPLIT_MAX_CELLS cells.
+    Returns (cells [shapely Polygon], cuts [(X, Y)]) or None; with top = n a list of up to n different
+    partitions, best first (the scoring decides between them), or []."""
+    import itertools
+    from shapely.geometry import Polygon
+    poly = Polygon(sample_loop(loop, 0.0005)).buffer(0)
+    if poly.geom_type != "Polygon" or poly.area <= 0:
+        return None
+    segs = loop["segs"]
+    n = len(segs)
+    verts = []
+    for i in range(n):
+        t0, t1 = _tan(segs[i], True), _tan(segs[(i + 1) % n], False)
+        ang = np.arctan2(t0[0] * t1[1] - t0[1] * t1[0], float(t0 @ t1))
+        if ang < -np.radians(SPLIT_CONCAVE_DEG):
+            verts.append((np.array(segs[i]["b"], float), t0, -t1))
+    if not verts or len(verts) > SPLIT_MAX_CONCAVE:
+        return None
+    opts = []
+    tips = [v[0] for v in verts]
+    for X, d1, d2 in verts:
+        sn = [t for t in tips if np.linalg.norm(t - X) > 1e-9]
+        o = [c for c in (_ray_cut(poly, X, d1, segs, sn, 0.5 * min_side),
+                         _ray_cut(poly, X, d2, segs, sn, 0.5 * min_side)) if c is not None]
+        if not o:
+            return None
+        opts.append(o)
+    found = {}
+    for combo in itertools.product(*opts):
+        uniq = []
+        for c in combo:                                  # one cut can close two creases (X -> Y = another crease)
+            if not any(min(np.linalg.norm(c[0] - u[0]) + np.linalg.norm(c[1] - u[1]),
+                           np.linalg.norm(c[0] - u[1]) + np.linalg.norm(c[1] - u[0])) < 1e-5 for u in uniq):
+                uniq.append(c)
+        cells = _split_poly(poly, uniq)
+        if not 2 <= len(cells) <= SPLIT_MAX_CELLS:
+            continue
+        ok = True
+        for c in cells:
+            mr = c.minimum_rotated_rectangle
+            xy = np.array(mr.exterior.coords)[:4]
+            sides = np.linalg.norm(np.roll(xy, -1, 0) - xy, axis=1)
+            if sides.min() < min_side:
+                ok = False
+                break
+        if not ok:
+            continue
+        key = (round(max(c.area for c in cells), 10), -len(cells))
+        sig = tuple(sorted(round(c.area, 9) for c in cells))
+        if sig not in found or key > found[sig][0]:
+            found[sig] = (key, cells, uniq)
+    ranked = sorted(found.values(), key=lambda x: x[0], reverse=True)
+    if top is not None:
+        return [(c, u) for _, c, u in ranked[:top]]
+    if not ranked:
+        return None
+    return ranked[0][1], ranked[0][2]
+
+
+def clip_to_cell(V, polys, frame, view, cell, cuts, res):
+    """The part's faces that belong to one 2D cell of `view`, as a sub-mesh (vertices, triangles).
+    A cell is a prism along the view's depth axis. Faces near one of the cell's own cuts are clipped by the cut's
+    plane (it contains the depth axis), then every face piece is kept when its projected centroid lies in the cell.
+    The cut faces are left open: the piece's silhouettes do not need the cap (its far side covers it)."""
+    from shapely.geometry import LineString, Point
+    iu, iv = VIEWS[view]
+    F = to_frame(V, frame)
+    near = cell.buffer(0.25 * res)
+    own = []
+    rp = np.array(cell.representative_point().coords[0])
+    for X, Y in cuts:
+        if cell.boundary.distance(Point((X + Y) / 2)) > 1e-4:
+            continue
+        d = (Y - X) / max(np.linalg.norm(Y - X), 1e-12)
+        nrm = np.array([-d[1], d[0]])
+        if float((rp - X) @ nrm) < 0:
+            nrm = -nrm
+        own.append((X, nrm, LineString([X, Y]).buffer(2 * res)))
+    outV, outT = [], []
+    for ids in _polys_idx(polys):
+        for q in range(1, len(ids) - 1):                     # fan
+            tri = [ids[0], ids[q], ids[q + 1]]
+            P3 = [V[i] for i in tri]
+            P2 = [F[i][[iu, iv]] for i in tri]
+            pg = list(zip(P3, P2))
+            sliver = None
+            for X, nrm, zone in own:
+                if not zone.intersects(LineString(P2 + [P2[0]])):
+                    continue
+                new = []
+                for j in range(len(pg)):
+                    a, b2 = pg[j], pg[(j + 1) % len(pg)]
+                    sa, sb = float((a[1] - X) @ nrm), float((b2[1] - X) @ nrm)
+                    if sa >= 0:
+                        new.append(a)
+                    if sa * sb < 0:
+                        t = sa / (sa - sb)
+                        new.append((a[0] + t * (b2[0] - a[0]), a[1] + t * (b2[1] - a[1])))
+                pg = new
+                if len(pg) < 3:
+                    break
+                sd = [float((q[1] - X) @ nrm) for q in pg]
+                if max(sd) < 1.5 * res:                      # clipped down to a hairline along the cut (1 px jog)
+                    sliver = nrm
+            if len(pg) < 3:
+                continue
+            cen = np.mean([p[1] for p in pg], axis=0)
+            nv = np.cross(P3[1] - P3[0], P3[2] - P3[0])
+            nn = np.linalg.norm(nv)
+            n2 = nv[[iu, iv]] / nn if nn > 0 else np.zeros(2)
+            if sliver is not None and abs(float(n2 @ sliver)) <= 0.9:   # (a face IN the cut plane: kept below)
+                continue
+            if np.linalg.norm(n2) > 0.9:                     # edge-on in this view: it bounds the material behind it
+                cen = cen - n2 / np.linalg.norm(n2) * 1.5 * res
+            if not near.contains(Point(cen)):
+                continue
+            base = len(outV)
+            outV += [p[0] for p in pg]
+            outT += [[base, base + j, base + j + 1] for j in range(1, len(pg) - 1)]
+    for X, nrm, _ in own:                                    # cap: the solid's section on the cut plane
+        Y = next(y for x, y in cuts if np.allclose(x, X))
+        cv, ct = _cut_cap(V, polys, frame, iu, iv, X, Y)
+        base = len(outV)
+        outV += list(cv)
+        outT += [[base + a, base + b, base + c] for a, b, c in ct]
+    return np.array(outV, float), outT
+
+
+def _cut_cap(V, polys, frame, iu, iv, X, Y, m=0.002):
+    """Section of the closed mesh by the cut plane (through cut X -> Y, containing the view's depth axis), limited to
+    the cut's length: the face a fused joint leaves on the cut (an arm welded to both sides of a band would otherwise
+    leave a notch in the band's side view). Only where material runs on through the plane (also m to either side):
+    a face that grazes a slightly slanted cut is no joint. Returns (world vertices, triangles)."""
+    from shapely import constrained_delaunay_triangles
+    from shapely.geometry import LineString, box
+    from shapely.ops import polygonize, unary_union
+    F = to_frame(V, frame)
+    L = float(np.linalg.norm(Y - X))
+    if L < 1e-6:
+        return np.zeros((0, 3)), []
+    dc = (Y - X) / L
+    nrm = np.array([-dc[1], dc[0]])
+    dax = 3 - iu - iv
+    tris = [[ids[0], ids[q], ids[q + 1]] for ids in _polys_idx(polys) for q in range(1, len(ids) - 1)]
+
+    def section(off):
+        Xo = X + off * nrm
+        sd = (F[:, [iu, iv]] - Xo) @ nrm
+        lines = []
+        for tri in tris:
+            s = sd[tri]
+            if s.max() <= 1e-9 or s.min() >= -1e-9:
+                continue
+            pts = []
+            for a_, b_ in ((0, 1), (1, 2), (2, 0)):
+                sa, sb = s[a_], s[b_]
+                if (sa < 0) != (sb < 0) and abs(sa - sb) > 1e-15:
+                    t = sa / (sa - sb)
+                    p = F[tri[a_]] + t * (F[tri[b_]] - F[tri[a_]])
+                    pts.append((round(float((p[[iu, iv]] - Xo) @ dc), 7), round(float(p[dax]), 7)))
+            if len(pts) == 2 and pts[0] != pts[1]:
+                lines.append(LineString(pts))
+        if not lines:
+            return None
+        return unary_union(list(polygonize(unary_union(lines))))
+
+    reg = section(0.0)
+    for off in (m, -m):
+        if reg is None or reg.is_empty:
+            return np.zeros((0, 3)), []
+        o = section(off)
+        reg = reg.intersection(o) if o is not None else None
+    if reg is None or reg.is_empty:
+        return np.zeros((0, 3)), []
+    reg = reg.intersection(box(-1e-6, -1e9, L + 1e-6, 1e9))
+    outV, outT = [], []
+    R = np.stack([frame["x"], frame["y"], frame["z"]])
+    for g in getattr(reg, "geoms", [reg]):
+        if g.geom_type != "Polygon" or g.area < 1e-8:
+            continue
+        for tr in getattr(constrained_delaunay_triangles(g), "geoms", []):
+            c3 = []
+            for t, dep in list(tr.exterior.coords)[:3]:
+                f = np.zeros(3)
+                f[[iu, iv]] = X + t * dc
+                f[dax] = dep
+                c3.append(np.asarray(frame["o"]) + f @ R)
+            outT.append([len(outV), len(outV) + 1, len(outV) + 2])
+            outV += c3
+    return np.array(outV, float).reshape(-1, 3), outT

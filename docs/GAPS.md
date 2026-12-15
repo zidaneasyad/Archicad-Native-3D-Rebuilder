@@ -53,3 +53,14 @@
     stone edges (#17 #36 #54 #55 #63 #71). Tool choice is right, element count is not: biggest lever left on MSQM.
 22. **Decor read as geometry.** Bottles (#6 #8 #10 #12, 1,951 faces, just under the 2,000-face OBJECT limit) win a geon
     COLUMN at action ask (conf ~0.52). A7 says decor stays an Object (Object Creator); the judge should keep them OBJECT.
+23. **Column taper is writable, but not in the catalog** (live test 2026-12-15, test.pln). The Tapir catalog's
+    CreateColumns / ModifyColumns schemas have no taper field, yet `ModifyColumns` with `segments[0].taper
+    {isHomogeneous:false, endWidth, endDepth}` is accepted: 4 table legs read back 30x30 mm at the floor, 50x50 at the top.
+    `coreAnchor` BottomLeft = min x / min y corner; the taper grows away from the anchor corner.
+24. **Column origin is the base-section CENTRE, whatever `coreAnchor` says** (same test). The Writer passed the anchor
+    corner, so every tapered leg landed 15 mm (half the 30 mm base) inward in x and y. Open: send the base centre.
+25. **Extruded Shell band mirrored front-to-back** (same test, modern chair). Band Shell extruded along x: side-view IoU
+    0.25 (plan 0.99, front 0.96); the arms and the SEO hole operator are correct. Open: profile orientation in the
+    Writer's shell payload for this extrusion direction. The dry judge (side 0.96) cannot see it: live read-back is the check.
+26. **SEO operators stay visible.** `CreateSolidElementLinks` works (operation Subtraction, read back with
+    GetSolidElementLinks). The modeller puts operators on a hidden layer; the Writer only tags them `-OP`. Open: operator layer.
