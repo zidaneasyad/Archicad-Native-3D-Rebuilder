@@ -16,13 +16,13 @@ and are being built into the engine now.
 ## Setup (first use on a machine)
 1. **Find the code.** Look for a checkout of `Archicad-Native-3D-Rebuilder` (a folder with `n3dr/` and
    `scripts/engine.py`). If there is none, ask the person where to put it, then:
-   `git clone -b n3dr-translation-engine https://github.com/zidaneasyad/Archicad-Native-3D-Rebuilder.git`
+   `git clone https://github.com/zidaneasyad/Archicad-Native-3D-Rebuilder.git`
    and `python -m pip install -r requirements.txt` inside it. Run every command below from that folder.
 2. **Check Archicad.** Archicad 30 with the Tapir add-on; `GetProjectInfo` on ports 19723-19743 lists the open
    projects by name. No Archicad = dry runs only (still useful: the plan and confidence per part).
 3. **Optional tools.** Blender 5.x (survey sheets, FBX), FreeCAD 1.x (FCStd / STEP). Paths are in the README.
 4. Without the code at all, apply the method by hand: this file, `references/flow.md`, and the rulebook online at
-   https://github.com/zidaneasyad/Archicad-Native-3D-Rebuilder/blob/n3dr-translation-engine/docs/RULES.md
+   https://github.com/zidaneasyad/Archicad-Native-3D-Rebuilder/blob/main/docs/RULES.md
 
 ## Safety rules (always)
 - **Live writes only into a test project, chosen by project NAME** (`GetProjectInfo.projectName`), never by port: several

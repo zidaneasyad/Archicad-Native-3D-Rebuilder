@@ -59,9 +59,9 @@ Test models: [FreeCAD library](https://github.com/FreeCAD/FreeCAD-library) (CC-B
 Element Operations), the shape -> tool table and flow charts as an agent skill (Claude Code / any agent that reads
 `SKILL.md`). The skill is the method; this repo is the code it runs.
 
-1. Get the repo (the skill is on the `n3dr-translation-engine` branch until it is merged to `main`):
+1. Get the repo:
    ```powershell
-   git clone -b n3dr-translation-engine https://github.com/zidaneasyad/Archicad-Native-3D-Rebuilder.git
+   git clone https://github.com/zidaneasyad/Archicad-Native-3D-Rebuilder.git
    cd Archicad-Native-3D-Rebuilder
    python -m pip install -r requirements.txt          # core only; extras: see Requirements
    ```
