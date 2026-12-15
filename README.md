@@ -27,6 +27,33 @@ C: assemblies, D: skin carcasses with 18 mm boards, G: process). Rebuilt objects
 | MSQM, **translation engine** (2026-12-15, round 2) | look -> CAD lens + fillet snap -> judge with lens critics -> confidence; live in test.pln: 142 elements, 0 failed, 55/55 revisions, every arc read back at 90.0 deg | tool match vs hand model 0.820 (v4 0.781), 30/44 exact; corner arcs closing 47/47 (was 69 %); `docs/ENGINE.md`, `out/msqm_park_royal.engine.png` |
 | Tall kitchen unit (FreeCAD library, CC-BY, `.FCStd`; first unseen constructed object, 2026-12-15) | engine, no rule changes: 12 carcass boards native (Walls + Slabs, plinth Slab flagged), 4 one-piece U-handles Morph at ask | live in test.pln: 16 elements, 0 failed, every element within 1.0 mm of its source solid; 35 s; input route `scripts/read_freecad.py` |
 
+## Gallery (2026-12-15)
+**Built in Archicad, read back over Tapir.** Native elements only, no Morph. The 3D views are drawn from the geometry
+Archicad returned after the live build.
+
+| Living table: tapered Columns + Beams + Slab | Modern chair: 4 Shells + Solid Element Operation |
+|---|---|
+| ![table](docs/img/live_table_3d.png) | ![chair](docs/img/live_chair_3d.png) |
+
+**Live check against the source** (green = match, red = missed, blue = extra; plan, front, side). This is how the
+live test found two Writer bugs the dry run could not see: the chair band is mirrored front-to-back, and the legs sit
+15 mm inward (`docs/GAPS.md` 24-25).
+
+| Chair | Table |
+|---|---|
+| ![chair check](docs/img/live_chair_cmp.png) | ![table check](docs/img/live_table_cmp.png) |
+
+**Engine confidence sheets** (survey views tinted per part: green build >= 0.80, amber flag >= 0.55, red ask).
+
+| Tall kitchen unit: 100 % native | Bathroom sink cabinet: 95.8 % native |
+|---|---|
+| ![kitchen](docs/img/kitchen_vertical_confidence.png) | ![bathroom](docs/img/bathroom_sink_confidence.png) |
+| **Modern chair** | **Living table** |
+| ![chair sheet](docs/img/modern_chair_confidence.png) | ![table sheet](docs/img/living_table_confidence.png) |
+
+Test models: [FreeCAD library](https://github.com/FreeCAD/FreeCAD-library) (CC-BY), converted with
+`scripts/read_freecad.py`.
+
 ## Install the skill (beta)
 `skill/n3dr-translator/` packages the rulebook, the modeller lenses, the readings (additive, split, carve with Solid
 Element Operations), the shape -> tool table and flow charts as an agent skill (Claude Code / any agent that reads
