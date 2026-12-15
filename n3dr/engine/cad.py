@@ -23,7 +23,7 @@ VIEWS = {"PLAN": (0, 1), "FRONT": (0, 2), "SIDE": (1, 2)}   # frame axes of (u, 
 # ------------------------------------------------------------------ frame
 def _min_rect_yaw(P):
     """Yaw (rad, in [-45, 45) deg) of the minimum-area rectangle around 2D points P."""
-    from scipy.spatial import ConvexHull
+    from n3dr.nd import ConvexHull
     try:
         H = P[ConvexHull(P).vertices]
     except Exception:
@@ -83,7 +83,7 @@ def _raster_polys(Q, polys, res, lo, shape):
 def _clean_mask(raw, res, min_feature):
     """Fill rasterisation pinholes; real through-holes stay. Outline-only meshes (no solid interior) are closed
     <= 18 mm and filled, like dense.plan_silhouette."""
-    from scipy import ndimage
+    from n3dr import nd as ndimage
     if raw.sum() == 0:
         return raw
     if ndimage.binary_erosion(raw, iterations=2).sum() < 0.2 * raw.sum():
@@ -122,7 +122,7 @@ def silhouettes(V, polys, frame, res=0.001, min_feature=0.005):
 def _mask_polygons(sil, min_feature):
     """Mask -> list of shapely polygons (u, v metres), detail < min_feature dropped, corners kept sharp."""
     from contourpy import contour_generator
-    from scipy import ndimage
+    from n3dr import nd as ndimage
     from shapely.geometry import Polygon
     from shapely.ops import unary_union
     res, lo = sil["res"], np.array(sil["lo"])
@@ -277,7 +277,7 @@ def _loop_from_ring(coords):
         idx = list(np.linspace(0, len(P) - 1, 4, dtype=int))
     V = _collapse_short([P[i] for i in idx])
     # map collapsed vertices back to the nearest contour point index for arc fitting
-    from scipy.spatial import cKDTree
+    from n3dr.nd import KDTree as cKDTree
     tree = cKDTree(P)
     vi = [int(tree.query(v)[1]) for v in V]
     n = len(V)
@@ -472,7 +472,7 @@ def snap_loop(loop, ring, res=0.001):
     A middle line whose removal lets one fillet explain the whole corner is absorbed (a corner split in two partial
     arcs). A corner the fillet cannot explain within max(2 mm, 2.5 px) keeps the fitter's segments.
     Long lines within 1 deg of the frame axes are snapped onto them. Returns a new Loop."""
-    from scipy.spatial import cKDTree
+    from n3dr.nd import KDTree as cKDTree
     segs = [dict(s) for s in loop["segs"]]
     n = len(segs)
     long = [i for i, s in enumerate(segs) if s["t"] == "line" and _seg_len(s) >= SNAP_LINE_MIN]
@@ -702,7 +702,7 @@ def snap_end_arcs(loop, ring, res=0.001, axis_tol=np.radians(25), tan_tol=np.rad
     """One-sided arcs (a band end: line -> arc -> square cap corner): the arc keeps the tangent point on its long
     line, its free end tangent is snapped to the nearest frame axis (within 25 deg) and the radius is refit to the
     contour. A short (< 5 mm) line between the arc and its long line is fit noise and is absorbed."""
-    from scipy.spatial import cKDTree
+    from n3dr.nd import KDTree as cKDTree
     segs = [dict(x) for x in loop["segs"]]
     R = np.asarray(ring, float)
     NR = len(R)
@@ -954,7 +954,7 @@ def iou(a, b):
 
 def edge_mm(loop_a, loop_b):
     """Mean symmetric outline distance (mm), both sampled at 1 mm. Loops, or lists of Loops."""
-    from scipy.spatial import cKDTree
+    from n3dr.nd import KDTree as cKDTree
     la = [loop_a] if "segs" in loop_a else loop_a
     lb = [loop_b] if "segs" in loop_b else loop_b
     A = np.vstack([sample_loop(l) for l in la])
@@ -968,8 +968,8 @@ def edge_mm(loop_a, loop_b):
 
 def mask_edge_mm(items, sil):
     """Mean distance (mm) from fitted outline to the mask's own pixel boundary (accuracy check)."""
-    from scipy import ndimage
-    from scipy.spatial import cKDTree
+    from n3dr import nd as ndimage
+    from n3dr.nd import KDTree as cKDTree
     m = sil["mask"]
     bd = m & ~ndimage.binary_erosion(m)
     ij = np.argwhere(bd)

@@ -192,7 +192,7 @@ _PS_LOG = []
 def plan_silhouette(T):
     """Filled plan silhouette of triangles T (n,3,3) -> shapely geometry in world metres."""
     from contourpy import contour_generator
-    from scipy import ndimage
+    from n3dr import nd as ndimage
     from shapely.geometry import Polygon
     from shapely.ops import unary_union
     lo = T[:, :, :2].reshape(-1, 2).min(0) - 3 * RES

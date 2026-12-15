@@ -27,7 +27,7 @@ from dataclasses import replace as dc_replace
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy import ndimage
+from n3dr import nd as ndimage
 from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union

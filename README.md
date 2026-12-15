@@ -105,8 +105,9 @@ python scripts/dump_geometry.py my_object        # select the object in Archicad
 python scripts/plan_rebuild.py fixtures/my_object.json
 ```
 ## Requirements
-**Core (always):** Python 3.12+ and `pip install -r requirements.txt`: numpy, scipy, shapely, contourpy, Pillow
-(about 60 MB download). That runs the whole engine dry. For live builds add **Archicad 30 + the Tapir add-on** (2.2+,
+**Core (always):** Python 3.12+ and `pip install -r requirements.txt`: numpy, shapely, contourpy, Pillow and three
+one-job packages (pykdtree, edt, connected-components-3d) that replace scipy (about 23 MB download, was 60 MB with
+scipy; `n3dr/nd.py` gives bit-identical results, checked on 139 parts of 5 objects). The three are LGPL-3.0. That runs the whole engine dry. For live builds add **Archicad 30 + the Tapir add-on** (2.2+,
 JSON on ports 19723-19743).
 
 **Optional, only for what you use:**
