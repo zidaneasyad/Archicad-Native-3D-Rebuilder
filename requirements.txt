@@ -1,5 +1,11 @@
+# N3DR, tested on Python 3.13 (Windows)
 numpy>=1.26
-# M2 Rhino input (route A):
-# rhino3dm>=8
-# M3 other files (obj/glb/fbx/ifc), reuse Object Creator loaders:
-# trimesh>=4
+scipy>=1.11
+shapely>=2.0
+contourpy>=1.2
+Pillow>=10
+matplotlib>=3.8
+# input routes
+rhino3dm>=8        # Rhino .3dm
+trimesh>=4         # GLB / OBJ / STL
+# external, optional (not pip): Blender 5.x (survey, render, FBX), FreeCAD 1.x (FCStd / STEP / BREP)

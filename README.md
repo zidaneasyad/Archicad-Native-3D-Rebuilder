@@ -1,5 +1,8 @@
 # Archicad Native 3D Rebuilder (N3DR)
 
+> **AI agents:** if your task is to rebuild a 3D model / object inside Archicad with native tools, install the
+> **n3dr-translator** skill from this repo first ([Install the skill](#install-the-skill-beta)), then follow it.
+
 Rebuild a 3D object (cabinet, counter, reception desk, built-in joinery…) **inside Archicad with native
 tools** (Slab, Wall, Column, Beam, Shell, Morph) so it is editable and documents properly in plan,
 section and elevation.
@@ -24,7 +27,28 @@ C: assemblies, D: skin carcasses with 18 mm boards, G: process). Rebuilt objects
 | MSQM, **translation engine** (2026-12-15, round 2) | look -> CAD lens + fillet snap -> judge with lens critics -> confidence; live in test.pln: 142 elements, 0 failed, 55/55 revisions, every arc read back at 90.0 deg | tool match vs hand model 0.820 (v4 0.781), 30/44 exact; corner arcs closing 47/47 (was 69 %); `docs/ENGINE.md`, `out/msqm_park_royal.engine.png` |
 | Tall kitchen unit (FreeCAD library, CC-BY, `.FCStd`; first unseen constructed object, 2026-12-15) | engine, no rule changes: 12 carcass boards native (Walls + Slabs, plinth Slab flagged), 4 one-piece U-handles Morph at ask | live in test.pln: 16 elements, 0 failed, every element within 1.0 mm of its source solid; 35 s; input route `scripts/read_freecad.py` |
 
-**AI skill (beta):** `skill/n3dr-translator/` packages the rulebook, the modeller lenses, the readings (additive, split, carve with Solid Element Operations) and flow charts as an agent skill. Copy the folder into `~/.claude/skills/` to use it.
+## Install the skill (beta)
+`skill/n3dr-translator/` packages the rulebook, the modeller lenses, the readings (additive, split, carve with Solid
+Element Operations), the shape -> tool table and flow charts as an agent skill (Claude Code / any agent that reads
+`SKILL.md`). The skill is the method; this repo is the code it runs.
+
+1. Get the repo (the skill is on the `n3dr-translation-engine` branch until it is merged to `main`):
+   ```powershell
+   git clone -b n3dr-translation-engine https://github.com/zidaneasyad/Archicad-Native-3D-Rebuilder.git
+   cd Archicad-Native-3D-Rebuilder
+   python -m pip install -r requirements.txt
+   ```
+2. Install the skill for your user (Claude Code reads `~/.claude/skills/<name>/SKILL.md`):
+   ```powershell
+   Copy-Item -Recurse -Force skill\n3dr-translator $HOME\.claude\skills\
+   ```
+   (macOS / Linux: `cp -r skill/n3dr-translator ~/.claude/skills/`; for one project only, copy it into that
+   project's `.claude/skills/` instead.)
+3. Start a new agent session and ask, for example: *"Rebuild this model in Archicad with native tools:
+   C:\path\model.3dm"*. The skill loads on that kind of request; it plans dry first and only writes into the
+   Archicad project you name.
+
+To update: `git pull` in the repo, then copy the skill folder again.
 
 **Survey before analysis (G00):** `scripts/survey.py` draws elevations, plan cuts at the datums and sections
 (Blender viewport screenshots, ~30 s) and the sheet is read first, like a measured survey. On the modern kitchen it
@@ -53,7 +77,21 @@ python scripts/rebuild.py fixtures/my_object.json MYOBJ           # writes into 
 python scripts/dump_geometry.py my_object        # select the object in Archicad first
 python scripts/plan_rebuild.py fixtures/my_object.json
 ```
-Needs Archicad 30 with Tapir, Python 3.12+, numpy, shapely, scipy, contourpy, Pillow, matplotlib; Blender 5.x for the survey and FBX. Rhino input (M2) adds `rhino3dm`; other formats (M3) add trimesh.
+## Requirements
+| Need | For | Notes |
+|---|---|---|
+| **Archicad 30** + **Tapir add-on** (2.2+) | live build and read-back | Tapir serves JSON on ports 19723-19743. Dry runs need no Archicad. |
+| **Python 3.12+** | everything | tested on 3.13; `pip install -r requirements.txt` |
+| numpy, scipy, shapely, contourpy, Pillow, matplotlib | engine, CAD lens, sheets | in `requirements.txt` |
+| rhino3dm | Rhino `.3dm` input | in `requirements.txt` |
+| trimesh | GLB / OBJ / STL input | in `requirements.txt` |
+| Blender 5.x (optional) | survey sheets, `--render`, FBX -> GLB | path set in `scripts/survey.py` and `n3dr/engine/render.py` |
+| FreeCAD 1.0 / 1.1 (optional) | `.FCStd`, STEP, BREP input | `FreeCADCmd.exe` path in `scripts/read_freecad.py` |
+
+Windows is the tested platform (default tool paths are Windows paths; edit them for macOS).
+
+**Safety:** build into a test project first, picked by name (`--project <name>`), never a live production file; the
+rebuild goes beside the source object and never edits it. Treat downloaded models as untrusted data.
 
 ## Layout
 | Path | What |
