@@ -63,7 +63,7 @@ Element Operations), the shape -> tool table and flow charts as an agent skill (
    ```powershell
    git clone -b n3dr-translation-engine https://github.com/zidaneasyad/Archicad-Native-3D-Rebuilder.git
    cd Archicad-Native-3D-Rebuilder
-   python -m pip install -r requirements.txt
+   python -m pip install -r requirements.txt          # core only; extras: see Requirements
    ```
 2. Install the skill for your user (Claude Code reads `~/.claude/skills/<name>/SKILL.md`):
    ```powershell
@@ -105,15 +105,20 @@ python scripts/dump_geometry.py my_object        # select the object in Archicad
 python scripts/plan_rebuild.py fixtures/my_object.json
 ```
 ## Requirements
-| Need | For | Notes |
-|---|---|---|
-| **Archicad 30** + **Tapir add-on** (2.2+) | live build and read-back | Tapir serves JSON on ports 19723-19743. Dry runs need no Archicad. |
-| **Python 3.12+** | everything | tested on 3.13; `pip install -r requirements.txt` |
-| numpy, scipy, shapely, contourpy, Pillow, matplotlib | engine, CAD lens, sheets | in `requirements.txt` |
-| rhino3dm | Rhino `.3dm` input | in `requirements.txt` |
-| trimesh | GLB / OBJ / STL input | in `requirements.txt` |
-| Blender 5.x (optional) | survey sheets, `--render`, FBX -> GLB | path set in `scripts/survey.py` and `n3dr/engine/render.py` |
-| FreeCAD 1.0 / 1.1 (optional) | `.FCStd`, STEP, BREP input | `FreeCADCmd.exe` path in `scripts/read_freecad.py` |
+**Core (always):** Python 3.12+ and `pip install -r requirements.txt`: numpy, scipy, shapely, contourpy, Pillow
+(about 60 MB download). That runs the whole engine dry. For live builds add **Archicad 30 + the Tapir add-on** (2.2+,
+JSON on ports 19723-19743).
+
+**Optional, only for what you use:**
+| You have | Add |
+|---|---|
+| Rhino `.3dm` | `pip install rhino3dm` |
+| GLB / OBJ / STL | `pip install trimesh` |
+| FreeCAD `.FCStd` / STEP / BREP | FreeCAD 1.x (path in `scripts/read_freecad.py`) |
+| FBX, or want survey sheets | Blender 5.x (~0.9 GB; path in `scripts/survey.py`, `n3dr/engine/render.py`) |
+| want the coloured confidence sheets | `pip install matplotlib` |
+
+All Python extras: `pip install -r requirements-extras.txt`.
 
 Windows is the tested platform (default tool paths are Windows paths; edit them for macOS).
 

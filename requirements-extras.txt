@@ -1,0 +1,5 @@
+# Optional: install only the line you need.
+rhino3dm>=8        # Rhino .3dm input        (scripts/read_rhino.py)
+trimesh>=4         # GLB / OBJ / STL input    (scripts/read_mesh.py)
+matplotlib>=3.8    # confidence sheets, plots (scripts/engine_sheet.py, scripts/survey.py)
+# Not pip: Blender 5.x (survey views, FBX -> GLB), FreeCAD 1.x (.FCStd / STEP / BREP input)
