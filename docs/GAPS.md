@@ -43,3 +43,13 @@
     (a Basic wall's thickness goes LEFT). Coordinates are absolute: an offset profile stays offset.
     Stone edges #54/#55: an open edge band, constant 25 x 38 mm nosing section along a plan path (straight + R50 arc).
     `boards.sweep()` finds path + width; the vertical section cut still returns no ring (unfinished, not wired in).
+19. **One bad element sinks its whole batch** (engine run 2026-12-15). `CreateSlabs` validates the batch as one JSON:
+    a single 2-point outline (a full circle read as 2 half arcs) failed all 32 slabs. Fix: circles become 4 quarter arcs
+    (`judge._segs_to_pa`). Still open: Writer should validate each payload (>= 3 points) and retry the batch without bad items.
+20. **Several Archicads open: the client takes the first port.** test.pln and BMS.pln were open together; a live run
+    could have written into the wrong project. `scripts/engine.py` now requires `--project <name>` and matches it by
+    `GetProjectInfo.projectName`, never by port.
+21. **A path is built as one Wall per segment; the modeller draws one Wall** (often a Profile wall, E1) for C-bands and
+    stone edges (#17 #36 #54 #55 #63 #71). Tool choice is right, element count is not: biggest lever left on MSQM.
+22. **Decor read as geometry.** Bottles (#6 #8 #10 #12, 1,951 faces, just under the 2,000-face OBJECT limit) win a geon
+    COLUMN at action ask (conf ~0.52). A7 says decor stays an Object (Object Creator); the judge should keep them OBJECT.

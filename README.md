@@ -21,6 +21,7 @@ C: assemblies, D: skin carcasses with 18 mm boards, G: process). Rebuilt objects
 | Cabinet (GLB, 1.1 M triangles, sculpted) | silhouette reading (G0), arc walls, finger pulls as Wall Openings | 28/28, `docs/PROOF_cabinet.md` |
 | Modern kitchen (FBX, 831 k faces, 722 parts) | simplify rules A15-A19: 95 native elements, 0 Morph | 95/95 checks, `out/modern_kitchen.proof.json` |
 | Office Cabinet (AC30 library) | first dry run | 72.7 % native |
+| MSQM, **translation engine** (2026-12-15) | look -> CAD lens -> judge with lens critics -> confidence; live in test.pln: 154 elements, 0 failed, 51/51 revisions | tool match vs hand model 0.794 (v4 0.781), 29/44 exact; 94.7 % native; `docs/ENGINE.md`, `out/msqm_park_royal.engine.png` |
 
 **Survey before analysis (G00):** `scripts/survey.py` draws elevations, plan cuts at the datums and sections
 (Blender viewport screenshots, ~30 s) and the sheet is read first, like a measured survey. On the modern kitchen it
@@ -29,6 +30,10 @@ See `docs/SURVEY_modern_kitchen.md` and `out/modern_kitchen.survey.png`.
 
 ## Quick start
 ```powershell
+# 0. translation engine (docs/ENGINE.md): dry plan + confidence sheet, then live into a named project
+python scripts/engine.py fixtures/my_object.json MYOBJ --dry
+python scripts/engine_sheet.py my_object                           # -> out/my_object.engine.png
+python scripts/engine.py fixtures/my_object.json MYOBJ --project test --x 2
 # 1. survey first (G00)
 python scripts/survey.py "C:\path\model.glb" my_object          # -> out/my_object.survey.png / .pdf
 # 2. mesh route (GLB / OBJ; FBX via headless Blender -> GLB)
