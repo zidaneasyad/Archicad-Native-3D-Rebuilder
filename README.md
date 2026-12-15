@@ -22,6 +22,9 @@ C: assemblies, D: skin carcasses with 18 mm boards, G: process). Rebuilt objects
 | Modern kitchen (FBX, 831 k faces, 722 parts) | simplify rules A15-A19: 95 native elements, 0 Morph | 95/95 checks, `out/modern_kitchen.proof.json` |
 | Office Cabinet (AC30 library) | first dry run | 72.7 % native |
 | MSQM, **translation engine** (2026-12-15, round 2) | look -> CAD lens + fillet snap -> judge with lens critics -> confidence; live in test.pln: 142 elements, 0 failed, 55/55 revisions, every arc read back at 90.0 deg | tool match vs hand model 0.820 (v4 0.781), 30/44 exact; corner arcs closing 47/47 (was 69 %); `docs/ENGINE.md`, `out/msqm_park_royal.engine.png` |
+| Tall kitchen unit (FreeCAD library, CC-BY, `.FCStd`; first unseen constructed object, 2026-12-15) | engine, no rule changes: 12 carcass boards native (Walls + Slabs, plinth Slab flagged), 4 one-piece U-handles Morph at ask | live in test.pln: 16 elements, 0 failed, every element within 1.0 mm of its source solid; 35 s; input route `scripts/read_freecad.py` |
+
+**AI skill (beta):** `skill/n3dr-translator/` packages the rulebook, the modeller lenses, the readings (additive, split, carve with Solid Element Operations) and flow charts as an agent skill. Copy the folder into `~/.claude/skills/` to use it.
 
 **Survey before analysis (G00):** `scripts/survey.py` draws elevations, plan cuts at the datums and sections
 (Blender viewport screenshots, ~30 s) and the sheet is read first, like a measured survey. On the modern kitchen it
@@ -40,6 +43,8 @@ python scripts/survey.py "C:\path\model.glb" my_object          # -> out/my_obje
 python -I scripts/read_mesh.py "C:\path\model.glb" my_object
 python scripts/rebuild.py fixtures/my_object.json MYOBJ --x 11
 python scripts/prove.py fixtures/my_object.json                    # live acceptance checks
+# FreeCAD / STEP / BREP route (exact B-rep; FCStd read as data, document never opened)
+python -I scripts/read_freecad.py "C:\path\model.FCStd" my_object
 # Rhino route
 python scripts/read_rhino.py "C:\path\model.3dm" my_object
 python scripts/rebuild.py fixtures/my_object.json MYOBJ --dry     # payloads only, nothing sent

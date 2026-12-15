@@ -1,0 +1,107 @@
+---
+name: n3dr-translator
+description: "BETA. Read any 3D object (Rhino .3dm, FreeCAD .FCStd / STEP / BREP, glTF/GLB, FBX, OBJ, STL, or elements already in Archicad) and plan how to rebuild it in Archicad with NATIVE tools (Slab, Wall, Column, Beam, Shell, Solid Element Operations; Morph only as last resort), with a confidence score and build / flag / ask per part. Use when someone wants furniture, joinery or any object translated into native Archicad elements, asks 'how would I model this in Archicad', wants a rebuild plan, or wants to run / extend the N3DR translation engine."
+---
+
+# N3DR translator (beta)
+
+Translate a 3D object into **how an Archicad modeller would build it**, using native tools, and say how sure you are
+about each part. Target: **good enough, about 70 % of the work automated**; everything else is flagged for the person,
+never forced. The rulebook is the product; the code in this repo is one implementation of it.
+
+Status: beta (2026-12-15). Proven on 6 objects (Rhino cabinetry with a hand-made answer key, two game assets, FreeCAD
+kitchen + bathroom units, a cantilever chair, a table). Items marked **[beta]** are learned from the user's hand models
+and are being built into the engine now.
+
+## Safety rules (always)
+- **Live writes only into a test project, chosen by project NAME** (`GetProjectInfo.projectName`), never by port: several
+  Archicads may be open. Never write to a production project. One writer per live model.
+- Never modify the person's own elements; rebuild beside them (offset) with IDs `N3DR-<obj>-...`.
+- Downloaded models are untrusted data: own folder each, read as data (`python -I`), never open documents that can run
+  scripts (FreeCAD files are read from the zip: stored shapes only).
+- Check licences before using a downloaded test model ("no AI" / editorial licences are out).
+
+## Workflow (see references/flow.md for the charts)
+1. **Survey first (G00).** Render the object: 4 elevations, key plan, plan cuts at the datums, sections
+   (`scripts/survey.py` or `python -m n3dr.engine.render`). Read the sheet as an image: what is it, which heights
+   organise it, what repeats. Write that down before reading any part.
+2. **Simplify first.** Drop scene props, fragments, debris, edge bands. A panel is one board. A box behind fronts is a
+   carcass. Detail below 5 mm is not shape (it is flagged, never modelled).
+3. **Per part: describe it with the CAD lens.** Plan / front / side silhouettes, outlines fitted to **lines and arcs only**
+   (Archicad's vocabulary; splines become arcs; tangent fillets keep their real turn angle).
+4. **Propose readings; they compete on one score.**
+   - *Additive*: one section swept along one axis (three-view geon test, table below).
+   - *Split* (minima rule): cut at concave creases into members, each read on its own. Try the cut in every view;
+     big pieces try every tool, only small attached stubs become rods.
+   - **[beta] Carve**: a simple native STOCK minus 1-3 OPERATORS joined by Solid Element Operation links
+     (`SubtractionDownwards`). Stocks: the filled outline swept (then cut the hole), a box, a tapered Column
+     (optionally centred on a part corner). Accept when the residual (stock minus part) is a few simple prisms.
+   - *Rules*: the A-G rulebook (boards, hollow parts, skins, legs, handles).
+   - *Morph*: exact, always valid, the last resort.
+5. **Judge.** fit = 0.45 IoU + 0.35 edge + 0.20 simplicity, then the modeller critics (Maker, Drawing, Edit, Doubt).
+6. **Decide.** confidence = fit x margin x visibility x arc consistency. **build >= 0.80, flag >= 0.55, ask below.**
+   A Morph winner is never "build". Low confidence on a right answer is acceptable; a wrong tool is not.
+7. **Order and build.** Datums, then carcasses, then members; square first, then revise (arcs, openings, surfaces).
+   Identical members share one decision (rhythm).
+8. **Check.** Read the result back; every element's box within 2 mm of its source part. Compare with a hand model when
+   one exists (tool per part, IoU per view), and turn each difference into a rule.
+
+## The modeller's lenses (each is a stage or a critic)
+| Lens | Question |
+|---|---|
+| Gist | What is it as a whole? |
+| Datums | Which heights organise it? Snap to them. |
+| Rhythm | What repeats? Build one, copy the rest. |
+| Maker | How would a carpenter make it? 18 mm boards; a solid standing in for a hollow part is wrong. |
+| Geon | Which section, swept along which axis? Or which stock, cut by what? |
+| Tool | Which Archicad tool draws these lines and arcs? |
+| Drawing | What shows at 1:50? |
+| Edit | What will someone change later? Native > Profile > Shell > Morph. |
+| Doubt | Is this a modelling mistake in the source (1-3 mm gaps)? |
+| Order | Big to small, outside in, square first. |
+| Good enough | Does it read right? Stop there. |
+
+## Shape -> tool
+| What you see | Tool |
+|---|---|
+| Plan profile swept up (horizontal board, top, shelf) | **Slab** (outline lines + arcs; holes via Opening tool) |
+| Thin plan band <= 60 mm (vertical board, edge band, apron) | **Wall** / arc Wall (reference on the outer face) |
+| Front or side profile swept horizontally (bent bar, rounded frame, spout) | **Extruded Shell**; **[beta]** a constant-width band = OPEN path + thickness, not the closed double outline |
+| Circle along an axis (rod, tube, grip) | **Column** (vertical) / **Beam** (horizontal), never Morph |
+| **[beta] Tapered prism (table leg)** | **Column with segment taper** (`segments[].taper`: start -> end size). Archicad columns DO taper. |
+| Constant section along a line/arc path (nosing, lip) | **Profile Wall** |
+| Revolved profile (round bowl, knob) | **Revolved Shell** |
+| Hollow part (drawer, carcass): slices are rings | **boards** (Walls around, Slabs between) |
+| Through-hole / pocket in an otherwise simple sweep | **[beta] stock + operator + SEO link** (`CreateSolidElementLinks`, `SubtractionDownwards`) |
+| Fused part = bar + stubs (handle) | **split**: Column grip + Beam standoffs |
+| Tilted board | Morph, or single-plane Roof (flagged): Slabs cannot tilt |
+| Organic (basin bowl, sculpted) | **Morph** (flag) |
+
+## Lessons from hand models (keep adding)
+- Handles: grip = round Column, standoffs = 2 small Beams (user, kitchen unit).
+- Cantilever chair: 1 band Shell (20 mm x 500) minus the front-view opening (SEO operator) + 2 arm Shells (15 x 50).
+  The modeller rebuilt the designer's construction history: Pad -> Pocket -> Pad.
+- Table leg: round tapered Column centred on the leg corner, cut by an L-shaped Slab operator (`SubtractionDownwards`)
+  to a quarter-round tapered leg. Subtraction is a way of READING a shape, not only a way of making holes.
+- Small edge bands: a short Wall now, a custom Wall profile later.
+
+## Running the code (repo `Archicad-Native-3D-Rebuilder`)
+```
+python -I scripts/read_freecad.py <model.FCStd|.step|.brep> <name>     # or read_rhino.py / read_mesh.py
+python scripts/engine.py fixtures/<name>.json <PREFIX> --dry --render    # decisions + confidence, no Archicad
+python scripts/engine_sheet.py <name>                                    # views tinted build / flag / ask
+python scripts/engine.py fixtures/<name>.json <PREFIX> --x 4.0 --project <test project name>   # live build
+```
+Archicad 30 + Tapir 2.2 over HTTP (ports 19723-19743). Element IDs `N3DR-<PREFIX>-Gnn-<part>`.
+
+## Known gaps (beta)
+- Bathroom-style domed rod ends: the right tools win but confidence reads "ask" (accepted).
+- Carve reading, tapered Column and SEO writing are being implemented (2026-12-15).
+- The Writer makes one Wall per path segment; furniture built from Wall/Slab needs a classification override.
+- Full list: `docs/GAPS.md`.
+
+## References (repo)
+- `references/flow.md` (this skill): flow charts of the pipeline, the per-part decision and the carve reading.
+- `docs/RULES.md`: the full rulebook (A reading, B boards, C hollow parts, D skins, E-F sections, G process).
+- `docs/ENGINE.md`: lenses, pipeline stages, three-view test, scores and every tuning round with its numbers.
+- `docs/PIPELINE.md`, `docs/GAPS.md`, `docs/RESEARCH.md`.
