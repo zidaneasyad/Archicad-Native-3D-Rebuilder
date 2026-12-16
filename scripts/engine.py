@@ -15,12 +15,14 @@ import json
 import sys
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from n3dr.engine.joints import clashes, trim_buried  # noqa: E402
 from n3dr.engine.judge import judge  # noqa: E402
 from n3dr.engine.lower import lower  # noqa: E402
 from n3dr.writer import Writer  # noqa: E402
@@ -75,6 +77,23 @@ def arc_geometry(w: Writer, report: dict) -> dict[int, dict]:
         fil = b.get("meta", {}).get("fillets")
         if fil is not None:
             out.setdefault(old, {"arcs": 0, "sweeps_deg": [], "err_deg": []})["source_fillets"] = sum(1 for f in fil if f.get("ok") and f.get("sweep", 0) < 350)
+    return out
+
+
+def planned_solids(w: Writer) -> dict[int, list]:
+    """{element: prisms} of every native element as it will be built (Morphs and SEO operators left out)."""
+    from n3dr.engine.judge import member_prisms
+    out = {}
+    for k, p in enumerate(w.parts):
+        if p.tool in ("SLAB", "WALL", "SHELL", "COLUMN", "BEAM") and not p.params.get("operator"):
+            V = np.array([[q["x"], q["y"], q["z"]] for q in w.bodies[k]["vertices"]], float)
+            try:
+                prs = member_prisms(p.tool, p.params, p, V, "src" in w.bodies[k].get("meta", {}))[0]
+            except Exception as e:
+                print(f"  overlap check skipped {w._id(k)}: {e!r}")
+                continue
+            if prs:
+                out[k] = prs
     return out
 
 
@@ -140,47 +159,76 @@ def main():
     ap.add_argument("--x", type=float, default=2.0)
     ap.add_argument("--y", type=float, default=0.0)
     ap.add_argument("--project", help="live build: name of the open Archicad project to write into (e.g. test)")
+    ap.add_argument("--layer", help="Archicad layer for the object (default: the project's furniture layer)")
+    ap.add_argument("--jobs", type=int, help="worker processes for judging (default: automatic; 1 = no parallel)")
     ap.add_argument("--score", help="answer key (compare.py json); read only after the run, for scoring")
     a = ap.parse_args()
     t0 = time.time()
     src = Path(a.fixture)
     vdir = ROOT / "out" / f"{src.stem}.engine"
     vj = vdir / "views.json"
-    if a.render or not vj.exists():
+    look = None                                      # LOOK runs in the background while the parts are read
+    if a.render or not vj.exists() or vj.stat().st_mtime < src.stat().st_mtime:      # (a re-imported object: look again)
         from n3dr.engine.render import render
-        render(src, vdir)
-    views = json.loads(vj.read_text(encoding="utf-8"))
-    t_look = time.time() - t0
+        look = ThreadPoolExecutor(1).submit(render, src, vdir)
+    waited = []
+
+    def get_views():
+        t = time.time()
+        if look:
+            look.result()
+        waited.append(time.time() - t)
+        return json.loads(vj.read_text(encoding="utf-8"))
     data = json.loads(src.read_text(encoding="utf-8"))
-    decisions, info = judge(data, views)
+    data, trims = trim_buried(data)                  # G02: hidden ends inside a neighbour are no shape
+    decisions, info = judge(data, get_views, jobs=a.jobs)   # parts in parallel (None = automatic)
+    views = get_views()
+    t_look = waited[0]                               # only the time spent waiting for it
     t_judge = time.time() - t0 - t_look
     ldata, parts, report = lower(data, decisions, views.get("datums_mm"))
     w = Writer(ldata, parts, prefix=a.prefix, origin=(a.x, a.y), dry=True)
     items = w.build()
     types = element_types(w, items, report)
     arcs = arc_geometry(w, report)
+    old_of = lambda k: report["order"][w.bodies[k].get("meta", {}).get("src", k)]
+    src_bodies = data.get("parts") or [b for g in data["geometries3D"] for b in g.get("bodies", [])]
+    over, cuts = [], []
+    for c in clashes(planned_solids(w), lambda k: (old_of(k), src_bodies[old_of(k)])):
+        pa = [old_of(c["a"]), old_of(c["b"])]
+        c = {**c, "a": w._id(c["a"]), "b": w._id(c["b"]), "parts": pa}
+        over.append(c)
+        cut = c.get("cut")
+        if cut:                                      # the part in the slot cuts it (Solid Element Operation)
+            cuts.append(cut)
+            c["cut"] = [w._id(x) for x in cut]
+            why = f"slot in {c['cut'][0]}: cut by {c['cut'][1]}"
+        else:
+            why = "also in the source" if c["in_source"] else "in neither source part"
+        print(f"  {'SLOT' if cut else 'OVERLAP'} {c['a']} x {c['b']}: {c['size_mm']} mm ({why})")
+        for d in decisions:                          # G02: an open overlap is for the modeller to look at, never "build"
+            if d["part"] in pa:
+                d["why"].append(f"overlaps part {pa[1] if d['part'] == pa[0] else pa[0]}: {why}")
+                d["action"] = "flag" if d["action"] == "build" and not cut else d["action"]
     live = None
     if not a.dry:                                   # BUILD (one writer at a time): same lowered parts, sent to Archicad
         if not a.project:
             raise SystemExit("live build needs --project <name>: the Archicad project to write into (never guessed)")
-        from n3dr.tapir import PORTS, Tapir
-        ac = None
-        for p in PORTS:                              # several Archicads may be open: pick by project name, not port
-            try:
-                t = Tapir(port=p, timeout=5)
-                if t.call("GetProjectInfo").get("projectName") == a.project:
-                    ac = t
-                    break
-            except Exception:
-                continue
-        if ac is None:
-            raise SystemExit(f"no open Archicad project named {a.project!r}")
-        ac.timeout = 120
+        from n3dr.tapir import Tapir, TapirError
+        try:
+            ac = Tapir.for_project(a.project)            # several Archicads may be open: by project name, not port
+        except TapirError as e:
+            raise SystemExit(str(e))
         print(f"LIVE target: {a.project} on port {ac.port}")
-        wl = Writer(ldata, parts, ac=ac, prefix=a.prefix, origin=(a.x, a.y))
+        wl = Writer(ldata, parts, ac=ac, prefix=a.prefix, origin=(a.x, a.y), layer=a.layer, cuts=cuts)
         live = wl.run()
         print(f"LIVE created {live['created']}  failed {len(live['failed'])}  revised {len(live.get('revised', []))}  "
               f"groups {len(live['groups'])}")
+        print(f"LIVE filed {live['filed']}")
+        print(f"LIVE cuts {sum(bool(x.get('ok')) for x in live['seo'])} of {len(live['seo'])} linked")
+        for r in [r for r in live["seo"] if r.get("error")][:10]:
+            print("  CUT FAILED", r)
+        for r in [r for r in live.get("revised", []) if not r["ok"]][:10]:
+            print("  REVISION FAILED", r)
         for f in live["failed"][:10]:
             print("  FAIL", f)
         (ROOT / "out" / f"{src.stem}.engine.rebuild.json").write_text(json.dumps(live, indent=1, default=str),
@@ -206,6 +254,7 @@ def main():
                           "margin": d.get("margin"), "visibility": d.get("visibility"), "why": d["why"],
                           "candidates": info["parts"].get(d["part"], {}).get("candidates")}
                          for d in decisions],
+           "trimmed": trims, "overlaps": over,
            "types": {str(k): dict(v) for k, v in sorted(types.items())},
            "arcs": {str(k): v for k, v in sorted(arcs.items())},
            "lower_report": {kk: vv for kk, vv in report.items() if kk != "parts"}}

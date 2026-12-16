@@ -83,10 +83,12 @@ def gaussian_filter(f, sigma: float):
     for ax in range(f.ndim):
         p = np.pad(f, [(r, r) if a == ax else (0, 0) for a in range(f.ndim)], mode="symmetric")
         n = f.shape[ax]
-        tap = lambda o: np.take(p, np.arange(r + o, r + o + n), axis=ax)
+        tap = lambda o: p[(slice(None),) * ax + (slice(r + o, r + o + n),)]      # views, no copies
         out = tap(0) * k[r]
         for j in range(r, 0, -1):                       # outside in, as scipy's C loop
-            out = out + (tap(-j) + tap(j)) * k[r - j]
+            t = tap(-j) + tap(j)
+            t *= k[r - j]
+            out += t
         f = out
     return f
 

@@ -6,6 +6,8 @@ Rhino surface as override. Parts classified OBJECT are skipped (library objects,
 """
 from __future__ import annotations
 
+import re
+
 import numpy as np
 
 from .classify import Part, bodies_of, _top_loops  # noqa: F401  (_top_loops reused for morph faces)
@@ -36,9 +38,12 @@ def _V(body) -> np.ndarray:
 
 class Writer:
     def __init__(self, data: dict, parts: list[Part], ac: Tapir | None = None, prefix: str = "OBJ",
-                 origin=(2.0, 0.0), dry: bool = False):
+                 origin=(2.0, 0.0), dry: bool = False, layer: str | None = None, cuts=()):
+        if ac is None and not dry:
+            raise ValueError("a live Writer needs ac=Tapir.for_project(<name>): the target project is never guessed")
         self.data, self.parts, self.prefix, self.dry = data, parts, prefix, dry
-        self.ac = ac or (None if dry else Tapir())
+        self.ac, self.layer = ac, layer
+        self.cuts = list(cuts)                           # (target, cutter) elements: a slot cut by the part in it (G02)
         self.bodies = bodies_of(data)
         keep = [k for k, p in enumerate(parts) if p.tool not in ("OBJECT", "SKIP")] or range(len(parts))   # A15: scene props do not anchor
         allv = np.vstack([_V(self.bodies[k]) for k in keep])
@@ -377,16 +382,28 @@ class Writer:
                     else:
                         failed.append({"part": k, "tool": tool, "id": it.get("id"), "error": res})
         revised = [] if self.dry else self.revise(created)
+        filed = {} if self.dry else self.file_as_furniture(created)
         seo = []
-        for ln in self.seo_links():                      # pass 3: operators cut their targets (SEO links)
+        slots = [{"operator": o, "target": t, "operation": "Subtraction", "slot": True} for t, o in self.cuts]
+        for ln in self.seo_links() + slots:              # pass 3: operators cut their targets (SEO links)
             gt, go = created.get(ln["target"]), created.get(ln["operator"])
             rec = {**ln}
             if not self.dry and gt and go:
+                pairs = [(x, y) for x in gt for y in go] if ln.get("slot") else [(gt[0], go[0])]
                 ok, info = self._try("CreateSolidElementLinks", {"solidLinks": [{
-                    "targetId": {"guid": gt[0]}, "operatorId": {"guid": go[0]}, "operation": ln["operation"],
-                    "linkFlags": {"inheritOperatorAttributes": False, "skipPolygonHoles": False}}]})
+                    "targetId": {"guid": x}, "operatorId": {"guid": y}, "operation": ln["operation"],
+                    "linkFlags": {"inheritOperatorAttributes": False, "skipPolygonHoles": False}} for x, y in pairs]})
                 rec.update(ok=ok, **({} if ok else {"error": info}))
             seo.append(rec)
+        done = [(r, g) for r in seo if r.get("ok") for g in created[r["target"]]]
+        if done:                                         # Archicad reports success even when nothing is left of the target
+            try:
+                geo = self.ac.geometry([{"elementId": {"guid": g}} for _, g in done])
+                for (r, _), x in zip(done, geo):
+                    if not x.get("bodies"):
+                        r.update(ok=False, error="the cut removed the whole element")
+            except Exception as e:
+                self.log.append({"note": "cuts not read back", "error": str(e)[:200]})
         groups = []
         if not self.dry:
             for gi, g in enumerate(self.data.get("groups") or []):
@@ -400,9 +417,65 @@ class Writer:
                     groups.append({"object": gi, "elements": len(ids), "result": r})
         source = {k: self.bodies[k].get("meta", {}).get("src", k) for k in created}
         return {"created": sum(len(v) for v in created.values()), "failed": failed, "revised": revised,
-                "source": source,
+                "source": source, "filed": filed,
                 "groups": groups, "shift": self.shift.tolist(), "seo": seo,
                 "items": {t: len(v) for t, v in items.items()}, "log": self.log, "guids": created}
+
+    def file_as_furniture(self, created: dict[int, list[str]]) -> dict:
+        """Wall / Slab / Shell are building tools: put the object on the project's furniture layer and classify it as
+        Furniture (GAPS 1), SEO operators on the operator layer (GAPS 26). Uses existing layers and classes only."""
+        info: dict = {}
+        ops = {g for k, v in created.items() if self.parts[k].params.get("operator") for g in v}
+        guids = [g for v in created.values() for g in v]
+        try:
+            layers = {a["name"]: a["index"] for a in self.ac.call("GetAttributesByType", {"attributeType": "Layer"})["attributes"]}
+            pick = lambda rx: next((n for n in layers if re.search(rx, n, re.I)), None)
+            if self.layer and self.layer.strip() not in {n.strip() for n in layers}:
+                raise ValueError(f"no layer named {self.layer!r} in the project")
+            main = next((n for n in layers if self.layer and n.strip() == self.layer.strip()), None) \
+                or pick(r"furnit|joiner|casework")
+            opl = pick(r"operator|\bSEO\b")
+            items = [{"elementId": {"guid": g}, "details": {"layerIndex": layers[n]}}
+                     for g in guids for n in [opl if g in ops and opl else main] if n]
+            info.update(layer=main, operator_layer=opl if ops else None)
+            if items:
+                ok, err = self._try("SetDetailsOfElements", {"elementsWithDetails": items})
+                if not ok:                           # an Opening refuses: it follows its host. Judge by the result
+                    want = {i["elementId"]["guid"]: i["details"]["layerIndex"] for i in items}
+                    det = self.ac.call("GetDetailsOfElements", {"elements": [{"elementId": {"guid": g}} for g in want]})
+                    wrong = sum(d.get("layerIndex") != w for d, w in zip(det["detailsOfElements"], want.values()))
+                    ok, err = not wrong, f"{wrong} of {len(want)} not on their layer: {err}"
+                info["layer_ok"] = ok if ok else str(err)[:300]
+            else:
+                info["layer_ok"] = "no furniture layer in this project: elements stay on the tool defaults (use --layer)"
+        except Exception as e:
+            info["layer_ok"] = str(e)[:300]
+        try:
+            api = lambda cmd, prm=None: self.ac._raw(self.ac.port, {"command": cmd, "parameters": prm or {}}, 30)["result"]
+
+            def find(nodes):
+                for x in nodes:
+                    i = x["classificationItem"]
+                    if i["id"].strip().lower() in ("furniture", "joinery"):
+                        return i
+                    r = find(i.get("children", []))
+                    if r:
+                        return r
+                return None
+            for s in api("API.GetAllClassificationSystems")["classificationSystems"]:
+                sid = s["classificationSystemId"]
+                it = find(api("API.GetAllClassificationsInSystem", {"classificationSystemId": sid})["classificationItems"])
+                if it:
+                    ok, err = self._try("SetClassificationsOfElements", {"elementClassifications": [
+                        {"elementId": {"guid": g}, "classificationId": {"classificationSystemId": sid,
+                         "classificationItemId": it["classificationItemId"]}} for g in guids]})
+                    info.update(classification=f"{s['name']}: {it['id']}", classification_ok=ok if ok else str(err)[:300])
+                    break
+            else:
+                info["classification_ok"] = "no Furniture class in this project"
+        except Exception as e:
+            info["classification_ok"] = str(e)[:300]
+        return info
 
     # ---------------------------------------------------------------- pass 2: revise
     def _try(self, cmd, params):
@@ -546,8 +619,16 @@ class Writer:
         lp = op["loops"][0]
         pts = [{"x": float(y + H / 2), "y": float(-(x + W / 2))} for x, y in lp["points"]]   # (s, h) -> (h, -s)
         arcs = [{"begIndex": a["begIndex"], "endIndex": a["endIndex"], "arcAngle": a["arcAngle"]} for a in lp["arcs"]]
-        return self._try("ModifyShells", {"shellsWithDetails": [{"elementId": {"guid": guids[0]},
-                                                                 "contour": {"coordinates": pts, "arcs": arcs}}]})
+        item = {"elementId": {"guid": guids[0]}, "contour": {"coordinates": pts, "arcs": arcs}}
+        if len(op["loops"]) > 1:                             # through-holes: native Shell holes, cut past both faces
+            t = float(p.params["thickness"])
+            item["holes"] = [{
+                "coordinates": [{"x": float(y + H / 2), "y": float(-(x + W / 2))} for x, y in h["points"]],
+                "arcs": [{"begIndex": a["begIndex"], "endIndex": a["endIndex"], "arcAngle": a["arcAngle"]} for a in h["arcs"]],
+                "plane": {"origin": {"x": 0.0, "y": 0.0, "z": -0.01}, "xAxis": {"x": 1.0, "y": 0.0, "z": 0.0},
+                          "yAxis": {"x": 0.0, "y": 1.0, "z": 0.0}, "zAxis": {"x": 0.0, "y": 0.0, "z": 1.0}},
+                "depth": t + 0.02} for h in op["loops"][1:]]
+        return self._try("ModifyShells", {"shellsWithDetails": [item]})
 
     def _bbox_err(self, k, guid):
         b = self.ac.call("Get3DBoundingBoxes", {"elements": [{"elementId": {"guid": guid}}]})["boundingBoxes3D"][0]
@@ -579,7 +660,8 @@ class Writer:
         """Last resort (user rule): a new Profile Manager profile, then the column / beam takes it."""
         sid, bm = self._mat(k)
         contours = [{"polygonCoordinates": [{"x": float(x), "y": float(y)} for x, y in lp["points"]],
-                     "polygonArcs": lp["arcs"]} for lp in op["loops"]]
+                     "polygonArcs": [{kk: x[kk] for kk in ("begIndex", "endIndex", "arcAngle")} for x in lp["arcs"]]}
+                    for lp in op["loops"]]
         skin = {"contours": contours}
         if bm:
             skin["buildingMaterialId"] = {"attributeId": bm}
@@ -600,12 +682,17 @@ class Writer:
 def merge_coplanar(v: np.ndarray, faces: list[list[int]], ang=1e-4, dist=1e-5) -> list[list[int]]:
     """Merge connected coplanar triangles into one polygon per planar region (when it has one simple boundary),
     keeping the triangles' winding. Render meshes otherwise draw every triangle edge in sections and 3D."""
-    def normal(f):
-        n = np.zeros(3)
+    vl = np.asarray(v, float).tolist()
+
+    def normal(f):                                           # plain floats: np.cross per edge is ~20x slower
+        x = y = z = 0.0
         for a, b in zip(f, f[1:] + f[:1]):
-            n += np.cross(v[a], v[b])
-        ln = np.linalg.norm(n)
-        return n / ln if ln > 1e-15 else None
+            (a0, a1, a2), (b0, b1, b2) = vl[a], vl[b]
+            x += a1 * b2 - a2 * b1
+            y += a2 * b0 - a0 * b2
+            z += a0 * b1 - a1 * b0
+        ln = (x * x + y * y + z * z) ** 0.5
+        return np.array([x / ln, y / ln, z / ln]) if ln > 1e-15 else None
 
     N = [normal(f) for f in faces]
     edge_faces: dict[tuple, list[int]] = {}
@@ -671,7 +758,5 @@ def merge_coplanar(v: np.ndarray, faces: list[list[int]], ang=1e-4, dist=1e-5) -
 
 
 def _loop_area(v, loop, n):
-    s = np.zeros(3)
-    for a, b in zip(loop, loop[1:] + loop[:1]):
-        s += np.cross(v[a], v[b])
-    return 0.5 * float(s @ n)
+    P = np.asarray(v, float)[loop]
+    return 0.5 * float(np.cross(P, np.roll(P, -1, axis=0)).sum(0) @ n)

@@ -7,6 +7,9 @@ Parts without volume (fragments, edge bands between boards) are skipped and logg
 """
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 
 DEBRIS_MAX = 0.025        # fragment: every dimension under this
@@ -180,9 +183,8 @@ def _raster(P2, res, lo, shape):
     from PIL import Image, ImageDraw
     img = Image.new("L", (shape[1], shape[0]), 0)
     dr = ImageDraw.Draw(img)
-    q = (P2 - lo) / res
-    for t in q:
-        dr.polygon([(float(x), float(y)) for x, y in t], fill=255, outline=255)
+    for t in ((P2 - lo) / res).tolist():
+        dr.polygon([tuple(q) for q in t], fill=255, outline=255)
     return np.array(img) > 0
 
 
@@ -255,7 +257,7 @@ def silhouette_bands(v, polys):
         if np.abs(sig[r] - sig[cuts[-1]]).max() > ROW_TOL:
             cuts.append(r)
     cuts.append(rows)
-    bands = []
+    spans = []
     zc = T[:, :, 2]
     for a, b in zip(cuts, cuts[1:]):
         za, zb = z1 - b * RES, z1 - a * RES                       # rows run top-down
@@ -265,9 +267,10 @@ def silhouette_bands(v, polys):
         sel = (zc.max(1) > za + 2e-4) & (zc.min(1) < zb - 2e-4)
         if not sel.any():
             continue
-        g = plan_silhouette(T[sel])
-        if g is not None and not g.is_empty:
-            bands.append([float(za), float(zb), g])
+        spans.append((za, zb, sel))
+    with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as ex:      # numpy / GEOS release the GIL: real parallel work
+        plans = list(ex.map(lambda q: plan_silhouette(T[q[2]]), spans))
+    bands = [[float(za), float(zb), g] for (za, zb, _), g in zip(spans, plans) if g is not None and not g.is_empty]
     bands.sort(key=lambda x: x[0])
     out = []                                                  # slivers under 5 mm join the band below
     for b in bands:

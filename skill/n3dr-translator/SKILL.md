@@ -36,8 +36,14 @@ and are being built into the engine now.
 1. **Survey first (G00).** Render the object: 4 elevations, key plan, plan cuts at the datums, sections
    (`scripts/survey.py` or `python -m n3dr.engine.render`). Read the sheet as an image: what is it, which heights
    organise it, what repeats. Write that down before reading any part.
+   **Level it (G01):** a model standing 0.05-3 deg crooked is turned upright first (`read_mesh.py` does it and says so).
 2. **Simplify first.** Drop scene props, fragments, debris, edge bands. A panel is one board. A box behind fronts is a
    carcass. Detail below 5 mm is not shape (it is flagged, never modelled).
+   **Micro bevels are negligible (A20):** an edge bevel / radius <= 12 % of its section (max 20 mm) becomes a sharp corner.
+   **No element inside its neighbour (G02):** game models bury ends (a leg 37 mm inside its foot). Cut a buried end at the
+   neighbour's face before reading it; a member that passes right through stays whole. After planning, the engine
+   prints `SLOT` (the part in the slot cuts it with a Solid Element Operation; the part inside is always the cutter) and
+   `OVERLAP` (a crossing to solve or report, never to ignore). Read cut elements back: a cut can erase a whole element.
 3. **Per part: describe it with the CAD lens.** Plan / front / side silhouettes, outlines fitted to **lines and arcs only**
    (Archicad's vocabulary; splines become arcs; tangent fillets keep their real turn angle).
 4. **Propose readings; they compete on one score.**
@@ -78,6 +84,8 @@ and are being built into the engine now.
 | Plan profile swept up (horizontal board, top, shelf) | **Slab** (outline lines + arcs; holes via Opening tool) |
 | Thin plan band <= 60 mm (vertical board, edge band, apron) | **Wall** / arc Wall (reference on the outer face) |
 | Front or side profile swept horizontally (bent bar, rounded frame, spout) | **Extruded Shell**; **[beta]** a constant-width band = OPEN path + thickness, not the closed double outline |
+| **Shaped plate, any thickness** (trestle leg, foot, bracket, gable) | flat **Extruded Shell** cut by the profile; mortise = native Shell hole. Never a Morph |
+| Long rod with a shaped section (stretcher, rail) | **Beam + Profile** |
 | Circle along an axis (rod, tube, grip) | **Column** (vertical) / **Beam** (horizontal), never Morph |
 | **[beta] Tapered prism (table leg)** | **Column with segment taper** (`segments[].taper`: start -> end size). Archicad columns DO taper. |
 | Constant section along a line/arc path (nosing, lip) | **Profile Wall** |
@@ -94,6 +102,8 @@ and are being built into the engine now.
   The modeller rebuilt the designer's construction history: Pad -> Pocket -> Pad.
 - Table leg: round tapered Column centred on the leg corner, cut by an L-shaped Slab operator (`SubtractionDownwards`)
   to a quarter-round tapered leg. Subtraction is a way of READING a shape, not only a way of making holes.
+- Trestle leg (wooden table): an hourglass side profile extruded 96 mm is ONE Shell with the mortise as a Shell hole. It fell to
+  Morph because it had a hole and was thicker than 60 mm; neither makes a shape less of a plate. One piece of wood = one element.
 - Small edge bands: a short Wall now, a custom Wall profile later.
 
 ## Running the code (repo `Archicad-Native-3D-Rebuilder`)
@@ -108,11 +118,11 @@ Archicad 30 + Tapir 2.2 over HTTP (ports 19723-19743). Element IDs `N3DR-<PREFIX
 ## Known gaps (beta)
 - Bathroom-style domed rod ends: the right tools win but confidence reads "ask" (accepted).
 - Round 5 (2026-12-15), live-tested in a test project: tapered Column (written by ModifyColumns `segments[0].taper`) and
-  SEO subtract links work. Open: Column origin must be the base-section centre (legs landed 15 mm off); a band Shell
-  extruded along x came out mirrored front-to-back; operators are not yet moved to a hidden layer (GAPS 23-26).
+  SEO subtract links work. Every live script takes the project by name and refuses when several are open. Open: Column origin must be the base-section centre (legs landed 15 mm off); a band Shell
+  extruded along x came out mirrored front-to-back; operators go to an operator layer only if the project has one (GAPS 23-26).
 - Carve is built for two patterns only (filled sweep minus holes; corner quadrant of a tapered column); the general
   residual search is not built yet.
-- The Writer makes one Wall per path segment; furniture built from Wall/Slab needs a classification override.
+- The Writer makes one Wall per path segment. (Furniture layer + Furniture class are set automatically; `--layer` overrides.)
 - Full list: `docs/GAPS.md`.
 
 ## References (repo)

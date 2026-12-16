@@ -71,12 +71,11 @@ def _raster_polys(Q, polys, res, lo, shape):
     from PIL import Image, ImageDraw
     img = Image.new("L", (shape[1], shape[0]), 0)
     dr = ImageDraw.Draw(img)
-    px = (Q - lo) / res
+    px = [tuple(q) for q in ((Q - lo) / res).tolist()]
     for ids in polys:
         if len(ids) < 3:
             continue
-        pts = px[list(ids)]
-        dr.polygon([(float(a), float(b)) for a, b in pts], fill=255, outline=255)
+        dr.polygon([px[i] for i in ids], fill=255, outline=255)
     return np.array(img) > 0
 
 
@@ -208,10 +207,10 @@ def _dp_vertices(P):
     """Indices of a Douglas-Peucker simplification of closed ring P (corners survive, arcs become chords)."""
     from shapely.geometry import LinearRing
     S = LinearRing(P).simplify(DP_TOL, preserve_topology=False)
-    key = {(round(x, 9), round(y, 9)): i for i, (x, y) in enumerate(P)}
+    key = {q: i for i, q in enumerate(map(tuple, P.tolist()))}      # simplify keeps original points, bit for bit
     idx = []
     for x, y in list(S.coords)[:-1]:
-        i = key.get((round(x, 9), round(y, 9)))
+        i = key.get((x, y))
         if i is not None:
             idx.append(i)
     return sorted(set(idx))
@@ -257,8 +256,8 @@ def _loop_from_ring(coords):
     if np.allclose(P[0], P[-1]):
         P = P[:-1]
     Pn = np.roll(P, -1, axis=0)                           # densify to 1 mm so fits see real samples
-    P = np.vstack([np.linspace(a, b, max(1, int(np.ceil(np.linalg.norm(b - a) / 0.001))), endpoint=False)
-                   for a, b in zip(P, Pn)])
+    num = np.maximum(1, np.ceil(np.linalg.norm(Pn - P, axis=1) / 0.001).astype(int))
+    P = np.vstack([a[None] if m == 1 else np.linspace(a, b, m, endpoint=False) for a, b, m in zip(P, Pn, num)])
     # whole ring is one circle?
     c, r, rms = _circle_fit(P)
     if r > 0.004 and rms < ARC_RMS and np.ptp(P, axis=0).min() > 1.2 * 0.004:
@@ -1202,6 +1201,29 @@ def split_cells(loop, min_side=0.004, top=None):
     return ranked[0][1], ranked[0][2]
 
 
+def _cell_triangles(V, P, tris, iu, iv, own, near, res):
+    """Per triangle: 0 drop, 1 keep whole, 2 touches one of the cell's cuts (clip it). Same tests as the clipping loop
+    of clip_to_cell, done for all triangles at once (only a few per cent of a dense mesh touch a cut)."""
+    import shapely
+    if not len(tris):
+        return np.zeros(0, int)
+    P2 = P[tris]
+    cut = np.zeros(len(tris), bool)
+    if own:
+        ring = shapely.linestrings(P2[:, [0, 1, 2, 0]])
+        for _, _, zone in own:
+            shapely.prepare(zone)
+            cut |= shapely.intersects(zone, ring)
+    cen = P2.mean(axis=1)
+    nv = np.cross(V[tris[:, 1]] - V[tris[:, 0]], V[tris[:, 2]] - V[tris[:, 0]])
+    nn = np.linalg.norm(nv, axis=1)
+    n2 = np.divide(nv[:, [iu, iv]], nn[:, None], out=np.zeros((len(tris), 2)), where=nn[:, None] > 0)
+    ln = np.linalg.norm(n2, axis=1)
+    edge_on = ln > 0.9
+    cen[edge_on] -= n2[edge_on] / ln[edge_on, None] * 1.5 * res
+    return np.where(cut, 2, shapely.contains_xy(near, cen[:, 0], cen[:, 1]).astype(int))
+
+
 def clip_to_cell(V, polys, frame, view, cell, cuts, res):
     """The part's faces that belong to one 2D cell of `view`, as a sub-mesh (vertices, triangles).
     A cell is a prism along the view's depth axis. Faces near one of the cell's own cuts are clipped by the cut's
@@ -1222,9 +1244,18 @@ def clip_to_cell(V, polys, frame, view, cell, cuts, res):
             nrm = -nrm
         own.append((X, nrm, LineString([X, Y]).buffer(2 * res)))
     outV, outT = [], []
-    for ids in _polys_idx(polys):
-        for q in range(1, len(ids) - 1):                     # fan
-            tri = [ids[0], ids[q], ids[q + 1]]
+    tris = np.array([(ids[0], ids[q], ids[q + 1]) for ids in _polys_idx(polys) for q in range(1, len(ids) - 1)],
+                    int).reshape(-1, 3)                      # fan
+    state = _cell_triangles(V, F[:, [iu, iv]], tris, iu, iv, own, near, res)
+    for tri, st in zip(tris.tolist(), state.tolist()):
+        if st == 0:                                          # away from every cut and outside the cell
+            continue
+        if st == 1:                                          # away from every cut and inside the cell: whole triangle
+            base = len(outV)
+            outV += [V[i] for i in tri]
+            outT.append([base, base + 1, base + 2])
+            continue
+        if True:
             P3 = [V[i] for i in tri]
             P2 = [F[i][[iu, iv]] for i in tri]
             pg = list(zip(P3, P2))
@@ -1286,16 +1317,16 @@ def _cut_cap(V, polys, frame, iu, iv, X, Y, m=0.002):
     dc = (Y - X) / L
     nrm = np.array([-dc[1], dc[0]])
     dax = 3 - iu - iv
-    tris = [[ids[0], ids[q], ids[q + 1]] for ids in _polys_idx(polys) for q in range(1, len(ids) - 1)]
+    tris = np.array([(ids[0], ids[q], ids[q + 1]) for ids in _polys_idx(polys) for q in range(1, len(ids) - 1)],
+                    int).reshape(-1, 3)
 
     def section(off):
         Xo = X + off * nrm
         sd = (F[:, [iu, iv]] - Xo) @ nrm
         lines = []
-        for tri in tris:
+        st = sd[tris]
+        for tri in tris[(st.max(1) > 1e-9) & (st.min(1) < -1e-9)] if len(tris) else []:   # only faces that cross
             s = sd[tri]
-            if s.max() <= 1e-9 or s.min() >= -1e-9:
-                continue
             pts = []
             for a_, b_ in ((0, 1), (1, 2), (2, 0)):
                 sa, sb = s[a_], s[b_]

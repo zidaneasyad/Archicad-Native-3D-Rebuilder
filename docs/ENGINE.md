@@ -194,7 +194,7 @@ round grip + two standoffs) had no geon candidate, only MORPH and the A19 envelo
 **Round 4 (2026-12-15): SPLIT always competes.**
 - **Trigger:** closed part AND (best native fit < 0.85 OR any single-outline, no-hole view has >= 1 concave crease).
   Skipped when a rules candidate already explains the geometry: min(IoU, edge) >= 0.97 (`SPLIT_SKIP_RULES`), so
-  carcass boards and frames are untouched. Time cap `SPLIT_BUDGET_S` = 10 s per part (keeps what it has).
+  carcass boards and frames are untouched. No time cap (removed 2026-12-16: the answer depended on how fast the computer was).
 - **Attached run axis:** the cell's long side in the split view (>= 1.2:1), else the cut normal.
 - **Round section first:** in `_profile_candidates` a section read as a circle is a round BEAM before the stub-box rule.
 - **Rods joined at the main axis:** when attached BEAMs butt into a rod main member (COLUMN / BEAM) along their own
@@ -273,3 +273,11 @@ round grip + two standoffs) had no geon candidate, only MORPH and the A19 envelo
 - Interiors that cannot be seen and are not in the file are not invented (D6).
 - The engine never reads the user's hand model; only `scripts/compare.py` does, for scoring.
 - No live Archicad writes in parallel; one writer at a time.
+
+## Speed (2026-12-16)
+Parts never depend on each other, so classify and judge run one part per worker process (`--jobs`, default automatic, 1 = off);
+Blender renders in the background meanwhile. Edge distances are looked up at the outline pixels only (not a distance map of
+the whole image), and cell clipping tests all triangles at once. Output byte-identical to the serial code on 6 objects.
+The time budget of the SPLIT stage is gone: it made the result depend on the computer.
+Dry run without rendering, same laptop: MSQM (91 parts) 120 s -> 36 s. Live MSQM build: 142 elements, 55 s in total.
+A script that calls `judge(jobs=None)` itself needs an `if __name__ == "__main__":` guard (Windows worker processes).

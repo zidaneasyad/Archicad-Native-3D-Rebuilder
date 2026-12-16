@@ -542,13 +542,30 @@ def bodies_of(data: dict) -> list[dict]:
     return [b for g in data["geometries3D"] for b in g.get("bodies", [])]
 
 
-def classify(data: dict) -> list[Part]:
+def _dense_read(v, polys, gc):
+    """G0: read the silhouette of a dense mesh and fit the simple shape; else plate + residual. (subs, source)."""
+    from .boards import decompose
+    from .dense import plate, silhouette_bands
+    try:
+        subs = decompose(v, polys, {"group_center": gc, "fit": True}, bands=silhouette_bands(v, polys), columns=True)
+        for s_ in subs or []:
+            s_.setdefault("why", {"WALL": "board (silhouette)", "SLAB": "board (silhouette)"}.get(s_["tool"], ""))
+        if subs and not any(s_["tool"] in ("WALL", "SLAB") for s_ in subs):
+            subs = None                                      # legs alone (bottles, vases): not a board assembly
+    except Exception:
+        subs = None
+    return (subs, "silhouette") if subs else (plate(v, polys, np.array(gc)), "plate + residual")
+
+
+def classify(data: dict, pmap=None) -> list[Part]:
+    """pmap: map(fn, *lists) used for the per-part work (default: the built-in map; judge() passes its worker pool)."""
+    pmap = pmap or map
     bodies = bodies_of(data)
     for g in data.get("groups") or []:                  # reference faces sit away from the object's centre
         V = np.vstack([[[q["x"], q["y"], q["z"]] for q in bodies[k]["vertices"]] for k in g])
         for k in g:
             bodies[k].setdefault("meta", {})["group_center"] = ((V.min(0) + V.max(0)) / 2).tolist()
-    parts = [classify_body(k, b) for k, b in enumerate(bodies)]
+    parts = list(pmap(classify_body, range(len(bodies)), bodies))
     from .carcass import carcass, stepped_top               # skin models: boards of an assumed thickness
     V = [np.array([[q["x"], q["y"], q["z"]] for q in b["vertices"]]) for b in bodies]
     for k, p in enumerate(parts):
@@ -563,8 +580,7 @@ def classify(data: dict) -> list[Part]:
             parts[k] = Part(tool="BOARDS", reason=f"skin model -> {len(subs)} boards of assumed thickness: {what}",
                             params={"subs": subs, "assumed": True},
                             **{f: getattr(p, f) for f in ("index", "dims", "center", "axes", "volume", "round", "surface")})
-    from .dense import hardware, no_volume, plate, scene_parts, silhouette_bands   # dense meshes: A7, A9-A15, G0
-    from .boards import decompose
+    from .dense import hardware, no_volume, scene_parts       # dense meshes: A7, A9-A15, G0
     allv = np.vstack(V) if V else np.zeros((1, 3))
     keep = ("index", "dims", "center", "axes", "volume", "round", "surface")
     box = [(V[i].min(0), V[i].max(0)) for i in range(len(V))]
@@ -623,6 +639,7 @@ def classify(data: dict) -> list[Part]:
         p = parts[k]
         parts[k] = Part(tool="SKIP", reason="scene prop: ground plane, not object (A15)", params={},
                         **{f: getattr(p, f) for f in keep if f != "volume"}, volume=0.0)
+    read = []
     for k, p in enumerate(parts):
         if p.tool == "SKIP":
             continue
@@ -647,19 +664,9 @@ def classify(data: dict) -> list[Part]:
                 cuts.append((k, min(host, key=lambda h: np.prod(box[h][1] - box[h][0]))))
             continue
         gc = b.get("meta", {}).get("group_center") or ((allv.min(0) + allv.max(0)) / 2).tolist()
-        subs = None
-        try:                                                 # G0: read the silhouette, fit the simple shape
-            subs = decompose(V[k], polys, {"group_center": gc, "fit": True}, bands=silhouette_bands(V[k], polys),
-                             columns=True)
-            for s_ in subs or []:
-                s_.setdefault("why", {"WALL": "board (silhouette)", "SLAB": "board (silhouette)"}.get(s_["tool"], ""))
-            if subs and not any(s_["tool"] in ("WALL", "SLAB") for s_ in subs):
-                subs = None                                  # legs alone (bottles, vases): not a board assembly
-            src = "silhouette"
-        except Exception:
-            subs = None
-        if not subs:
-            subs, src = plate(V[k], polys, np.array(gc)), "plate + residual"
+        read.append((k, V[k], polys, gc))
+    for (k, *_), (subs, src) in zip(read, pmap(_dense_read, *zip(*[r[1:] for r in read])) if read else []):
+        p = parts[k]
         if subs:
             what = ", ".join(sorted({s_["why"].split(" (")[0].split(" 1")[0].split(" 4")[0] for s_ in subs}))
             parts[k] = Part(tool="BOARDS", reason=f"dense mesh -> {src}, {len(subs)} elements: {what}",

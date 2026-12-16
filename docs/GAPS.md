@@ -3,7 +3,7 @@
 1. **No native "board / panel / joinery" tool in Archicad.** Asked: rebuild a cabinet with native tools.
    Available: Wall, Slab, Column, Beam, Shell, Morph (all building-element semantics, IFC exports IfcWall/IfcSlab…).
    Workaround: Wall for vertical boards, Slab for horizontal boards + classification/IFC type overridden to
-   furniture, own layer, Group per object. Flag in every report. (Classification override not yet written: TODO M1.)
+   furniture, own layer, Group per object. Flag in every report. (2026-12-16: the Writer now sets the furniture layer + Furniture class.)
 2. **Slabs cannot tilt or slope** (known, see vault gap note). Tilted boards -> Morph, or single-plane Roof (flagged).
 3. **Morph solid operations are destructive** (`CreateSolidOperations` replaces target + operator); SEO links
    (`CreateSolidElementLinks`) keep them editable. Prefer SEO for cut-outs.
@@ -49,6 +49,8 @@
 20. **Several Archicads open: the client takes the first port.** test.pln and BMS.pln were open together; a live run
     could have written into the wrong project. `scripts/engine.py` now requires `--project <name>` and matches it by
     `GetProjectInfo.projectName`, never by port.
+    2026-12-16: the same held for `rebuild.py`, `prove.py`, `compare.py`, `dump_geometry.py` (rebuild would have written into
+    BMS.pln). Fixed at the root: `Tapir()` refuses when several projects are open, a live Writer needs `Tapir.for_project(name)`.
 21. **A path is built as one Wall per segment; the modeller draws one Wall** (often a Profile wall, E1) for C-bands and
     stone edges (#17 #36 #54 #55 #63 #71). Tool choice is right, element count is not: biggest lever left on MSQM.
 22. **Decor read as geometry.** Bottles (#6 #8 #10 #12, 1,951 faces, just under the 2,000-face OBJECT limit) win a geon
@@ -63,4 +65,11 @@
     0.25 (plan 0.99, front 0.96); the arms and the SEO hole operator are correct. Open: profile orientation in the
     Writer's shell payload for this extrusion direction. The dry judge (side 0.96) cannot see it: live read-back is the check.
 26. **SEO operators stay visible.** `CreateSolidElementLinks` works (operation Subtraction, read back with
-    GetSolidElementLinks). The modeller puts operators on a hidden layer; the Writer only tags them `-OP`. Open: operator layer.
+    GetSolidElementLinks). The modeller puts operators on a hidden layer; the Writer only tags them `-OP`. 2026-12-16: operators go to the project's operator layer when it has one
+    (name with "operator" / "SEO"); hiding that layer stays a view setting.
+27. **Archicad trims overlapping members by itself** (2026-12-16, wooden table). A wedge Slab running through the stretcher Beam
+    came back as two bodies: material priority cut it where they cross. Right for a wedged tenon, but a per-part silhouette check
+    then reads 0.78 on a correct part: judge the whole object, or the part's box.
+28. **`CreateSolidElementLinks` reports success when the cut erases the whole target** (2026-12-16, MSQM: the bottle cut the
+    water inside it away). The element stays in the project with no 3D body. The Writer now reads every cut target back.
+29. **Openings refuse a layer change** ("Failed to change element"): they follow their host. The Writer judges by the layer read back.

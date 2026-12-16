@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Optional
 
 NAMESPACE = "TapirCommand"
@@ -26,14 +27,37 @@ class Tapir:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8"))
 
-    def _find_port(self) -> int:
-        for p in PORTS:
+    @classmethod
+    def open_projects(cls) -> list[tuple[int, str]]:
+        """[(port, project name)] of every running Archicad with Tapir."""
+        def ask(p):
             try:
-                self._raw(p, {"command": "API.IsAlive"}, 0.4)
-                return p
+                t = cls(port=p, timeout=5)
+                t._raw(p, {"command": "API.IsAlive"}, 0.4)
+                return p, t.call("GetProjectInfo").get("projectName") or "(untitled)"
             except Exception:
-                continue
-        raise TapirError("No Archicad with Tapir found on ports 19723-19743")
+                return None
+        with ThreadPoolExecutor(len(PORTS)) as ex:           # a closed port costs 0.4 s: ask them all at once
+            return [r for r in ex.map(ask, PORTS) if r]
+
+    @classmethod
+    def for_project(cls, name: str, timeout: float = 120.0) -> "Tapir":
+        """The Archicad that has project <name> open. Chosen by name, never by port (GAPS 20)."""
+        found = cls.open_projects()
+        hit = [p for p, n in found if n == name]
+        if len(hit) != 1:
+            raise TapirError(f"{'no' if not hit else 'more than one'} open Archicad project named {name!r}; "
+                             f"open now: {', '.join(n for _, n in found) or 'none'}")
+        return cls(port=hit[0], timeout=timeout)
+
+    def _find_port(self) -> int:
+        found = self.open_projects()
+        if not found:
+            raise TapirError("No Archicad with Tapir found on ports 19723-19743")
+        if len(found) > 1:                                   # never guess which project to touch
+            raise TapirError(f"several Archicad projects are open ({', '.join(n for _, n in found)}): "
+                             "name one with --project <name>")
+        return found[0][0]
 
     def call(self, command: str, params: Optional[dict] = None) -> Any:
         """Run a Tapir command (e.g. 'Get3DGeometryOfElements')."""

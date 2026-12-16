@@ -2,6 +2,7 @@
 
 Usage:  python scripts/dump_geometry.py <name>            (select the object in Archicad first)
         python scripts/dump_geometry.py <name> <guid> ...  (or name the elements)
+        --project <project name>: which open Archicad (needed when several are open)
 """
 import json
 import sys
@@ -13,8 +14,13 @@ from n3dr.tapir import Tapir  # noqa: E402
 
 
 def main() -> None:
+    project = None
+    if "--project" in sys.argv:
+        i = sys.argv.index("--project")
+        project = sys.argv[i + 1]
+        del sys.argv[i:i + 2]
     name = sys.argv[1] if len(sys.argv) > 1 else "selection"
-    ac = Tapir()
+    ac = Tapir.for_project(project) if project else Tapir()
     if len(sys.argv) > 2:                     # explicit GUIDs instead of the selection
         ids = [{"elementId": {"guid": g}} for g in sys.argv[2:]]
     else:

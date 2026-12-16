@@ -5,7 +5,7 @@ which Archicad tool and settings to use, the evidence for it, and how sure we ar
 implementation; an agent or a person can apply the same rules by hand.
 
 Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scripts/compare.py`);
-**KIT** = `old_kitchen_cabinets.glb`, an unseen game asset (second object); **CAB** = `cabinet.glb`, dense sculpted asset (third object); **MKC** = `modern--kitchen--cabinets.zip` (FBX, L-shaped run, fourth object). Confidence: H / M / L.
+**KIT** = `old_kitchen_cabinets.glb`, an unseen game asset (second object); **CAB** = `cabinet.glb`, dense sculpted asset (third object); **MKC** = `modern--kitchen--cabinets.zip` (FBX, L-shaped run, fourth object); **WTB** = `wooden_table.glb` (Sketchfab, CC-BY 4.0, FlukierJupiter; trestle table). Confidence: H / M / L.
 
 ## A. Reading the source
 | # | Pattern | How to recognise it | Translation | Evidence | Conf |
@@ -28,6 +28,7 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
 | A17 | A panel is one board | <= 40 mm thin, the other two >= 250 mm, whatever the mesh does inside | one Wall / Slab of its size; grooves, slats, raised fields dropped (flagged) | MKC fronts, slatted sides | H (user: "simplify") |
 | A18 | Box behind fronts | box-sized part (all >= 250 mm) with separate front panels against one side | carcass boards 18 mm: 2 end Walls, back Wall, bottom + top Slab, starting behind the deepest real front (D8); nothing inside | MKC runs | M |
 | A19 | A handle is one bar | cluster of touching hardware-size parts (bar + standoffs + end caps + grip collars <= 50 mm) | one board element of the longest part's box; standoffs / caps dropped (flagged) | MKC 30 handles x 5 parts | H (user: "simplify") |
+| A20 | Micro bevel | a bevel / edge radius <= 12 % of its section's small side, at most 20 mm (R12 on a 117 mm foot: yes; R9 on an 18 mm board: no) | negligible: back to the sharp corner, and dropping it costs a reading nothing | WTB feet, leg edges | H (user: "micro bevel edge is negligible") |
 | A8 | Thickness is not in the file | skin only | never invent silently: preset thickness + flag | KIT (user decision) | H |
 
 ## B. Boards
@@ -63,6 +64,8 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
 | # | Rule | Archicad | Conf |
 |---|---|---|---|
 | E1 | Profile wall | `CreateWalls` with `structureType: Profile` + `profileId`; profile y = height above the base, profile x = distance from the reference line, landing RIGHT when `flipped: true` (opposite to Basic walls); create it with the profile, because ModifyWalls cannot add one | H (probed) |
+| F2 | Shaped plate (table leg, foot, bracket, gable) | one shaped front / side profile, depth <= half its long side, **any thickness**: flat Extruded Shell cut by the profile, thickness = the depth; a mortise / through-hole = native Shell hole (`ModifyShells.holes`), not an SEO operator and not a Morph. Trace it clean: nicks and raster steps out, micro bevels sharp, >= 3 facets of one curve = one arc. One solid piece stays one element: a split must beat the Shell by > 0.03. Not for bent bars <= 30 mm (handles: Column + Beams) | H (user, WTB legs: "create that profile with shell and then extrude it") |
+| F3 | Long rod with a shaped section (stretcher, rail) | run >= 3 x its section, section not a rectangle: Beam + Profile | M (WTB) |
 | F1 | Shell for vertical rounded frames | Extruded Shell, profile in the frame plane; surfaces set in pass 2 (ModifyShells) | H |
 
 ## G. Process rules
@@ -71,6 +74,19 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
   of horizontal faces). Read the sheet as an image, write the survey note (runs, datums, doors vs drawers, gaps,
   wall sides), then let the A/B/D rules only fill that plan in. MKC: 27 s vs 630 s, and it found doors vs drawers,
   the appliance gap and the wall sides, which the part-by-part pass never did. Evidence: docs/SURVEY_modern_kitchen.md.
+- **G01 Level before reading (2026-12-16).** A downloaded model can stand crooked: when >= 70 % of the near-horizontal area
+  shares one tilt of 0.05-3 deg, turn it upright first (`read_mesh.py`, automatic). WTB stood 0.27 deg off and its top read as
+  4 stacked Slabs (0.56); levelled: 1 Slab (0.98).
+- **G02 No element inside its neighbour (user, 2026-12-16: "the 2 elements should not overlap").** Parts are read one by one,
+  so check them together. Before reading: an end that stops inside a neighbour (<= 60 mm and <= 35 % of its length, the
+  neighbour's flat outer face covering its whole footprint) is cut at that face; hidden volume, the look is unchanged. A real
+  mortise is a hole in that face, so a tenon is never cut. After planning: every pair of elements is checked.
+  - **Slot** (the source has a recess there that the simple element fills): the part sitting in the slot cuts it, as a live
+    Solid Element Operation. No extra operator element. A part wholly inside another is always the cutter (water in a
+    bottle), and no cut may take more than 80 % of an element.
+  - **Crossing** (both source parts have material there): reported, never "build".
+  MSQM: 11 slots, read back from Archicad with 0 shared volume.
+  WTB: legs sunk 37 mm into the feet. Living table: rails sunk 5 mm into the legs. `n3dr/engine/joints.py`.
 - **Simplify first (user, 2026-12-14).** Order: drop scene / fragments (A9, A11, A15, A16) -> panels are one board (A17)
   -> boxes behind fronts are carcasses (A18) -> only then shape reading (G0). Detail is flagged, never modelled.
 - Speed: OBB from the 3x3 covariance (not an N x N SVD), mesh volume vectorised; simplify before the silhouette
@@ -90,7 +106,8 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
 - Tool priority: a native tool that carries the shape (Slab arcs, arc Walls, Shell) > new Profile > Morph (last resort).
 - Build simple, then revise: square elements first, arcs / openings / surfaces in pass 2.
 - Every element: ID `N3DR-<obj>-Gnn-<source>-<board>`, one Archicad Group per object, layer from the project.
-- Furniture made from Wall/Slab exports as IfcWall/IfcSlab: override the classification (open).
+- Furniture made from Wall / Slab / Shell: on the project's furniture layer and classified Furniture (Writer, automatic;
+  existing layers and classes only, `--layer` overrides).
 - Score every rule against a hand model when there is one; a rule that drops > 0.1 on a new object is fixed or becomes a preset.
 
 ## Not reachable from geometry (needs the user's intent or a preset)

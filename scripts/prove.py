@@ -1,6 +1,6 @@
 """Rule-trace proof of a rebuild: every element -> the rulebook rule(s) that made it -> live checks in Archicad.
 
-Usage: python scripts/prove.py fixtures/<name>.json
+Usage: python scripts/prove.py fixtures/<name>.json [<project name>]   (the name is needed when several are open)
 Checks per element: lies inside its source piece (<= 2 mm; 2.5 mm for silhouette reads, 1 mm pixels), Wall = Basic + Outside + flipped + expected thickness (B2),
 Slab = reference plane Top (B1); and no two boards overlap in plan footprint (walls: real arc/line footprint; segments of one wall path excluded). Rules: docs/RULES.md.
 """
@@ -54,7 +54,7 @@ d = json.loads(fx.read_text(encoding="utf-8"))
 d2, P = expand(d, classify(d))
 r = json.loads((ROOT / "out" / f"{fx.stem}.rebuild.json").read_text(encoding="utf-8"))
 sh = np.array(r["shift"])
-ac = Tapir()
+ac = Tapir.for_project(sys.argv[2]) if len(sys.argv) > 2 else Tapir()   # refuses when several are open
 rows, boxes = [], {}
 for k, gs in r["guids"].items():
     k = int(k)

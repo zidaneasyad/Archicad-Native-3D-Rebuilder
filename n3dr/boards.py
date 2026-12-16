@@ -19,9 +19,12 @@ FACET_MAX = 0.025        # m: render-mesh facets of a fillet are shorter than th
 MAX_LEVELS = 80          # more vertex levels than this: curved in elevation, not a board assembly
 
 
-def section(v, polys, z) -> list[Polygon]:
-    """Solid faces of the mesh cut at height z (even-odd over the polygonized cut lines)."""
+def section(v, polys, z, zr=None) -> list[Polygon]:
+    """Solid faces of the mesh cut at height z (even-odd over the polygonized cut lines). zr: (lowest, highest) z per
+    polygon, for callers that cut the same mesh many times: only the faces that cross z are visited."""
     segs = []
+    if zr is not None:
+        polys = [polys[i] for i in np.flatnonzero((zr[0] < z) & (zr[1] >= z))]
     for p in polys:
         q = v[p["vertexIds"]]
         d = q[:, 2] - z
@@ -49,8 +52,11 @@ def z_bands(v, polys):
     if len(zs) < 2 or len(zs) > MAX_LEVELS:
         return None
     bands = []
+    zl = v[:, 2].tolist()
+    fz = [[zl[i] for i in p["vertexIds"]] for p in polys]
+    zr = np.array([min(f) for f in fz]), np.array([max(f) for f in fz])
     for a, b in zip(zs, zs[1:]):
-        g = unary_union(section(v, polys, (a + b) / 2))
+        g = unary_union(section(v, polys, (a + b) / 2, zr))
         if g.is_empty:
             return None
         if bands and bands[-1][2].symmetric_difference(g).area < max(2e-6, SIMILAR * g.area):

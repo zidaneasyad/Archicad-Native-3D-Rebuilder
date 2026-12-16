@@ -22,7 +22,10 @@ The engine never reads the hand model. No Archicad calls.
 """
 from __future__ import annotations
 
+import os
 import time
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from dataclasses import replace as dc_replace
 
 import numpy as np
@@ -57,11 +60,14 @@ SPLIT_FIT = 0.85                    # no native candidate fits this well -> try 
 SPLIT_MIN_SIDE = 0.004              # m: a split cell narrower than this is not a member
 SPLIT_SKIP_RULES = 0.97             # a rules candidate this exact (IoU and edge; carcass boards, frames) is not split
 SPLIT_PARTITIONS = 1                # cut sets that compete (minima rule first); 2 only added near-duplicate readings
-SPLIT_BUDGET_S = 10.0               # s per part and view: the SPLIT stage stops (keeps what it has) past this
-SPLIT_VIEWS_BUDGET_S = 20.0         # s per part over all views
+# (no time budget: it made the answer depend on the computer. The search is bounded by SPLIT_PARTITIONS x cells x views.)
 STUB_ROD = 1.5                      # an attached split member is a rod when its run >= 1.5 x its section
 OVERFILL = 1.20                     # a solid part's candidate this much bigger than the mesh volume: MAKER -0.05
 ARC_TOL_DEG = 2.0                   # an arc closes its corner when |sweep - turn| <= this
+ONE_PIECE = 0.03                    # a split reading must beat the one-piece shaped Shell by more than this
+HARDWARE_BAR = 0.030                # m: depth and band width both under this = a handle, never a plate
+MICRO_SHARE = 0.12                  # A20: a bevel / edge radius <= 12 % of its section's small side is negligible
+MICRO_MAX = 0.020                   # m: ... and never more than 20 mm (0.4 mm on a 1:50 drawing)
 ARC_CONF = 0.30                     # confidence *= (1 - ARC_CONF) + ARC_CONF * arc consistency
 Z3 = np.array([0.0, 0.0, 1.0])
 
@@ -531,13 +537,14 @@ def member_prisms(tool, q, part, V, virtual):
             con = next((x for x in q.get("revise", []) if x["op"] == "shell_contour"), None)
             if con:
                 sec = _dense(con["loops"][0]["points"], con["loops"][0]["arcs"])
-                nseg = len(con["loops"][0]["points"])
+                cut = [_dense(h["points"], h["arcs"]) for h in con["loops"][1:]]
+                nseg = sum(len(lp["points"]) for lp in con["loops"])
                 loops.append({**con["loops"][0], "closed": True})
             else:
                 W, H = q["width"], q["height"]
                 sec = np.array([(-W / 2, -H / 2), (W / 2, -H / 2), (W / 2, H / 2), (-W / 2, H / 2)])
-                nseg = 4
-            return [_prism(o, u, Z3, n, f["nmin"], f["nmin"] + float(q["thickness"]), sec)], nseg, loops
+                nseg, cut = 4, []
+            return [_prism(o, u, Z3, n, f["nmin"], f["nmin"] + float(q["thickness"]), sec, cut)], nseg, loops
         if q.get("operator"):                              # SEO operator: a solid prism of its closed profile
             sec = _dense(q["side"]["points"], q["side"]["arcs"])
             loops.append({**q["side"], "closed": True})
@@ -573,9 +580,10 @@ def arc_errors(pa, one_sided=True):
     m = len(P)
     closed = pa.get("closed", True)
     arcb = {a["begIndex"]: float(a["arcAngle"]) for a in pa.get("arcs", [])}
+    fit = {a["begIndex"] for a in pa.get("arcs", []) if a.get("fit")}   # a curve fitted through facets: no corner
     out = []
     for i, s in arcb.items():
-        if m < 3 or (not closed and (i == 0 or i >= m - 2)):
+        if i in fit or m < 3 or (not closed and (i == 0 or i >= m - 2)):
             continue
         _, tin = _edge_tangents(P, (i - 1) % m, arcb)
         tout, _ = _edge_tangents(P, (i + 1) % m, arcb)
@@ -1014,17 +1022,19 @@ class _RealView:
         self.sil = sil
         self.mask = sil["mask"]
         self.bd = _boundary(self.mask)
-        self.dt = ndimage.distance_transform_edt(~self.bd) if self.bd.any() else None
+        self.px = np.argwhere(self.bd).astype(float)       # outline pixels; distances are asked only there
+        self.tree = ndimage.KDTree(self.px) if len(self.px) else None
 
 
 def _edge_mm(pred, rv):
-    if rv.dt is None:
+    if rv.tree is None:
         return 0.0 if not pred.any() else float("inf")
     bp = _boundary(pred)
     if not bp.any():
         return float("inf")
-    d1 = float(rv.dt[bp].mean())
-    d2 = float(ndimage.distance_transform_edt(~bp)[rv.bd].mean())
+    pp = np.argwhere(bp).astype(float)                     # same numbers as a distance transform of the whole image,
+    d1 = float(rv.tree.query(pp)[0].mean())                # read at the outline pixels only
+    d2 = float(ndimage.KDTree(pp).query(rv.px)[0].mean())
     return (d1 + d2) / 2 * rv.sil["res"] * 1000
 
 
@@ -1261,6 +1271,171 @@ def _profile_candidates(k, body, V, frame, view, items, gc, stub=False):
     return [_single_or_subs("geon", geon, k, body, V, members)]
 
 
+# ------------------------------------------------------------------ shaped plates and rods (F2), micro bevels (A20)
+def micro(size, smin):
+    """A20 (user, 2026-12-16): a bevel / edge radius this small against its section is negligible (never shape)."""
+    return size <= max(cad.FILLET_MIN_R, min(MICRO_MAX, MICRO_SHARE * smin))
+
+
+def _clean_ring(P, smin, arcs):
+    """Dense ring -> {"points", "arcs"} the way a modeller traces it: nicks and raster steps dropped, micro bevels back
+    to the sharp corner, and (arcs=True) a faceted curve read as one arc. CCW; the closing edge is a line if any is."""
+    g = Polygon(P).buffer(0)
+    m = min(0.005, 0.08 * smin)
+    g = g.buffer(m, join_style=2, mitre_limit=4).buffer(-2 * m, join_style=2, mitre_limit=4).buffer(
+        m, join_style=2, mitre_limit=4)
+    g = max(getattr(g, "geoms", [g]), key=lambda x: x.area)
+    R = np.array(g.exterior.coords)[:-1]
+    s = int(np.argmax(np.linalg.norm(R - R.mean(0), axis=1)))            # start on a real corner, not mid-edge
+    R = np.roll(R, -s, axis=0)
+    Q = np.array(Polygon(R).simplify(min(0.002, 0.04 * smin)).exterior.coords)[:-1]
+    if _signed_area(Q) < 0:
+        Q = Q[::-1]
+    i = 0
+    while i < len(Q) and len(Q) > 4:                                     # micro bevel -> sharp corner
+        n = len(Q)
+        a, b, c, d = Q[i - 1], Q[i], Q[(i + 1) % n], Q[(i + 2) % n]
+        e0, e1, e2 = b - a, c - b, d - c
+        l0, l1, l2 = (float(np.hypot(*e)) for e in (e0, e1, e2))
+        cr = lambda p, q: float(p[0] * q[1] - p[1] * q[0])
+        t0, t1 = np.arctan2(cr(e0, e1), e0 @ e1), np.arctan2(cr(e1, e2), e1 @ e2)
+        if micro(l1 / np.sqrt(2), smin) and min(l0, l2) > 2 * l1 and t0 * t1 > 0 \
+                and np.radians(60) <= abs(t0 + t1) <= np.radians(120):
+            X = b + e0 * cr(c - b, e2) / cr(e0, e2)
+            Q[i] = X
+            Q = np.delete(Q, (i + 1) % n, axis=0)
+            i = 0
+            continue
+        i += 1
+    n = len(Q)
+    out_arcs = []
+    if arcs and n >= 5:
+        E = np.roll(Q, -1, 0) - Q
+        L = np.linalg.norm(E, axis=1)
+        F = np.roll(E, 1, 0)
+        turn = np.arctan2(F[:, 0] * E[:, 1] - F[:, 1] * E[:, 0], (F * E).sum(1))       # at vertex i
+        soft = np.abs(turn) < np.radians(40)
+        hard = [i for i in range(n) if not soft[i]]
+        if hard:
+            Q, L, turn, soft = (np.roll(x, -hard[0], axis=0) for x in (Q, L, turn, soft))
+        pts, i = [], 0
+        while i < n:
+            best = None
+            for j in range(min(n, i + n - 1), i + 2, -1):                # arc over the edges i .. j-1 (>= 3 facets)
+                mid = [k % n for k in range(i + 1, j)]
+                if not all(soft[k] for k in mid) or not (all(turn[k] > 0 for k in mid) or all(turn[k] < 0 for k in mid)):
+                    continue
+                K = Q[[k % n for k in range(i, j + 1)]]
+                A = np.c_[2 * K, np.ones(len(K))]
+                cx, cy, w = np.linalg.lstsq(A, (K ** 2).sum(1), rcond=None)[0]
+                r = float(np.sqrt(max(w + cx * cx + cy * cy, 1e-12)))
+                ch = float(np.hypot(*(K[-1] - K[0])))
+                if r > 5 or ch >= 1.98 * r:
+                    continue
+                sweep = 2 * np.arcsin(ch / (2 * r)) * np.sign(turn[mid[0]])
+                tot = sum(turn[k] for k in mid)
+                if abs(tot) > np.pi * 0.9 or abs(sweep) < np.radians(12):
+                    continue
+                c, _ = cad._arc_centre(K[0], K[-1], sweep)
+                dev = np.abs(np.linalg.norm(K - np.asarray(c), axis=1) - r).max()
+                if dev <= 0.003 and max(L[k % n] for k in range(i, j)) ** 2 / (8 * r) <= 0.006:
+                    best = (j, float(sweep))
+                    break
+            pts.append(Q[i])
+            if best:
+                out_arcs.append((len(pts) - 1, best[1]))
+                i = best[0]
+            else:
+                i += 1
+        Q = np.array(pts)
+        n = len(Q)
+        if n < 3:
+            return None
+        isarc = {i for i, _ in out_arcs}
+        s = next((i for i in range(n) if (i - 1) % n not in isarc), 0)
+        Q = np.roll(Q, -s, axis=0)
+        out_arcs = [((i - s) % n, a) for i, a in out_arcs]
+    return {"points": Q.tolist(), "arcs": [{"begIndex": int(i), "endIndex": int((i + 1) % n), "arcAngle": float(a),
+                                            "fit": True} for i, a in sorted(out_arcs)]}
+
+
+def _line_extents(pa, b0, b1):
+    """True when no arc bulges past the box of the loop's points (so scaling the points scales the outline's box)."""
+    D = _dense(pa["points"], pa["arcs"])
+    return bool((D.min(0) > b0 - 5e-4).all() and (D.max(0) < b1 + 5e-4).all())
+
+
+def _shaped_candidates(k, body, V, frame, view, items, gc):
+    """F2: one shaped FRONT / SIDE profile, cleaned like a modeller traces it, pushed along the other axis.
+    Plate (depth <= half the profile's long side, ANY thickness) -> flat Extruded Shell cut by the profile, through-holes
+    as native Shell holes. Long rod (run >= 3 x its section) -> Beam + Profile."""
+    if len(items) != 1:
+        return []
+    it = items[0]
+    ax = {"x": np.asarray(frame["x"]), "y": np.asarray(frame["y"])}
+    iu = cad.VIEWS[view][0]
+    a_u, n = (ax["x"], ax["y"]) if iu == 0 else (ax["y"], ax["x"])
+    u = np.array([-n[1], n[0], 0.0])
+    o = np.asarray(frame["o"])
+
+    def ring(loop):
+        P = np.asarray(cad.sample_loop(loop), float)
+        P3 = o + P[:, :1] * a_u + P[:, 1:2] * Z3
+        return np.c_[P3 @ u, P3[:, 2]]
+
+    outer = ring(it["outer"])
+    g = Polygon(outer).buffer(0)
+    u0, z0, u1, z1 = g.bounds
+    W, Hh = u1 - u0, z1 - z0
+    if g.area > 0.97 * W * Hh and not it["holes"]:
+        return []                                            # a rectangle: boards / bars already read it
+    s = V @ n
+    nmin, ext = float(s.min()), float(np.ptp(s))
+    if max(ext, 2 * g.area / max(g.length, 1e-9)) <= HARDWARE_BAR:
+        return []                                            # a bent bar (handle): grip Column + standoff Beams (split)
+    plate, rod = ext <= 0.5 * max(W, Hh), ext >= 3 * max(W, Hh) and not it["holes"]
+    if not (plate or rod):
+        return []
+    og = np.array([(u0 + u1) / 2, (z0 + z1) / 2])
+    frm = {"origin_uw": og.tolist(), "u": u.tolist(), "n": n.tolist(), "nmin": nmin, "ext": ext}
+    out, seen = [], set()
+    for arcs in (True, False):
+        loops = [_clean_ring(outer, min(W, Hh), arcs)]
+        for h in it["holes"]:
+            H = ring(h)
+            smin = float(np.ptp(H, axis=0).min())
+            if not micro(smin, min(W, Hh)):                  # a pin hole is detail
+                loops.append(_clean_ring(H, smin, arcs))
+        if any(x is None for x in loops):
+            continue
+        B = np.array(loops[0]["points"])                     # pixels and cleaning lose up to 1-2 mm: back to the true
+        b0, b1 = B.min(0), B.max(0)                          # extents, so neighbours meet exactly
+        Bt = np.c_[V @ u, V[:, 2]]
+        t0, t1 = Bt.min(0), Bt.max(0)
+        if _line_extents(loops[0], b0, b1) and max(np.abs(b0 - t0).max(), np.abs(b1 - t1).max()) <= 0.003:
+            for x in loops:
+                x["points"] = (t0 + (np.array(x["points"]) - b0) * (t1 - t0) / (b1 - b0)).tolist()
+        loops = [_shift(x, og) for x in loops]
+        key = tuple(len(x["points"]) for x in loops)
+        if key in seen or len(loops[0]["points"]) < 3:
+            continue
+        seen.add(key)
+        what = f"{len(loops[0]['points'])} points, {len(loops[0]['arcs'])} arcs"
+        if plate:
+            q = {"kind": "board", "frame": frm, "width": W, "height": Hh, "thickness": ext,
+                 "revise": [{"op": "shell_contour", "loops": loops}]}
+            geon = f"{view.lower()} profile extruded {ext * 1000:.0f} mm -> flat SHELL ({what}, {len(loops) - 1} hole(s))"
+            out.append(_single_or_subs("shaped", geon, k, body, V, [("SHELL", q, None)]))
+        else:
+            c = og[0] * u + (nmin + ext / 2) * n
+            c[2] = og[1]
+            q = {"section": "rect", "axis": n.tolist(), "width": W, "height": Hh,
+                 "revise": [{"op": "profile", "elem": "beam", "loops": loops[:1]}]}
+            out.append(_single_or_subs("shaped", f"{view.lower()} profile swept as a rod -> BEAM + Profile ({what})",
+                                       k, body, V, [("BEAM", q, c)]))
+    return out
+
+
 # ------------------------------------------------------------------ the judge
 def _feature_thickness(outl):
     t = np.inf
@@ -1469,7 +1644,7 @@ def _judge_piece(k, pb, frame, res, gc, run_axis=None, log=print):
     return max(scored, key=lambda c: c["score"]["total"]) if scored else None
 
 
-def _split_assembly(k, body, V, polys, frame, vn, cells, cuts, res, gc, log, tag, deadline=np.inf):
+def _split_assembly(k, body, V, polys, frame, vn, cells, cuts, res, gc, log, tag):
     """One partition -> ([assembly candidate(s)], pieces, subs) or None (a cell without faces or without a native
     geon). When attached rods (BEAM) butt into a rod main member (COLUMN / BEAM) along their own run, a second
     assembly runs them on to the main member's axis (how a bent / mitred rod is modelled: members meet at axes);
@@ -1479,9 +1654,6 @@ def _split_assembly(k, body, V, polys, frame, vn, cells, cuts, res, gc, log, tag
     cells = sorted(cells, key=lambda c: -c.area)
     pieces, meta = [], []
     for j, cell in enumerate(cells):
-        if time.time() > deadline:
-            log(f"  #{k} split {tag}: time budget {SPLIT_BUDGET_S:.0f} s spent at cell {j} of {len(cells)}")
-            return None
         Vp, T = cad.clip_to_cell(V, polys, frame, vn, cell, cuts, res)
         if len(T) < 4:
             log(f"  #{k} split {tag}: cell {j} of {vn} has no faces")
@@ -1541,7 +1713,7 @@ def _split_assembly(k, body, V, polys, frame, vn, cells, cuts, res, gc, log, tag
         for j in range(1, len(pieces)):
             pb, Vp, best = pieces[j]
             cell, run, T = meta[j]
-            if best["tool"] != "BEAM" or time.time() > deadline:
+            if best["tool"] != "BEAM":
                 continue
             for X, Y in cuts:
                 if cell.boundary.distance(Point((X + Y) / 2)) >= 1e-4:
@@ -1595,14 +1767,12 @@ def _split_candidates(k, body, V, polys, frame, outl, sils, gc, log=print):
         log(f"  #{k} split: no view with a partitionable outline (concave creases {[o[0] for o in order]})")
         return []
     out, first = [], None
-    t_end = time.time() + SPLIT_VIEWS_BUDGET_S
     for vn, parts in found:
-        deadline = min(time.time() + SPLIT_BUDGET_S, t_end)  # per view: one slow view must not starve the others
         res = sils[vn]["res"]
         good = False
         for rank, (cells, cuts) in enumerate(parts):
             r = _split_assembly(k, body, V, polys, frame, vn, cells, cuts, res, gc, log,
-                                "main member whole" if rank == 0 else f"partition {rank + 1}", deadline)
+                                "main member whole" if rank == 0 else f"partition {rank + 1}")
             if r is None:
                 continue
             out += r[0]
@@ -1640,6 +1810,7 @@ def _real_fillets(outl, sils):
     for vn, items in outl.items():
         res = sils[vn]["res"]
         for it in items:
+            smin = float(np.ptp(np.asarray(cad.sample_loop(it["outer"])), axis=0).min())
             for lp in [it["outer"]] + it["holes"]:
                 for sg in lp["segs"]:
                     if sg["t"] != "arc" or not sg.get("snap"):
@@ -1648,7 +1819,7 @@ def _real_fillets(outl, sils):
                     if abs(sg["sweep"]) >= np.radians(120) and sg["r"] >= cad.FILLET_MIN_R / 2:
                         pts = [c + sg["r"] * cad._rot(um, a) for a in (np.pi / 4, -np.pi / 4)]
                         gap = sg["r"] * (1 - np.cos(np.pi / 4))
-                    elif sg["r"] >= cad.FILLET_MIN_R:
+                    elif sg["r"] >= cad.FILLET_MIN_R and not micro(sg["r"], smin):      # A20: edge bevels are no shape
                         pts = [c + sg["r"] * um]
                         gap = sg["r"] * (1 - np.cos(min(abs(sg["sweep"]), np.pi) / 2))
                     else:
@@ -1657,22 +1828,206 @@ def _real_fillets(outl, sils):
     return out
 
 
-def judge(data: dict, views: dict | None = None, log=print, only=None):
-    """Stages 3-5. Returns (decisions for lower(), info {per-part candidates summary, seconds})."""
+def _judge_part(k, body, p, subs, datums, views, log=print):
+    """Stages 3-5 for one part. Needs nothing from the other parts, so parts can run in parallel."""
+    from ..writer import merge_coplanar
+    V = _V(body)
+    polys = body.get("polygons", [])
+    frame = cad.frame_of(V)
+    ext = np.ptp(cad.to_frame(V, frame), axis=0)
+    sils = cad.silhouettes(V, polys, frame, 0.001)
+    outl = {vn: cad.outline(s) for vn, s in sils.items()}
+    feat = _feature_thickness(outl)                       # thinnest band in any view (a sheet, not the bbox)
+    thin = min(float(ext.min()), feat) < THIN
+    if thin:                                              # one pixel is a big share of a thin band: re-read
+        sils = cad.silhouettes(V, polys, frame, THIN_RES)
+        outl = {vn: cad.outline(s) for vn, s in sils.items()}
+    filled = False
+    rings = [it for it in outl["PLAN"] if it["holes"]]
+    if rings and all(_ring_t(it) < RING_DRAW for it in rings):   # F3 / L7: a sheet ring encloses its plan
+        sils["PLAN"] = {**sils["PLAN"], "mask": ndimage.binary_fill_holes(sils["PLAN"]["mask"])}
+        outl["PLAN"] = cad.outline(sils["PLAN"])
+        filled = True
+    real = {vn: _RealView(s) for vn, s in sils.items()}
+    closed = _is_closed(polys)
+    vol = _mesh_volume(V, polys) if closed else 0.0
+    fill = vol / max(float(np.prod(ext)), 1e-12)
+    merged = merge_coplanar(V, [q["vertexIds"] for q in polys])
+    small = False
+    for f in polys:
+        Q = V[f["vertexIds"]]
+        if (np.linalg.norm(np.roll(Q, -1, 0) - Q, axis=1) < 0.005).any():
+            small = True
+            break
+    ctx = {"thin": thin, "hollow": closed and fill < 0.6, "volume": vol, "datums": datums,
+           "morph_faces": len(merged), "morph_small_edges": small, "fillets": _real_fillets(outl, sils)}
+    gc = np.asarray(body.get("meta", {}).get("group_center", V.mean(0)))[:2]
+    cands = _rules_candidates(k, p, subs)
+    try:
+        cands += _plan_candidates(k, body, V, frame, outl["PLAN"], gc)
+    except Exception as e:                                # a failed hypothesis is just not proposed
+        log(f"  #{k} plan geon failed: {e!r}")
+    for vn in ("FRONT", "SIDE"):
+        try:
+            cands += _profile_candidates(k, body, V, frame, vn, outl[vn], gc)
+        except Exception as e:
+            log(f"  #{k} {vn} geon failed: {e!r}")
+        try:
+            cands += _shaped_candidates(k, body, V, frame, vn, outl[vn], gc)
+        except Exception as e:
+            log(f"  #{k} {vn} shaped profile failed: {e!r}")
+    if not any(c["sig"] == ("MORPH",) for c in cands):
+        cands.append(_cand("morph", "exact body (always valid)", [("MORPH", {}, None, False)], k))
+    scored = []
+    for c in cands:
+        try:
+            scored.append(_score(c, real, frame, V, ctx))
+        except Exception as e:
+            log(f"  #{k} candidate {c['source']}/{c['tool']} not scored: {e!r}")
+    if closed:
+        try:                                              # TAPER / CARVE: tapered column (+ quadrant carve)
+            for c in _taper_candidates(k, body, V, polys, log):
+                scored.append(_score(c, real, frame, V, ctx))
+                log(f"  #{k} {c['source']}: {c['geon']} -> {scored[-1]['score']['total']}")
+        except Exception as e:
+            log(f"  #{k} taper failed: {e!r}")
+    try:                                                  # SUBTRACT: a sweep minus through-hole operators
+        for c in _subtract_candidates(k, body, V, frame, outl, real, scored, log):
+            scored.append(_score(c, real, frame, V, ctx))
+            log(f"  #{k} subtract: {c['geon']} -> {scored[-1]['score']['total']}")
+    except Exception as e:
+        log(f"  #{k} subtract failed: {e!r}")
+    nat_c = [c for c in scored if c["sig"] != ("MORPH",)]
+    nat = [max(nat_c, key=lambda c: c["score"]["total"])["score"]["fit"]] if nat_c else []   # the best native
+    split_tried = False
+    rules_fit = max([min(c["score"]["iou_min"], c["score"]["edge"]) for c in scored
+                     if c["source"] == "rules" and c["sig"] != ("MORPH",)], default=0.0)   # geometry explained
+    creased = any(len(it) == 1 and not it[0]["holes"] and len(it[0]["outer"]["concave"]) >= 1
+                  for it in outl.values())
+    if closed and rules_fit < SPLIT_SKIP_RULES and (not nat or max(nat) < SPLIT_FIT or creased):
+        # SPLIT always competes when an outline has a concave crease; rules boards that fit already are left alone
+        split_tried = True
+        try:
+            sc_ = _split_candidates(k, body, V, polys, frame, outl, sils, gc, log)
+            for c in sc_:
+                scored.append(_score(c, real, frame, V, ctx))
+            for c in sc_:
+                log(f"  #{k} split: {c['geon']}")
+        except Exception as e:
+            log(f"  #{k} split failed: {e!r}")
+    scored.sort(key=lambda c: -c["score"]["total"])
+    best = scored[0]
+    if best["source"] == "split" and len(best["members"]) > 1:   # one solid piece stays one element (F2)
+        one = next((c for c in scored if c["source"] == "shaped" and c["sig"] == ("SHELL",)), None)
+        if one is not None and best["score"]["total"] - one["score"]["total"] <= ONE_PIECE:
+            one["score"]["critics"]["ONE_PIECE"] = round(best["score"]["total"] - one["score"]["total"] + 1e-4, 4)
+            one["score"]["total"] = round(best["score"]["total"] + 1e-4, 4)
+            scored.remove(one)
+            scored.insert(0, one)
+            best = one
+    other = next((c for c in scored[1:] if c["sig"] != best["sig"]
+                  and not ("ONE_PIECE" in best["score"]["critics"] and c["source"] == "split")), None)
+    margin = 1.0 if other is None else _clamp((best["score"]["total"] - other["score"]["total"]) / MARGIN_SPAN)
+    vis, vis_per = _visibility(V, polys, views, k)
+    arc_ok = best["score"]["arc_ok"]
+    conf = best["score"]["fit"] * (0.6 + 0.4 * margin) * (0.8 + 0.2 * vis) * (1 - ARC_CONF + ARC_CONF * arc_ok)
+    action = "build" if conf >= BUILD else "flag" if conf >= FLAG else "ask"
+    if best["sig"] == ("MORPH",) and action == "build":
+        action = "flag"                                    # L8: the fallback is reported, not trusted
+    if arc_ok < 1 and action == "build":
+        action = "flag"                                    # F4: unclosed arcs / dropped fillets are not trusted
+    sc = best["score"]
+    why = [f"{best['source']}: {best['tool']} x{len(best['members'])} - {best['geon']}",
+           f"fit {sc['fit']:.2f} (iou {sc['iou_min']:.2f}, edge {sc['edge']:.2f}, simple {sc['simple']:.2f}"
+           f"{', thin-part weights' if thin else ''}); critics "
+           + ", ".join(f"{a} {b:+.2f}" for a, b in sc["critics"].items() if not a.startswith('_')),
+           (f"runner-up {other['source']}: {other['tool']} {other['score']['total']:.2f} vs "
+            f"{sc['total']:.2f} (margin {margin:.2f})") if other else "no rival tool signature",
+           f"visibility {vis:.2f}",
+           f"arcs {sc['arcs_ok']}/{sc['arcs']} close their corner, real fillets {sc['fillets_real']} "
+           f"(dropped {sc['fillets_dropped']}) -> arc consistency {arc_ok:.2f}"]
+    if filled:
+        why.append("plan read filled: a closed band < 6 mm encloses its plan (L7)")
+    if best["sig"] == ("MORPH",):
+        why.append("MORPH winner: no native hypothesis explains the three views well enough")
+    dec = {"part": k, "winner": _winner_for_lower(best),
+           "runner_up": None if other is None else {"tool": other["tool"], "source": other["source"],
+                                                     "geon": other["geon"], "score": other["score"]},
+           "confidence": round(float(conf), 4), "action": action, "why": why,
+           "margin": round(margin, 4), "visibility": round(vis, 4)}
+    inf = {"thin": thin, "hollow": ctx["hollow"], "plan_filled": filled, "fill": round(fill, 3), "visibility_per_view": vis_per,
+               "candidates": [{"source": c["source"], "tool": c["tool"], "members": list(c["sig"]),
+                               "geon": c["geon"], "score": c["score"]} for c in scored]}
+    log(f"#{k:3d} {best['source']:5s} {best['tool']:7s} x{len(best['members']):<2d} conf {conf:.2f} {action:5s} "
+        + " | ".join(f"{c['source']}/{c['tool']}x{len(c['members'])} {c['score']['total']:.2f}" for c in scored))
+    return dec, inf
+
+
+def _judge_job(args):
+    """Worker process: one part, its log lines kept in order for the parent to print."""
+    lines = []
+    dec, inf = _judge_part(*args, log=lines.append)
+    return dec, inf, lines
+
+
+MAX_WORKERS = 12       # each one loads the geometry libraries (~1 s, ~150 MB)
+
+
+def _workers(jobs, parts):
+    limit = (os.cpu_count() or 2) - 2 if jobs is None else jobs
+    return max(1, min(limit, parts, MAX_WORKERS if jobs is None else limit))
+
+
+@contextmanager
+def _pool(n):
+    """Worker processes, or None for n <= 1. One thread each: the parts are the parallel work."""
+    if n <= 1:
+        yield None
+        return
+    keep = {v: os.environ.get(v) for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")}
+    os.environ.update({v: "1" for v in keep})
+    try:
+        with ProcessPoolExecutor(n) as ex:
+            yield ex
+    finally:
+        for v, old in keep.items():
+            if old is None:
+                os.environ.pop(v, None)
+            else:
+                os.environ[v] = old
+
+
+def _run_jobs(todo, ex):
+    """(dec, info, log lines) per part, in part order. Biggest parts start first, so no worker ends on a long one."""
+    if ex is None:
+        return map(_judge_job, todo)
+    fut = {a[0]: ex.submit(_judge_job, a) for a in sorted(todo, key=lambda a: -len(a[1].get("polygons", [])))}
+    return [fut[a[0]].result() for a in todo]
+
+
+def judge(data: dict, views: dict | None = None, log=print, only=None, jobs=1):
+    """Stages 3-5. jobs: worker processes (None = automatic; the calling script needs a __main__ guard). Returns (decisions for lower(), info {per-part candidates summary, seconds})."""
+    with _pool(_workers(jobs, len(bodies_of(data)))) as ex:
+        return _judge(data, views, log, only, ex)
+
+
+def _judge(data, views, log, only, ex):
     t0 = time.time()
     bodies = bodies_of(data)
-    rules = classify(data)                                    # sets meta.group_center on the bodies
+    rules = classify(data, ex and ex.map)                     # sets meta.group_center on the bodies
     t_cls = time.time() - t0
     edata, eparts = expand(data, rules)                       # rules BOARDS -> (virtual body, Part) per board
     ebodies = bodies_of(edata)
     subs_of: dict[int, list] = {}
     for j in range(len(bodies), len(ebodies)):
         subs_of.setdefault(ebodies[j]["meta"]["src"], []).append((ebodies[j], eparts[j]))
+    if callable(views):                                       # LOOK may still be rendering while the parts are read
+        views = views()
     datums = None
     if views and views.get("datums_mm") is not None:
         datums = float(views["lo"][2]) + np.array(views["datums_mm"], float) / 1000.0
-    from ..writer import merge_coplanar
     decisions, info = [], {}
+    todo, slim = [], None if views is None else {kk: views.get(kk) for kk in ("visible", "views", "res_m") if kk in views}
     for k, body in enumerate(bodies):
         p = rules[k]
         if only is not None and k not in only:
@@ -1683,121 +2038,11 @@ def judge(data: dict, views: dict | None = None, log=print, only=None):
                               "action": "skip" if p.tool == "SKIP" else "object",
                               "why": [f"rules: {p.tool} ({p.reason})", "not judged (out of scope for native tools)"]})
             continue
-        V = _V(body)
-        polys = body.get("polygons", [])
-        frame = cad.frame_of(V)
-        ext = np.ptp(cad.to_frame(V, frame), axis=0)
-        sils = cad.silhouettes(V, polys, frame, 0.001)
-        outl = {vn: cad.outline(s) for vn, s in sils.items()}
-        feat = _feature_thickness(outl)                       # thinnest band in any view (a sheet, not the bbox)
-        thin = min(float(ext.min()), feat) < THIN
-        if thin:                                              # one pixel is a big share of a thin band: re-read
-            sils = cad.silhouettes(V, polys, frame, THIN_RES)
-            outl = {vn: cad.outline(s) for vn, s in sils.items()}
-        filled = False
-        rings = [it for it in outl["PLAN"] if it["holes"]]
-        if rings and all(_ring_t(it) < RING_DRAW for it in rings):   # F3 / L7: a sheet ring encloses its plan
-            sils["PLAN"] = {**sils["PLAN"], "mask": ndimage.binary_fill_holes(sils["PLAN"]["mask"])}
-            outl["PLAN"] = cad.outline(sils["PLAN"])
-            filled = True
-        real = {vn: _RealView(s) for vn, s in sils.items()}
-        closed = _is_closed(polys)
-        vol = _mesh_volume(V, polys) if closed else 0.0
-        fill = vol / max(float(np.prod(ext)), 1e-12)
-        merged = merge_coplanar(V, [q["vertexIds"] for q in polys])
-        small = False
-        for f in polys:
-            Q = V[f["vertexIds"]]
-            if (np.linalg.norm(np.roll(Q, -1, 0) - Q, axis=1) < 0.005).any():
-                small = True
-                break
-        ctx = {"thin": thin, "hollow": closed and fill < 0.6, "volume": vol, "datums": datums,
-               "morph_faces": len(merged), "morph_small_edges": small, "fillets": _real_fillets(outl, sils)}
-        gc = np.asarray(body.get("meta", {}).get("group_center", V.mean(0)))[:2]
-        cands = _rules_candidates(k, p, subs_of.get(k, []))
-        try:
-            cands += _plan_candidates(k, body, V, frame, outl["PLAN"], gc)
-        except Exception as e:                                # a failed hypothesis is just not proposed
-            log(f"  #{k} plan geon failed: {e!r}")
-        for vn in ("FRONT", "SIDE"):
-            try:
-                cands += _profile_candidates(k, body, V, frame, vn, outl[vn], gc)
-            except Exception as e:
-                log(f"  #{k} {vn} geon failed: {e!r}")
-        if not any(c["sig"] == ("MORPH",) for c in cands):
-            cands.append(_cand("morph", "exact body (always valid)", [("MORPH", {}, None, False)], k))
-        scored = []
-        for c in cands:
-            try:
-                scored.append(_score(c, real, frame, V, ctx))
-            except Exception as e:
-                log(f"  #{k} candidate {c['source']}/{c['tool']} not scored: {e!r}")
-        if closed:
-            try:                                              # TAPER / CARVE: tapered column (+ quadrant carve)
-                for c in _taper_candidates(k, body, V, polys, log):
-                    scored.append(_score(c, real, frame, V, ctx))
-                    log(f"  #{k} {c['source']}: {c['geon']} -> {scored[-1]['score']['total']}")
-            except Exception as e:
-                log(f"  #{k} taper failed: {e!r}")
-        try:                                                  # SUBTRACT: a sweep minus through-hole operators
-            for c in _subtract_candidates(k, body, V, frame, outl, real, scored, log):
-                scored.append(_score(c, real, frame, V, ctx))
-                log(f"  #{k} subtract: {c['geon']} -> {scored[-1]['score']['total']}")
-        except Exception as e:
-            log(f"  #{k} subtract failed: {e!r}")
-        nat_c = [c for c in scored if c["sig"] != ("MORPH",)]
-        nat = [max(nat_c, key=lambda c: c["score"]["total"])["score"]["fit"]] if nat_c else []   # the best native
-        split_tried = False
-        rules_fit = max([min(c["score"]["iou_min"], c["score"]["edge"]) for c in scored
-                         if c["source"] == "rules" and c["sig"] != ("MORPH",)], default=0.0)   # geometry explained
-        creased = any(len(it) == 1 and not it[0]["holes"] and len(it[0]["outer"]["concave"]) >= 1
-                      for it in outl.values())
-        if closed and rules_fit < SPLIT_SKIP_RULES and (not nat or max(nat) < SPLIT_FIT or creased):
-            # SPLIT always competes when an outline has a concave crease; rules boards that fit already are left alone
-            split_tried = True
-            try:
-                sc_ = _split_candidates(k, body, V, polys, frame, outl, sils, gc, log)
-                for c in sc_:
-                    scored.append(_score(c, real, frame, V, ctx))
-                for c in sc_:
-                    log(f"  #{k} split: {c['geon']}")
-            except Exception as e:
-                log(f"  #{k} split failed: {e!r}")
-        scored.sort(key=lambda c: -c["score"]["total"])
-        best = scored[0]
-        other = next((c for c in scored[1:] if c["sig"] != best["sig"]), None)
-        margin = 1.0 if other is None else _clamp((best["score"]["total"] - other["score"]["total"]) / MARGIN_SPAN)
-        vis, vis_per = _visibility(V, polys, views, k)
-        arc_ok = best["score"]["arc_ok"]
-        conf = best["score"]["fit"] * (0.6 + 0.4 * margin) * (0.8 + 0.2 * vis) * (1 - ARC_CONF + ARC_CONF * arc_ok)
-        action = "build" if conf >= BUILD else "flag" if conf >= FLAG else "ask"
-        if best["sig"] == ("MORPH",) and action == "build":
-            action = "flag"                                    # L8: the fallback is reported, not trusted
-        if arc_ok < 1 and action == "build":
-            action = "flag"                                    # F4: unclosed arcs / dropped fillets are not trusted
-        sc = best["score"]
-        why = [f"{best['source']}: {best['tool']} x{len(best['members'])} - {best['geon']}",
-               f"fit {sc['fit']:.2f} (iou {sc['iou_min']:.2f}, edge {sc['edge']:.2f}, simple {sc['simple']:.2f}"
-               f"{', thin-part weights' if thin else ''}); critics "
-               + ", ".join(f"{a} {b:+.2f}" for a, b in sc["critics"].items() if not a.startswith('_')),
-               (f"runner-up {other['source']}: {other['tool']} {other['score']['total']:.2f} vs "
-                f"{sc['total']:.2f} (margin {margin:.2f})") if other else "no rival tool signature",
-               f"visibility {vis:.2f}",
-               f"arcs {sc['arcs_ok']}/{sc['arcs']} close their corner, real fillets {sc['fillets_real']} "
-               f"(dropped {sc['fillets_dropped']}) -> arc consistency {arc_ok:.2f}"]
-        if filled:
-            why.append("plan read filled: a closed band < 6 mm encloses its plan (L7)")
-        if best["sig"] == ("MORPH",):
-            why.append("MORPH winner: no native hypothesis explains the three views well enough")
-        dec = {"part": k, "winner": _winner_for_lower(best),
-               "runner_up": None if other is None else {"tool": other["tool"], "source": other["source"],
-                                                         "geon": other["geon"], "score": other["score"]},
-               "confidence": round(float(conf), 4), "action": action, "why": why,
-               "margin": round(margin, 4), "visibility": round(vis, 4)}
+        todo.append((k, body, p, subs_of.get(k, []), datums, slim))
+    for (k, *_), (dec, inf, lines) in zip(todo, _run_jobs(todo, ex)):
         decisions.append(dec)
-        info[k] = {"thin": thin, "hollow": ctx["hollow"], "plan_filled": filled, "fill": round(fill, 3), "visibility_per_view": vis_per,
-                   "candidates": [{"source": c["source"], "tool": c["tool"], "members": list(c["sig"]),
-                                   "geon": c["geon"], "score": c["score"]} for c in scored]}
-        log(f"#{k:3d} {best['source']:5s} {best['tool']:7s} x{len(best['members']):<2d} conf {conf:.2f} {action:5s} "
-            + " | ".join(f"{c['source']}/{c['tool']}x{len(c['members'])} {c['score']['total']:.2f}" for c in scored))
+        info[k] = inf
+        for ln in lines:
+            log(ln)
+    decisions.sort(key=lambda d: d["part"])
     return decisions, {"parts": info, "seconds": {"classify": round(t_cls, 1), "total": round(time.time() - t0, 1)}}

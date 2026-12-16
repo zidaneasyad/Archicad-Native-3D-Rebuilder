@@ -26,6 +26,7 @@ C: assemblies, D: skin carcasses with 18 mm boards, G: process). Rebuilt objects
 | Office Cabinet (AC30 library) | first dry run | 72.7 % native |
 | MSQM, **translation engine** (2026-12-15, round 2) | look -> CAD lens + fillet snap -> judge with lens critics -> confidence; live in test.pln: 142 elements, 0 failed, 55/55 revisions, every arc read back at 90.0 deg | tool match vs hand model 0.820 (v4 0.781), 30/44 exact; corner arcs closing 47/47 (was 69 %); `docs/ENGINE.md`, `out/msqm_park_royal.engine.png` |
 | Tall kitchen unit (FreeCAD library, CC-BY, `.FCStd`; first unseen constructed object, 2026-12-15) | engine, no rule changes: 12 carcass boards native (Walls + Slabs, plinth Slab flagged), 4 one-piece U-handles Morph at ask | live in test.pln: 16 elements, 0 failed, every element within 1.0 mm of its source solid; 35 s; input route `scripts/read_freecad.py` |
+| Wooden trestle table (GLB, 984 triangles, 2026-12-16) | engine: levelled 0.27 deg, 3 Slabs + 4 Shells (legs with the mortise as a Shell hole) + 1 profiled Beam, 0 Morph | live in test.pln: 8 elements, 0 failed; whole-object silhouettes 98.7-100 %; furniture layer + class set |
 
 ## Gallery (2026-12-15)
 **Built in Archicad, read back over Tapir.** Native elements only, no Morph. The 3D views are drawn from the geometry
@@ -92,16 +93,16 @@ python scripts/engine.py fixtures/my_object.json MYOBJ --project test --x 2
 python scripts/survey.py "C:\path\model.glb" my_object          # -> out/my_object.survey.png / .pdf
 # 2. mesh route (GLB / OBJ; FBX via headless Blender -> GLB)
 python -I scripts/read_mesh.py "C:\path\model.glb" my_object
-python scripts/rebuild.py fixtures/my_object.json MYOBJ --x 11
-python scripts/prove.py fixtures/my_object.json                    # live acceptance checks
+python scripts/rebuild.py fixtures/my_object.json MYOBJ --x 11 --project test
+python scripts/prove.py fixtures/my_object.json test                 # live acceptance checks
 # FreeCAD / STEP / BREP route (exact B-rep; FCStd read as data, document never opened)
 python -I scripts/read_freecad.py "C:\path\model.FCStd" my_object
 # Rhino route
 python scripts/read_rhino.py "C:\path\model.3dm" my_object
 python scripts/rebuild.py fixtures/my_object.json MYOBJ --dry     # payloads only, nothing sent
-python scripts/rebuild.py fixtures/my_object.json MYOBJ           # writes into the open Archicad (x = 2 m)
+python scripts/rebuild.py fixtures/my_object.json MYOBJ --project test   # writes into that open project (x = 2 m)
 # Archicad route (object already in the project)
-python scripts/dump_geometry.py my_object        # select the object in Archicad first
+python scripts/dump_geometry.py my_object --project test        # select the object in Archicad first
 python scripts/plan_rebuild.py fixtures/my_object.json
 ```
 ## Requirements
