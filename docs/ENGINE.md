@@ -199,6 +199,8 @@ round grip + two standoffs) had no geon candidate, only MORPH and the A19 envelo
 - **Round section first:** in `_profile_candidates` a section read as a circle is a round BEAM before the stub-box rule.
 - **Rods joined at the main axis:** when attached BEAMs butt into a rod main member (COLUMN / BEAM) along their own
   run, a second assembly runs them on to the main member's axis (how a bent / mitred rod is modelled). Scoring decides.
+- **RECESS (2026-12-16):** silhouettes cannot see a blind recess, so front and side also get a depth map (`_pockets`). A
+  candidate that fills more than 30 % of a recess >= 20 mm deep loses 0.15; the shaped Shell carries recesses as blind holes.
 - **Critics (no hand bias, evidence only):**
   - MAKER stock-board +0.05 and "hollow part built as boards" +0.05 now need every board member to BE a board (middle
     3D extent >= 3 x thickness). A 10 x 10 mm U-bar read as a SHELL band was getting both.

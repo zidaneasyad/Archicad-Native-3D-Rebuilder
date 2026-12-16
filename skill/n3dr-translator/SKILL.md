@@ -9,8 +9,8 @@ Translate a 3D object into **how an Archicad modeller would build it**, using na
 about each part. Target: **good enough, about 70 % of the work automated**; everything else is flagged for the person,
 never forced. The rulebook is the product; the code in this repo is one implementation of it.
 
-Status: beta (2026-12-15). Proven on 6 objects (Rhino cabinetry with a hand-made answer key, two game assets, FreeCAD
-kitchen + bathroom units, a cantilever chair, a table). Items marked **[beta]** are learned from the user's hand models
+Status: beta (2026-12-15). Proven on 8 objects (Rhino cabinetry with a hand-made answer key, two game assets, FreeCAD
+kitchen + bathroom units, a cantilever chair, two tables, a TV cabinet). Items marked **[beta]** are learned from the user's hand models
 and are being built into the engine now.
 
 ## Setup (first use on a machine)
@@ -37,6 +37,8 @@ and are being built into the engine now.
 1. **Survey first (G00).** Render the object: 4 elevations, key plan, plan cuts at the datums, sections
    (`scripts/survey.py` or `python -m n3dr.engine.render`). Read the sheet as an image: what is it, which heights
    organise it, what repeats. Write that down before reading any part.
+   **Check the size:** furniture that reads 16 m long has wrong units. `read_mesh.py` warns and suggests `--unit 0.1`; confirm
+   one real dimension with the person before building.
    **Level it (G01):** a model standing 0.05-3 deg crooked is turned upright first (`read_mesh.py` does it and says so).
 2. **Simplify first.** Drop scene props, fragments, debris, edge bands. A panel is one board. A box behind fronts is a
    carcass. Detail below 5 mm is not shape (it is flagged, never modelled).
@@ -86,6 +88,9 @@ and are being built into the engine now.
 | Thin plan band <= 60 mm (vertical board, edge band, apron) | **Wall** / arc Wall (reference on the outer face) |
 | Front or side profile swept horizontally (bent bar, rounded frame, spout) | **Extruded Shell**; **[beta]** a constant-width band = OPEN path + thickness, not the closed double outline |
 | **Shaped plate, any thickness** (trestle leg, foot, bracket, gable) | flat **Extruded Shell** cut by the profile; mortise = native Shell hole. Never a Morph |
+| **Niche / recess in a front or side** (TV cabinet) | the same Shell with a **blind Shell hole** (stops at the niche back). Silhouettes cannot show a niche: look at the 3D view |
+| **Round leg that leans** | **slanted Column**, horizontal ends |
+| **Collar, cap or foot on a leg**, however flat | **Column**, like the leg; never a Slab |
 | Long rod with a shaped section (stretcher, rail) | **Beam + Profile** |
 | Circle along an axis (rod, tube, grip) | **Column** (vertical) / **Beam** (horizontal), never Morph |
 | **[beta] Tapered prism (table leg)** | **Column with segment taper** (`segments[].taper`: start -> end size). Archicad columns DO taper. |
@@ -110,6 +115,7 @@ and are being built into the engine now.
 ## Running the code (repo `Archicad-Native-3D-Rebuilder`)
 ```
 python -I scripts/read_freecad.py <model.FCStd|.step|.brep> <name>     # or read_rhino.py / read_mesh.py
+# wrong size? add  --unit 0.1  to read_mesh.py / survey.py (metres per file unit)
 python scripts/engine.py fixtures/<name>.json <PREFIX> --dry --render    # decisions + confidence, no Archicad
 python scripts/engine_sheet.py <name>                                    # views tinted build / flag / ask
 python scripts/engine.py fixtures/<name>.json <PREFIX> --x 4.0 --project <test project name>   # live build

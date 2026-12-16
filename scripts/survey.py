@@ -25,12 +25,14 @@ ap = argparse.ArgumentParser()
 ap.add_argument("model")
 ap.add_argument("name")
 ap.add_argument("--res", type=float, default=0.005)
+ap.add_argument("--unit", help="metres per unit of the model file (see the size warning of read_mesh.py)")
 a = ap.parse_args()
 src = Path(a.model)
 if src.suffix.lower() != ".json":
     if src.suffix.lower() == ".fbx":
         raise SystemExit("FBX: export it as GLB first (e.g. from Blender), then run this on the GLB")
-    subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "read_mesh.py"), str(src.resolve()), a.name], check=True)
+    subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "read_mesh.py"), str(src.resolve()), a.name]
+                   + (["--unit", a.unit] if a.unit else []), check=True)
     src = ROOT / "fixtures" / f"{a.name}.json"
 bodies = bodies_of(json.loads(src.read_text(encoding="utf-8")))
 props = scene_parts([np.array([[q["x"], q["y"], q["z"]] for q in b["vertices"]]) for b in bodies])

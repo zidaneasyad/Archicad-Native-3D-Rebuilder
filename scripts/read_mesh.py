@@ -2,6 +2,7 @@
 
 Usage: python -I scripts/read_mesh.py <file> <name> [--unit 0.001] [--up y|z] [--no-level]
 - glTF is Y-up: converted to Archicad Z-up (x, y, z) -> (x, -z, y). --unit scales to metres (auto: mm if > 20 units).
+  Larger than 6 m or smaller than 50 mm: a warning with a likely --unit (game assets are often 10x or 100x off).
 - Vertices are welded (UV/normal seams), each connected piece becomes one part; layer = material name.
 - Levelled (G01): when most of the near-horizontal area shares one tilt of 0.05-3 deg, the model was placed crooked; it
   is turned back upright before anything is read (0.27 deg made one table top read as 4 slabs). --no-level keeps it.
@@ -74,3 +75,8 @@ out = {"source": "mesh", "path": a.file, "unit_scale": unit, "levelled_deg": rou
        "groups": [list(range(len(parts)))], "materials": {}}
 (ROOT / "fixtures" / f"{a.name}.json").write_text(json.dumps(out), encoding="utf-8")
 print(f"{len(parts)} parts, unit {unit} m -> fixtures/{a.name}.json")
+size = np.array(scene.extents) * unit
+if a.unit is None and not 0.05 <= size.max() <= 6:       # never rescaled silently: a 16 m kitchen run can be real
+    u = next((unit * f for f in (0.1, 0.01, 0.001, 10, 100, 1000) if 0.3 <= size.max() * f <= 3), None)
+    print(f"CHECK THE SIZE: {' x '.join(f'{1000 * s:.0f}' for s in size)} mm is unusual for furniture."
+          + (f" With --unit {u:g} it is {' x '.join(f'{1000 * s * u / unit:.0f}' for s in size)} mm." if u else ""))

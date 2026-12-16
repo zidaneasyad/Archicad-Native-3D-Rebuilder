@@ -73,3 +73,8 @@
 28. **`CreateSolidElementLinks` reports success when the cut erases the whole target** (2026-12-16, MSQM: the bottle cut the
     water inside it away). The element stays in the project with no 3D body. The Writer now reads every cut target back.
 29. **Openings refuse a layer change** ("Failed to change element"): they follow their host. The Writer judges by the layer read back.
+30. **Slanted Column angles** (2026-12-16, AC30, probed): `slantAngle` runs from the HORIZONTAL (upright = 90 deg), and
+    `slantDirectionAngle` 0 leans toward +Y, counter-clockwise. The Writer converts.
+31. **Archicad drops the arc on the closing edge of a Shell contour or hole** without an error (2026-12-16, TV cabinet: one
+    corner of each door came out cut off). The Writer now starts every loop so that a straight edge closes it (`line_last`).
+32. **Recesses in the top or bottom face** (sink, tray) are still invisible to the engine: only front / side faces are read (F5).

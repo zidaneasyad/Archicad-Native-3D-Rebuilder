@@ -65,6 +65,12 @@ STUB_ROD = 1.5                      # an attached split member is a rod when its
 OVERFILL = 1.20                     # a solid part's candidate this much bigger than the mesh volume: MAKER -0.05
 ARC_TOL_DEG = 2.0                   # an arc closes its corner when |sweep - turn| <= this
 ONE_PIECE = 0.03                    # a split reading must beat the one-piece shaped Shell by more than this
+LEG_PIECE = 0.120                   # m: a collar / cap / foot on a leg is at most this wide (A13, A21)
+POCKET_DEEP = 0.020                 # m: a recess this deep is shape: the reading must keep it
+POCKET_MIN = 0.005                  # m: shallower is detail (L7)
+POCKET_SHARE = 0.01                 # ... and its floor covers at least this share of the face
+RECESS = 0.15                       # critic: a reading that fills a real recess with material
+LEAN_MIN, LEAN_MAX = np.radians(3), np.radians(60)    # a round leg leaning this much -> slanted Column
 HARDWARE_BAR = 0.030                # m: depth and band width both under this = a handle, never a plate
 MICRO_SHARE = 0.12                  # A20: a bevel / edge radius <= 12 % of its section's small side is negligible
 MICRO_MAX = 0.020                   # m: ... and never more than 20 mm (0.4 mm on a 1:50 drawing)
@@ -495,6 +501,8 @@ def member_prisms(tool, q, part, V, virtual):
         return [_prism((0, 0, 0), (1, 0, 0), (0, 1, 0), Z3, zlo, zhi, rect)], 4, loops
     if tool == "COLUMN" and "taper" in q:
         return _frustum_prisms(q), 4, loops
+    if tool == "COLUMN" and "lean" in q:
+        return _lean_prisms(q), 4, loops
     if tool == "COLUMN":
         B = np.asarray(q["box"], float) if "box" in q else V
         lo, hi = B.min(0), B.max(0)
@@ -544,7 +552,20 @@ def member_prisms(tool, q, part, V, virtual):
                 W, H = q["width"], q["height"]
                 sec = np.array([(-W / 2, -H / 2), (W / 2, -H / 2), (W / 2, H / 2), (-W / 2, H / 2)])
                 nseg, cut = 4, []
-            return [_prism(o, u, Z3, n, f["nmin"], f["nmin"] + float(q["thickness"]), sec, cut)], nseg, loops
+            t = float(q["thickness"])
+            if con and con.get("pockets"):                   # blind holes: one layer of material per depth
+                nseg += 2 * len(con["pockets"])              # one more edit each, like an extra element
+                pk = [(*((0.0, h["depth"]) if h["side"] == "near" else (t - h["depth"], t)),
+                       Polygon(_dense(h["loop"]["points"], h["loop"]["arcs"])).buffer(0)) for h in con["pockets"]]
+                zs, out = sorted({0.0, t, *(x for a, b, _ in pk for x in (a, b))}), []
+                for a, b in zip(zs, zs[1:]):
+                    g = Polygon(sec, cut).buffer(0).difference(
+                        unary_union([p_ for c, d, p_ in pk if c < (a + b) / 2 < d]))
+                    out += [_prism(o, u, Z3, n, f["nmin"] + a, f["nmin"] + b, np.array(x.exterior.coords)[:-1],
+                                   [np.array(h.coords)[:-1] for h in x.interiors])
+                            for x in getattr(g, "geoms", [g]) if x.geom_type == "Polygon" and x.area > 1e-8]
+                return out, nseg, loops
+            return [_prism(o, u, Z3, n, f["nmin"], f["nmin"] + t, sec, cut)], nseg, loops
         if q.get("operator"):                              # SEO operator: a solid prism of its closed profile
             sec = _dense(q["side"]["points"], q["side"]["arcs"])
             loops.append({**q["side"], "closed": True})
@@ -931,6 +952,119 @@ def _frustum_prisms(q):
     return out
 
 
+def _lean_prisms(q):
+    """Slanted round column (horizontal ends) -> stacked horizontal slices."""
+    z0, z1, (bx, by) = float(q["z0"]), float(q["z1"]), q["origin"]
+    lean, r = float(q["lean"]), float(q["diameter"]) / 2
+    d = np.array(q["lean_dir"], float)
+    run = np.tan(lean) * (z1 - z0)
+    m = int(np.clip(np.ceil(run / 0.0005), 8, 200))
+    a = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+    E = np.outer(r / np.cos(lean) * np.cos(a), d) + np.outer(r * np.sin(a), [-d[1], d[0]])      # the sloped cut is an ellipse
+    return [_prism((0, 0, 0), (1, 0, 0), (0, 1, 0), Z3, z0 + (z1 - z0) * i / m, z0 + (z1 - z0) * (i + 1) / m,
+                   E + [bx, by] + d * run * (i + 0.5) / m) for i in range(m)]
+
+
+def _lean_candidates(k, body, V, polys):
+    """A round member of constant section on a leaning axis (a splayed leg) -> one slanted round COLUMN."""
+    zlo, zhi = float(V[:, 2].min()), float(V[:, 2].max())
+    H = zhi - zlo
+    if len(polys) > 2000 or H < 0.02:
+        return []
+    tris = [[ids[0], ids[q], ids[q + 1]] for ids in cad._polys_idx(polys) for q in range(1, len(ids) - 1)]
+    fr, secs = (0.1, 0.3, 0.5, 0.7, 0.9), []
+    for f in fr:
+        g = _hsection(V, tris, zlo + f * H)
+        if g is None or g.geom_type != "Polygon":
+            return []
+        secs.append(Polygon(g.exterior))
+    C = np.array([g.centroid.coords[0] for g in secs])
+    slope = (C[-1] - C[0]) / (0.8 * H)
+    lean = float(np.arctan(np.hypot(*slope)))
+    if not LEAN_MIN <= lean <= LEAN_MAX:
+        return []
+    d = slope / np.hypot(*slope)
+    dia = []
+    for f, g, c in zip(fr, secs, C):
+        P = np.array(g.exterior.coords)[:-1] - c
+        a, b = P @ d * np.cos(lean), P @ np.array([-d[1], d[0]])             # seen along the axis
+        if _section_kind(Polygon(np.c_[a, b])) != "circle":
+            return []
+        dia.append((np.ptp(a) + np.ptp(b)) / 2)
+        if np.hypot(*(c - C[0] - slope * (f - fr[0]) * H)) > 0.05 * dia[-1]:
+            return []                                                        # a bent leg
+    D = float(np.mean(dia))
+    if np.ptp(dia) > 0.06 * D or H / np.cos(lean) < 2 * D:
+        return []                                                            # tapered or stubby
+    q = {"section": "circle", "diameter": D, "lean": lean, "lean_dir": d.tolist(), "z0": zlo, "z1": zhi,
+         "origin": (C[0] - slope * fr[0] * H).tolist()}
+    return [_single_or_subs("geon", f"round member leaning {np.degrees(lean):.1f} deg -> slanted COLUMN d {D * 1000:.0f}",
+                            k, body, V, [("COLUMN", q, None)])]
+
+
+def _pockets(V, polys, frame, view, sil):
+    """Blind recesses seen along the axis across `view` (niches, drawer bays): [{"mask", "side", "depth", "grid"}].
+    Silhouettes cannot show them. Read from a depth map: flat floors >= POCKET_MIN deep that do not reach the edge."""
+    from .render import Mesh, depth_buffer
+    iu, _ = cad.VIEWS[view]
+    u, n = (np.asarray(frame["x"]), np.asarray(frame["y"])) if iu == 0 else (np.asarray(frame["y"]), np.asarray(frame["x"]))
+    s = V @ n
+    nmin, ext = float(s.min()), float(np.ptp(s))
+    if ext < 2 * POCKET_MIN:
+        return []
+    m = Mesh([{"vertices": [dict(zip("xyz", p)) for p in V.tolist()],
+               "polygons": [{"vertexIds": ids} for ids in cad._polys_idx(polys)]}])
+    flat = np.abs(m.N @ n) > 0.99
+    off = m.o @ n - nmin
+    inside = flat & (off > POCKET_MIN) & (off < ext - POCKET_MIN)
+    face = sil["mask"].sum() * sil["res"] ** 2
+    if m.area[inside].sum() < POCKET_SHARE * face:
+        return []
+    res, (H, W), o = sil["res"], sil["mask"].shape, np.asarray(frame["o"])
+    u0, v1 = sil["lo"][0] - res / 2 + o @ u, sil["lo"][1] + (H - 0.5) * res + o[2]
+    rim = sil["mask"] & ~ndimage.binary_erosion(sil["mask"], iterations=2)
+    out = []
+    for side, w, base in (("near", n, nmin), ("far", -n, -(nmin + ext))):
+        pb, zb = depth_buffer(m, u, Z3, w, u0, v1, res, H, W)
+        pb, dep = pb[::-1], zb[::-1] - base                                  # rows upwards, as in the silhouettes
+        hit = pb >= 0
+        fl = hit & flat[pb] & (dep > POCKET_MIN) & (dep < ext - 1e-4)
+        lev, cnt = np.unique(np.round(dep[fl], 3), return_counts=True)
+        last = -1.0
+        for L in lev[cnt * res ** 2 >= max(POCKET_SHARE * face, 4e-4)]:
+            if L - last < 0.0015:
+                continue
+            last = L
+            lab, k = ndimage.label(hit & (dep > L - 0.001))
+            for i in range(1, k + 1):
+                r = lab == i
+                own = r & (np.abs(dep - L) < 0.0015)
+                if own.sum() < 0.1 * r.sum() or own.sum() * res ** 2 < 4e-4 or (r & rim).any():
+                    continue                                                 # deeper floors only, or a step at the edge
+                out.append({"mask": r, "side": side, "depth": float(np.median(dep[own]))})
+    return out
+
+
+def _fills_pocket(prisms, frame, view, sil, ext_n, pockets):
+    """Share of the deep recesses' volume a candidate fills with material."""
+    from .joints import _inside
+    iu, _ = cad.VIEWS[view]
+    P = []
+    for p in pockets:
+        if p["depth"] < POCKET_DEEP:
+            continue
+        rc = np.argwhere(p["mask"])
+        rc = rc[np.linspace(0, len(rc) - 1, 60).astype(int)]
+        for t in (0.35, 0.7):
+            F = np.zeros((len(rc), 3))
+            F[:, iu] = sil["lo"][0] + rc[:, 1] * sil["res"]
+            F[:, 2] = sil["lo"][1] + rc[:, 0] * sil["res"]
+            F[:, 1 - iu] = t * p["depth"] if p["side"] == "near" else ext_n - t * p["depth"]
+            P.append(F @ np.stack([frame["x"], frame["y"], frame["z"]]) + np.asarray(frame["o"]))
+    P = np.vstack(P)
+    return float(np.any([_inside(P, pr) for pr in prisms], axis=0).mean()) if prisms else 0.0
+
+
 def _taper_candidates(k, body, V, polys, log=print):
     """A vertical prism whose horizontal section grows linearly (a tapered leg) -> COLUMN with a segment taper
     (Archicad column segments taper: width/depth at the base, endWidth/endDepth at the top), anchored where the
@@ -1089,7 +1223,7 @@ def _single_or_subs(source, geon, k, body, V, members):
     return _cand(source, geon, [(t, q, P, True) for t, q, P in parts], k, subparts=subs)
 
 
-def _plan_candidates(k, body, V, frame, items, gc):
+def _plan_candidates(k, body, V, frame, items, gc, leg=False):
     out = []
     if not items:
         return out
@@ -1158,13 +1292,13 @@ def _plan_candidates(k, body, V, frame, items, gc):
     if len(items) == 1 and not items[0]["holes"]:
         lo, hi = V.min(0), V.max(0)
         circ = _is_circle(items[0]["outer"])
-        if circ is not None and H >= 1.5 * 2 * circ[1]:
+        if circ is not None and (leg or H >= 1.5 * 2 * circ[1]):
             pe = np.ptp(cad.to_frame(V, frame)[:, :2], axis=0)        # never wider than the part's own plan box
             out.append(_single_or_subs("geon", "circle swept up -> COLUMN", k, body, V, [
                 ("COLUMN", {"box": [lo.tolist(), hi.tolist()], "section": "circle",
                             "diameter": float(min(2 * circ[1], pe.min()))}, None)]))
         elif circ is None and len(items[0]["outer"]["segs"]) == 4 and max(hi[:2] - lo[:2]) <= 0.12 \
-                and H >= 4 * max(hi[:2] - lo[:2]) and max(hi[:2] - lo[:2]) < 2 * min(hi[:2] - lo[:2]):
+                and (leg or H >= 4 * max(hi[:2] - lo[:2])) and max(hi[:2] - lo[:2]) < 2 * min(hi[:2] - lo[:2]):
             # compact plan only (boards._compact): a thin plan rectangle is a board standing up, not a column
             out.append(_single_or_subs("geon", "small rectangle swept up -> COLUMN", k, body, V, [
                 ("COLUMN", {"box": [lo.tolist(), hi.tolist()], "section": "rect"}, None)]))
@@ -1256,6 +1390,10 @@ def _profile_candidates(k, body, V, frame, view, items, gc, stub=False):
             else:
                 return []
         elif not holes and not rect and ext <= BAND_MAX:   # flat board shaped in its own plane
+            box = _true_size([outer], np.c_[V @ u, V[:, 2]]) if len(items) == 1 else None
+            if box:
+                (cu, cz), (W, Hh) = (box[0] + box[1]) / 2, box[1] - box[0]
+                frm = {**frm, "origin_uw": [float(cu), float(cz)]}
             rel = _shift(outer, np.array([cu, cz]))
             members.append(("SHELL", {"kind": "board", "frame": frm, "width": W, "height": Hh, "thickness": ext,
                                       "revise": [{"op": "shell_contour", "loops": [rel]}]}, None))
@@ -1359,16 +1497,28 @@ def _clean_ring(P, smin, arcs):
                                             "fit": True} for i, a in sorted(out_arcs)]}
 
 
+def _true_size(loops, P):
+    """Scale the loops so that the first one's box is the box of the real points P: pixels and cleaning lose 1-3 mm, and
+    neighbours must meet exactly. Left alone when they differ more (the outline is not the whole part)."""
+    B = np.array(loops[0]["points"])
+    b0, b1, t0, t1 = B.min(0), B.max(0), P.min(0), P.max(0)
+    if _line_extents(loops[0], b0, b1) and max(np.abs(b0 - t0).max(), np.abs(b1 - t1).max()) <= 0.003:
+        for x in loops:
+            x["points"] = (t0 + (np.array(x["points"]) - b0) * (t1 - t0) / (b1 - b0)).tolist()
+        return t0, t1
+    return None
+
+
 def _line_extents(pa, b0, b1):
     """True when no arc bulges past the box of the loop's points (so scaling the points scales the outline's box)."""
     D = _dense(pa["points"], pa["arcs"])
     return bool((D.min(0) > b0 - 5e-4).all() and (D.max(0) < b1 + 5e-4).all())
 
 
-def _shaped_candidates(k, body, V, frame, view, items, gc):
+def _shaped_candidates(k, body, V, frame, view, items, gc, pockets=(), sil=None):
     """F2: one shaped FRONT / SIDE profile, cleaned like a modeller traces it, pushed along the other axis.
     Plate (depth <= half the profile's long side, ANY thickness) -> flat Extruded Shell cut by the profile, through-holes
-    as native Shell holes. Long rod (run >= 3 x its section) -> Beam + Profile."""
+    as native Shell holes, niches as native blind holes (F5). Long rod (run >= 3 x its section) -> Beam + Profile."""
     if len(items) != 1:
         return []
     it = items[0]
@@ -1387,7 +1537,7 @@ def _shaped_candidates(k, body, V, frame, view, items, gc):
     g = Polygon(outer).buffer(0)
     u0, z0, u1, z1 = g.bounds
     W, Hh = u1 - u0, z1 - z0
-    if g.area > 0.97 * W * Hh and not it["holes"]:
+    if g.area > 0.97 * W * Hh and not it["holes"] and not pockets:
         return []                                            # a rectangle: boards / bars already read it
     s = V @ n
     nmin, ext = float(s.min()), float(np.ptp(s))
@@ -1399,6 +1549,12 @@ def _shaped_candidates(k, body, V, frame, view, items, gc):
     og = np.array([(u0 + u1) / 2, (z0 + z1) / 2])
     frm = {"origin_uw": og.tolist(), "u": u.tolist(), "n": n.tolist(), "nmin": nmin, "ext": ext}
     out, seen = [], set()
+    wells = []
+    for p in pockets if plate else ():
+        r = cad.outline({**sil, "mask": p["mask"]})
+        if len(r) != 1 or r[0]["holes"]:                     # an island in the recess: not one hole
+            continue
+        wells.append((ring(r[0]["outer"]), p))
     for arcs in (True, False):
         loops = [_clean_ring(outer, min(W, Hh), arcs)]
         for h in it["holes"]:
@@ -1408,14 +1564,22 @@ def _shaped_candidates(k, body, V, frame, view, items, gc):
                 loops.append(_clean_ring(H, smin, arcs))
         if any(x is None for x in loops):
             continue
-        B = np.array(loops[0]["points"])                     # pixels and cleaning lose up to 1-2 mm: back to the true
-        b0, b1 = B.min(0), B.max(0)                          # extents, so neighbours meet exactly
-        Bt = np.c_[V @ u, V[:, 2]]
-        t0, t1 = Bt.min(0), Bt.max(0)
-        if _line_extents(loops[0], b0, b1) and max(np.abs(b0 - t0).max(), np.abs(b1 - t1).max()) <= 0.003:
-            for x in loops:
-                x["points"] = (t0 + (np.array(x["points"]) - b0) * (t1 - t0) / (b1 - b0)).tolist()
+        box = _true_size(loops, np.c_[V @ u, V[:, 2]])
+        if box:                                              # the base board is as big: the contour can only cut it
+            og, (W, Hh) = (box[0] + box[1]) / 2, box[1] - box[0]
+            frm = {**frm, "origin_uw": og.tolist()}
         loops = [_shift(x, og) for x in loops]
+        pk = []
+        for P, p in wells:
+            x = _clean_ring(P, float(np.ptp(P, axis=0).min()), arcs)
+            if x is None:
+                continue
+            X = np.array(x["points"])
+            c0, c1 = X.min(0), X.max(0)
+            near = [[float(a[np.argmin(np.abs(a - q_))]) for a, q_ in zip((V @ u, V[:, 2]), c_)] for c_ in (c0, c1)]
+            s0, s1 = (np.where(np.abs(np.array(a) - b) <= 0.0025, a, b) for a, b in zip(near, (c0, c1)))   # true walls
+            x["points"] = (s0 + (X - c0) * (s1 - s0) / (c1 - c0)).tolist()
+            pk.append({"loop": _shift(x, og), "side": p["side"], "depth": p["depth"]})
         key = tuple(len(x["points"]) for x in loops)
         if key in seen or len(loops[0]["points"]) < 3:
             continue
@@ -1423,8 +1587,9 @@ def _shaped_candidates(k, body, V, frame, view, items, gc):
         what = f"{len(loops[0]['points'])} points, {len(loops[0]['arcs'])} arcs"
         if plate:
             q = {"kind": "board", "frame": frm, "width": W, "height": Hh, "thickness": ext,
-                 "revise": [{"op": "shell_contour", "loops": loops}]}
-            geon = f"{view.lower()} profile extruded {ext * 1000:.0f} mm -> flat SHELL ({what}, {len(loops) - 1} hole(s))"
+                 "revise": [{"op": "shell_contour", "loops": loops, **({"pockets": pk} if pk else {})}]}
+            geon = f"{view.lower()} profile extruded {ext * 1000:.0f} mm -> flat SHELL ({what}, {len(loops) - 1} hole(s)" + \
+                (f", {len(pk)} recess(es) {', '.join(f'{h['depth'] * 1000:.0f}' for h in pk)} mm deep)" if pk else ")")
             out.append(_single_or_subs("shaped", geon, k, body, V, [("SHELL", q, None)]))
         else:
             c = og[0] * u + (nmin + ext / 2) * n
@@ -1528,11 +1693,18 @@ def _score(c, real, frame, V, ctx):
         if maker:
             crit["MAKER"] = maker
         crit["_vol_ratio"] = round(vol / ctx["volume"], 3) if ctx["volume"] else None
+        for vn, pk in ctx.get("pockets", {}).items():       # RECESS: a niche is shape, not something to fill in
+            fr_ = cad.VIEWS[vn][0]
+            if any(p["depth"] >= POCKET_DEEP for p in pk) and \
+                    _fills_pocket(prisms, frame, vn, real[vn].sil, ctx["ext"][1 - fr_], pk) > 0.3:
+                crit["RECESS"] = -RECESS
     # DRAWING: detail under 5 mm kept; a real plan / profile corner radius >= 5 mm dropped (shape, not detail)
     unexp = 0
     if not morph:
         dts = {}
+        slack = 0.0035 if any(a.get("fit") for pa in loops for a in pa.get("arcs", [])) else 0.0    # facets read as one arc
         for vn, pts, thr in ctx.get("fillets", []):
+            thr = max(thr, slack)
             rv = real[vn]
             if vn not in dts:
                 bp = _boundary(pred[vn])
@@ -1555,6 +1727,8 @@ def _score(c, real, frame, V, ctx):
         drawing -= 0.05
     if unexp:
         drawing -= 0.05
+        if unexp >= 3 and unexp == len(ctx["fillets"]):      # a rounded object read square: its character is lost
+            drawing -= 0.05
     if drawing:
         crit["DRAWING"] = drawing
     # arc consistency (F4): arcs that close their corner / (arcs checked + real fillets the candidate drops)
@@ -1828,7 +2002,54 @@ def _real_fillets(outl, sils):
     return out
 
 
-def _judge_part(k, body, p, subs, datums, views, log=print):
+def _leg_pieces(bodies, decisions):
+    """Small compact parts that sit on the end of a COLUMN (collar, cap, foot): pieces of that leg (A21). A collar on a
+    collar counts too, so the search repeats until nothing is added. -> {piece: (leg, "top" / "bottom" of the leg)}"""
+    box = lambda V: (V.min(0), V.max(0))
+    legs = [(d["part"], _V(bodies[d["part"]])) for d in decisions if d["winner"]["tool"] == "COLUMN"]
+    rest = {d["part"]: _V(bodies[d["part"]]) for d in decisions if d["winner"]["tool"] in ("SLAB", "SHELL")}
+    out, grew = {}, True
+    while grew and legs:
+        grew = False
+        for k, V in list(rest.items()):
+            lo, hi = box(V)
+            w = (hi - lo)[:2]
+            if w.max() > LEG_PIECE or w.max() >= 2 * w.min():
+                continue
+            for j, L in legs:
+                a, b = box(L)
+                for end, z, face in (("bottom", a[2], hi[2]), ("top", b[2], lo[2])):
+                    e = L[np.abs(L[:, 2] - z) < 0.002]
+                    c, we = (e.min(0) + e.max(0))[:2] / 2, np.ptp(e[:, :2], axis=0).max()
+                    if abs(z - face) < 0.002 and np.abs(c - (lo + hi)[:2] / 2).max() < 0.25 * w.max() and w.max() <= 3 * we:
+                        break
+                else:
+                    continue
+                out[k] = (j, end)
+                legs.append((k, rest.pop(k)))
+                grew = True
+                break
+    return out
+
+
+def _meet(leg, piece, end):
+    """The leg ends exactly at the flat face of its collar / foot. In the file that face may be tilted a degree or two:
+    the leg was cut to the tilt, the piece is built flat, and they would overlap by a millimetre."""
+    if "box" not in piece:
+        return
+    z = float(piece["box"][0 if end == "top" else 1][2])
+    if "box" in leg:
+        leg["box"][1 if end == "top" else 0][2] = z
+    elif end == "top":
+        leg["z1"] = z
+    else:
+        if "lean" in leg:                                    # its origin lies on the axis at the bottom
+            run = np.tan(leg["lean"]) * (z - leg["z0"])
+            leg["origin"] = [o + d * run for o, d in zip(leg["origin"], leg["lean_dir"])]
+        leg["z0"] = z
+
+
+def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
     """Stages 3-5 for one part. Needs nothing from the other parts, so parts can run in parallel."""
     from ..writer import merge_coplanar
     V = _V(body)
@@ -1860,11 +2081,12 @@ def _judge_part(k, body, p, subs, datums, views, log=print):
             small = True
             break
     ctx = {"thin": thin, "hollow": closed and fill < 0.6, "volume": vol, "datums": datums,
-           "morph_faces": len(merged), "morph_small_edges": small, "fillets": _real_fillets(outl, sils)}
+           "morph_faces": len(merged), "morph_small_edges": small, "fillets": _real_fillets(outl, sils),
+           "ext": ext, "pockets": {vn: _pockets(V, polys, frame, vn, sils[vn]) for vn in ("FRONT", "SIDE")}}
     gc = np.asarray(body.get("meta", {}).get("group_center", V.mean(0)))[:2]
     cands = _rules_candidates(k, p, subs)
     try:
-        cands += _plan_candidates(k, body, V, frame, outl["PLAN"], gc)
+        cands += _plan_candidates(k, body, V, frame, outl["PLAN"], gc, leg)
     except Exception as e:                                # a failed hypothesis is just not proposed
         log(f"  #{k} plan geon failed: {e!r}")
     for vn in ("FRONT", "SIDE"):
@@ -1873,9 +2095,15 @@ def _judge_part(k, body, p, subs, datums, views, log=print):
         except Exception as e:
             log(f"  #{k} {vn} geon failed: {e!r}")
         try:
-            cands += _shaped_candidates(k, body, V, frame, vn, outl[vn], gc)
+            cands += _shaped_candidates(k, body, V, frame, vn, outl[vn], gc, ctx["pockets"][vn], sils[vn])
         except Exception as e:
             log(f"  #{k} {vn} shaped profile failed: {e!r}")
+    try:
+        cands += _lean_candidates(k, body, V, polys)
+    except Exception as e:
+        log(f"  #{k} lean failed: {e!r}")
+    if leg and any(c["sig"] == ("COLUMN",) for c in cands):    # A21: one leg, one tool
+        cands = [c for c in cands if c["sig"] in (("COLUMN",), ("MORPH",))]
     if not any(c["sig"] == ("MORPH",) for c in cands):
         cands.append(_cand("morph", "exact body (always valid)", [("MORPH", {}, None, False)], k))
     scored = []
@@ -2044,5 +2272,15 @@ def _judge(data, views, log, only, ex):
         info[k] = inf
         for ln in lines:
             log(ln)
+    again = _leg_pieces(bodies, decisions) if only is None else {}
+    redo = [(*t, True) for t in todo if t[0] in again]
+    for (k, *_), (dec, inf, lines) in zip(redo, _run_jobs(redo, ex)):
+        if dec["winner"]["tool"] == "COLUMN":
+            decisions[next(i for i, d in enumerate(decisions) if d["part"] == k)], info[k] = dec, inf
+            log(f"  #{k} sits on the end of a leg: COLUMN, not a slab (A21)")
     decisions.sort(key=lambda d: d["part"])
+    won = {d["part"]: d["winner"] for d in decisions}
+    for k, (j, end) in again.items():
+        if won[k]["tool"] == won[j]["tool"] == "COLUMN":
+            _meet(won[j]["params"], won[k]["params"], end)
     return decisions, {"parts": info, "seconds": {"classify": round(t_cls, 1), "total": round(time.time() - t0, 1)}}

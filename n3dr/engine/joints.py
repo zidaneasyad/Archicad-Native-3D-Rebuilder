@@ -15,7 +15,7 @@ from ..classify import bodies_of
 
 SINK_MIN = 0.0001      # m: less than this is contact, not overlap
 SINK_MAX = 0.060       # m: deeper is a real crossing or another construction: reported, not trimmed
-SINK_SHARE = 0.35      # ... and never more than this share of the trimmed part's own length
+SINK_SHARE = 0.50      # ... and never more than this share of the trimmed part's own length
 FACE_FLAT = 0.0005     # m: a host face is flat within this
 COVER = 0.97           # the host's face covers this much of the buried footprint (a real mortise is a hole: no trim)
 HOLLOW = 0.03          # a hollow part (glass, tube) fills only this much of the slot it stands in

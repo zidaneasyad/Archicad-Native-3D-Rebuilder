@@ -32,6 +32,20 @@ def surface_data(name: str, stype: str, colour) -> dict:
     return d
 
 
+def line_last(points, arcs):
+    """(points, arcs) of a closed loop, started so that its closing edge is a straight line: Archicad silently drops an
+    arc there (Shell contours, holes: the corner came out cut off). A loop of arcs only repeats its first point."""
+    n = len(points)
+    on = {a["begIndex"] % n for a in arcs}
+    s = next((i for i in range(n) if (i - 1) % n not in on), None)
+    if s is None:
+        return list(points) + [points[0]], [{"begIndex": a["begIndex"], "endIndex": a["begIndex"] + 1, "arcAngle": a["arcAngle"]}
+                                            for a in arcs]
+    return [points[(i + s) % n] for i in range(n)], sorted(
+        ({"begIndex": (a["begIndex"] - s) % n, "endIndex": (a["begIndex"] - s) % n + 1, "arcAngle": a["arcAngle"]} for a in arcs),
+        key=lambda a: a["begIndex"])
+
+
 def _V(body) -> np.ndarray:
     return np.array([[p["x"], p["y"], p["z"]] for p in body["vertices"]], float)
 
@@ -251,6 +265,15 @@ class Writer:
             item = {"id": self._id(k), "coordinates": {**self._xy(np.array([ox, oy, 0.0])), "z": self._z(p.params["z0"])},
                     "height": float(p.params["z1"] - p.params["z0"]), "circleBased": rnd,
                     "width": float(tp["w0"]), "depth": float(tp["d0"]), "coreAnchor": p.params.get("anchor", "Center")}
+            if bm:
+                item["buildingMaterialId"] = bm
+            return item
+        if "lean" in p.params:                              # splayed leg. slantAngle runs from the horizontal, direction 0 = +Y (AC30)
+            q, d = p.params, p.params["lean_dir"]
+            item = {"id": self._id(k), "coordinates": {**self._xy(np.array([*q["origin"], 0.0])), "z": self._z(q["z0"])},
+                    "height": float(q["z1"] - q["z0"]), "circleBased": True, "width": float(q["diameter"]),
+                    "depth": float(q["diameter"]), "coreAnchor": "Center", "isSlanted": True,
+                    "slantAngle": float(np.pi / 2 - q["lean"]), "slantDirectionAngle": float(np.arctan2(-d[0], d[1]))}
             if bm:
                 item["buildingMaterialId"] = bm
             return item
@@ -616,18 +639,20 @@ class Writer:
 
     def _rev_shell_contour(self, k, p, op, guids):
         W, H = self.pending[k]["board"]
-        lp = op["loops"][0]
-        pts = [{"x": float(y + H / 2), "y": float(-(x + W / 2))} for x, y in lp["points"]]   # (s, h) -> (h, -s)
-        arcs = [{"begIndex": a["begIndex"], "endIndex": a["endIndex"], "arcAngle": a["arcAngle"]} for a in lp["arcs"]]
-        item = {"elementId": {"guid": guids[0]}, "contour": {"coordinates": pts, "arcs": arcs}}
-        if len(op["loops"]) > 1:                             # through-holes: native Shell holes, cut past both faces
-            t = float(p.params["thickness"])
+
+        def ring(lp):
+            pts, arcs = line_last(lp["points"], lp["arcs"])
+            return {"coordinates": [{"x": float(y + H / 2), "y": float(-(x + W / 2))} for x, y in pts], "arcs": arcs}   # (s, h) -> (h, -s)
+        item = {"elementId": {"guid": guids[0]}, "contour": ring(op["loops"][0])}
+        t = float(p.params["thickness"])                     # native Shell holes: (loop, start, depth) from the base face
+        cuts = [(h, -0.01, t + 0.02) for h in op["loops"][1:]]                       # through: past both faces
+        cuts += [(h["loop"], -0.01 if h["side"] == "near" else t - h["depth"], h["depth"] + 0.01) for h in op.get("pockets", [])]
+        if cuts:
             item["holes"] = [{
-                "coordinates": [{"x": float(y + H / 2), "y": float(-(x + W / 2))} for x, y in h["points"]],
-                "arcs": [{"begIndex": a["begIndex"], "endIndex": a["endIndex"], "arcAngle": a["arcAngle"]} for a in h["arcs"]],
-                "plane": {"origin": {"x": 0.0, "y": 0.0, "z": -0.01}, "xAxis": {"x": 1.0, "y": 0.0, "z": 0.0},
+                **ring(h),
+                "plane": {"origin": {"x": 0.0, "y": 0.0, "z": z}, "xAxis": {"x": 1.0, "y": 0.0, "z": 0.0},
                           "yAxis": {"x": 0.0, "y": 1.0, "z": 0.0}, "zAxis": {"x": 0.0, "y": 0.0, "z": 1.0}},
-                "depth": t + 0.02} for h in op["loops"][1:]]
+                "depth": dep} for h, z, dep in cuts]
         return self._try("ModifyShells", {"shellsWithDetails": [item]})
 
     def _bbox_err(self, k, guid):
@@ -643,8 +668,9 @@ class Writer:
         """The shell thickness grows to one side of the profile: draw it on the face that keeps it inside the part."""
         best = None
         for side in (p.params["side"], p.params["side_b"]):
-            prof = {"coordinates": [{"x": float(x), "y": float(y)} for x, y in side["points"]],
-                    "arcs": side["arcs"], "closed": bool(p.params["closed"])}
+            pts, arcs = line_last(side["points"], side["arcs"]) if p.params["closed"] else (side["points"], side["arcs"])
+            prof = {"coordinates": [{"x": float(x), "y": float(y)} for x, y in pts],
+                    "arcs": arcs, "closed": bool(p.params["closed"])}
             ok, info = self._try("ModifyShells", {"shellsWithDetails": [{"elementId": {"guid": guids[0]},
                                                                          "profile": prof}]})
             err = self._bbox_err(k, guids[0]) if ok else 1e9
@@ -659,9 +685,8 @@ class Writer:
     def _rev_profile(self, k, p, op, guids):
         """Last resort (user rule): a new Profile Manager profile, then the column / beam takes it."""
         sid, bm = self._mat(k)
-        contours = [{"polygonCoordinates": [{"x": float(x), "y": float(y)} for x, y in lp["points"]],
-                     "polygonArcs": [{kk: x[kk] for kk in ("begIndex", "endIndex", "arcAngle")} for x in lp["arcs"]]}
-                    for lp in op["loops"]]
+        contours = [{"polygonCoordinates": [{"x": float(x), "y": float(y)} for x, y in pts], "polygonArcs": arcs}
+                    for pts, arcs in (line_last(lp["points"], lp["arcs"]) for lp in op["loops"])]
         skin = {"contours": contours}
         if bm:
             skin["buildingMaterialId"] = {"attributeId": bm}

@@ -21,7 +21,8 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
 | A10 | Dense mesh is not decor | face count says how a file was tessellated, not what a part is (cabinet panels ~120k faces each) | classify by shape (G0), not by face count | CAB | H |
 | A11 | No volume: edge band / edge line | open part whose surface < 25 % of its box face, or < 5 mm across | skip, logged (it wraps the boards next to it) | CAB | H |
 | A12 | Plate + residual (fallback) | two opposite planes carry >= 60 % of the area | board of the measured plate thickness; residual clusters become boards / legs | CAB | M |
-| A13 | Legs | small (<= 120 mm) plan pieces under a board | Column per leg, footprint of its tallest plain section; splay / taper dropped (flagged) | CAB | M |
+| A13 | Legs | small (<= 120 mm) plan pieces under a board | Column per leg, footprint of its tallest plain section. A round leg of constant section that leans 3-60 deg = **slanted round Column** with horizontal ends (TVC: 19.4 deg) | CAB, TVC | M |
+| A21 | Leg piece (collar, cap, foot) | compact part <= 120 mm wide, centred on the end of a Column leg, at most 3x its width, **however flat** | Column, like the leg; never a Slab. Decided after the first pass, because only the neighbour shows it. The leg ends exactly at its flat face (a 2 deg tilt in the file gave a 1.1 mm overlap) | TVC collars | H (user: "the leg top should be using column instead of slab") |
 | A14 | Cut-out part | hardware-size part inside another part's box (cabinet finger pulls) | Opening in the host Wall; notch from the top edge = circle segment (R = (w^2/4 + d^2) / 2d, centre above the edge) | CAB, probed | H |
 | A15 | Scene prop | flat sheet (< 1 mm) whose plan is > 2x everything else (ground plane, backdrop) | skip before looking and classifying | MKC (19.85 m plane) | H |
 | A16 | Face fragment | open part with <= 4 faces (one quad: groove face, slat line) | skip | MKC (~450 pieces) | H |
@@ -66,9 +67,12 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
 | E1 | Profile wall | `CreateWalls` with `structureType: Profile` + `profileId`; profile y = height above the base, profile x = distance from the reference line, landing RIGHT when `flipped: true` (opposite to Basic walls); create it with the profile, because ModifyWalls cannot add one | H (probed) |
 | F2 | Shaped plate (table leg, foot, bracket, gable) | one shaped front / side profile, depth <= half its long side, **any thickness**: flat Extruded Shell cut by the profile, thickness = the depth; a mortise / through-hole = native Shell hole (`ModifyShells.holes`), not an SEO operator and not a Morph. Trace it clean: nicks and raster steps out, micro bevels sharp, >= 3 facets of one curve = one arc. One solid piece stays one element: a split must beat the Shell by > 0.03. Not for bent bars <= 30 mm (handles: Column + Beams) | H (user, WTB legs: "create that profile with shell and then extrude it") |
 | F3 | Long rod with a shaped section (stretcher, rail) | run >= 3 x its section, section not a rectangle: Beam + Profile | M (WTB) |
+| F5 | Blind recess (niche, sunk front) in a front / side face | native Shell hole that stops at the recess floor (`holes[].plane` + `depth`), never a filled solid. Silhouettes cannot show it: read it from a depth map. Recess >= 20 mm deep filled by a reading = penalty RECESS. Recess in the top / bottom face: not handled yet | M (TVC, live) |
 | F1 | Shell for vertical rounded frames | Extruded Shell, profile in the frame plane; surfaces set in pass 2 (ModifyShells) | H |
 
 ## G. Process rules
+- **Size check at import.** Longest side > 6 m or < 50 mm: `read_mesh.py` warns and suggests `--unit`. It never rescales by
+  itself: ask the person for one real dimension.
 - **G00 Survey before analysis (user, 2026-12-14).** Before any part is read: `scripts/survey.py <model> <name>`
   (`scripts/survey.py`, built-in renderer: 4 elevations, key plan, plan cuts at the datums, sections; datums from the area
   of horizontal faces). Read the sheet as an image, write the survey note (runs, datums, doors vs drawers, gaps,
