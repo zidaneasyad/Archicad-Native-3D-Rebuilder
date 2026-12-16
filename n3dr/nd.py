@@ -63,6 +63,69 @@ def binary_fill_holes(m):
     return ~keep[lab]
 
 
+def split_mesh(m):
+    """Connected pieces of a trimesh mesh (faces sharing an edge), in order of their first face, small holes closed.
+    Same as m.split(only_watertight=False), which needs networkx installed."""
+    if not len(m.faces):
+        return []
+    return [_close_loops(p) for p in m.submesh(_groups(len(m.faces), np.asarray(m.face_adjacency).reshape(-1, 2)),
+                                               append=False, repair=False)]
+
+
+def mesh_pieces(v, faces):
+    """(face count, min corner, max corner) of every connected piece of a triangle mesh; equal points are one point.
+    Plain numpy: loading trimesh costs each worker process seconds."""
+    _, same = np.unique(np.round(np.asarray(v) * 1e8).astype(np.int64), axis=0, return_inverse=True)
+    F = same.ravel()[faces]
+    E = np.sort(F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
+    _, inv, cnt = np.unique(E, axis=0, return_inverse=True, return_counts=True)
+    inv = inv.ravel()
+    two = np.argsort(inv, kind="stable")
+    two = two[cnt[inv[two]] == 2].reshape(-1, 2) // 3    # edges shared by exactly two faces
+    P = np.asarray(v)[faces]
+    return [(len(g), P[g].min((0, 1)), P[g].max((0, 1))) for g in _groups(len(F), two)]
+
+
+def _groups(n, e):
+    """Items 0 .. n-1 linked by the pairs e -> index array per connected group, in order of its first item."""
+    lab = np.arange(n)
+    while True:                                          # smallest face number spreads over each piece
+        low = np.minimum(lab[e[:, 0]], lab[e[:, 1]])
+        new = lab.copy()
+        for c in (0, 1):
+            np.minimum.at(new, lab[e[:, c]], low)
+            np.minimum.at(new, e[:, c], low)
+        new = new[new]
+        if np.array_equal(new, lab):
+            break
+        lab = new
+    order = np.argsort(lab, kind="stable")
+    return np.split(order, np.flatnonzero(np.diff(lab[order])) + 1)
+
+
+def _close_loops(p):
+    """Close simple open loops with a fan of faces (what trimesh's fill_holes does, without networkx)."""
+    F = np.asarray(p.faces)
+    if len(F) < 4 or p.is_watertight:
+        return p
+    E = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    _, inv, cnt = np.unique(np.sort(E, axis=1), axis=0, return_inverse=True, return_counts=True)
+    nxt, twice = {}, set()
+    for a, b in E[cnt[inv.ravel()] == 1].tolist():       # edges with a face on one side only
+        twice |= {a} & nxt.keys()
+        nxt[a] = b
+    new, seen = [], set()
+    for a in nxt:
+        loop, q = [], a
+        while q in nxt and q not in seen and q not in twice:
+            seen.add(q)
+            loop.append(q)
+            q = nxt[q]
+        if len(loop) in (3, 4) and q == a:               # (bigger: an open skin, not a hole); faces run the other way
+            new += [(loop[0], loop[i + 1], loop[i]) for i in range(1, len(loop) - 1)]
+    return type(p)(p.vertices, np.vstack([F, new]), process=False) if new else p
+
+
 # ------------------------------------------------------------------ distances, smoothing
 def distance_transform_edt(m):
     """Euclidean distance from each True pixel to the nearest False pixel (False pixels get 0)."""

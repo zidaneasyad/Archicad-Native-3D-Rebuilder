@@ -24,7 +24,7 @@ How an experienced Archicad modeller looks at an object before rebuilding it. Ea
 ## 2. Pipeline
 ```
 fixture JSON (any route: .3dm / glb / fbx / Archicad)      size-independent: renders + rasters, no per-face loops in Python
- 0 LOOK      n3dr/engine/render.py  Blender: beauty + part-ID passes per survey view    -> views.json, *.png
+ 0 LOOK      n3dr/engine/render.py  numpy depth buffer: beauty + part-ID passes per view    -> views.json, *.png
  1 SPLIT     scene / fragments dropped (A9 A11 A15 A16), parts = fixture parts; a closed part with a concave crease
             (or no native fit) is also cut at its creases and the assembly competes (minima rule,
             judge._split_candidates, after stage 4 - see s4 rounds 3 and 4)
@@ -276,8 +276,19 @@ round grip + two standoffs) had no geon candidate, only MORPH and the A19 envelo
 
 ## Speed (2026-12-16)
 Parts never depend on each other, so classify and judge run one part per worker process (`--jobs`, default automatic, 1 = off);
-Blender renders in the background meanwhile. Edge distances are looked up at the outline pixels only (not a distance map of
+The survey views are drawn in the background meanwhile. Edge distances are looked up at the outline pixels only (not a distance map of
 the whole image), and cell clipping tests all triangles at once. Output byte-identical to the serial code on 6 objects.
 The time budget of the SPLIT stage is gone: it made the result depend on the computer.
 Dry run without rendering, same laptop: MSQM (91 parts) 120 s -> 36 s. Live MSQM build: 142 elements, 55 s in total.
 A script that calls `judge(jobs=None)` itself needs an `if __name__ == "__main__":` guard (Windows worker processes).
+
+## LOOK without Blender (2026-12-16)
+`n3dr/engine/render.py` draws the views with a scan-line depth buffer in numpy. Against Blender on 6 objects: at most 0.8 % of
+pixels differ, all on edges; table 8-21 s -> 0.3 s, MSQM 11 s -> 6 s. Same tools chosen; MSQM score unchanged (0.820, 30/44).
+Datums are now the real height of each level: the old 2 mm steps turned 95 mm into 94, and heights snapped to it.
+
+## Efficiency audit (2026-12-16; vulture, ruff, pylint, cProfile)
+- Triangle loops -> arrays (`clip_to_cell`, `_cut_cap`, `_fillet_dist`, `_dense_ring`, `_is_closed`, `merge_coplanar`) and no
+  trimesh in the workers (`nd.mesh_pieces`): slowest part per object 24-29 % faster, output identical on 6 objects.
+- The parts run in parallel, so an object takes at least as long as its slowest part (chair = one part, about 10 s).
+- Fixed: `carcass()` crashed (`f0` undefined) on every skin-only cabinet; modern_kitchen reads again.

@@ -251,24 +251,3 @@ def lower(data: dict, decisions: list, datums_mm: list | None = None):
               "totals": {"by_action": by_action, "by_tool": by_tool, "native": native, "built": built,
                          "native_share": round(native / built, 4) if built else 0.0}}
     return out, parts, report
-
-
-def confidence_property(data: dict, report: dict, prefix: str) -> dict:
-    """{Writer element ID: confidence} so a later step can write it as an Archicad property (no Archicad calls).
-    ID formula mirrors Writer._id (group index = last group listing the part); SKIP parts are omitted."""
-    group_of = {}
-    for gi, g in enumerate(data.get("groups") or []):
-        for k in g:
-            group_of[k] = gi
-    bodies = bodies_of(data)
-    ids = {}
-    for r in report["parts"]:
-        if r["tool"] == "SKIP":
-            continue
-        k, m = r["part"], bodies[r["part"]].get("meta", {})
-        if "src" in m:
-            eid = f"N3DR-{prefix}-G{group_of.get(k, 0):02d}-{m['src']:03d}-{m['sub'] + 1:02d}"
-        else:
-            eid = f"N3DR-{prefix}-G{group_of.get(k, 0):02d}-{k:03d}"
-        ids[eid] = r["confidence"]
-    return ids

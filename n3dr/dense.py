@@ -52,9 +52,7 @@ def hardware(v):
 
 def plate(v, polys, centre):
     """Rule A10/A12: plate + residual. Returns sub specs (world coordinates) or None."""
-    from .carcass import _slab, _wall
-    import trimesh
-
+    from .nd import mesh_pieces
     F, n, A, c = _tri(v, polys)
     tot = A.sum()
     best = None
@@ -80,11 +78,9 @@ def plate(v, polys, centre):
     subs = [_board(lo, hi, centre, f"plate {1000 * (p1 - p0):.0f} mm (measured, {best[0] / tot:.0%} of area)")]
     res = F[(c[:, ax] < p0 - 5e-4) | (c[:, ax] > p1 + 5e-4)]
     if len(res):
-        m = trimesh.Trimesh(v, res, process=True)
-        for piece in m.split(only_watertight=False):
-            if len(piece.faces) < 20:
+        for n_faces, blo, bhi in mesh_pieces(v, res):
+            if n_faces < 20:
                 continue
-            blo, bhi = piece.bounds[0].copy(), piece.bounds[1].copy()
             if blo[ax] < p1 < bhi[ax] and blo[ax] >= p0 - 1e-3:     # trim the overlap with the plate
                 blo[ax] = p1
             elif blo[ax] < p0 < bhi[ax] and bhi[ax] <= p1 + 1e-3:
@@ -116,60 +112,6 @@ def _board(lo, hi, centre, why):
     inward = np.zeros(2)
     inward[a] = -1 if out_hi else 1
     return _wall(p0, p1, inward, lo[2], e[2], e[a], why)
-
-
-# ------------------------------------------------------------------ macro read (rule G0 + A13)
-STEP = 0.004              # cut every 4 mm
-SNAP = 0.005              # band ends snap to a strong horizontal plane within this
-
-
-def fast_bands(v, polys):
-    """Plan cuts of a dense mesh (vectorised), merged into bands of constant plan shape; ends snapped to the
-    object's horizontal planes. Same format as boards.z_bands."""
-    import trimesh
-    from shapely.geometry import LineString, Polygon
-    from shapely.ops import polygonize, unary_union
-    from .boards import SIMILAR
-
-    F, n, A, c = _tri(v, polys)
-    m = trimesh.Trimesh(v, F, process=False)
-    z0, z1 = v[:, 2].min(), v[:, 2].max()
-    hz = np.abs(n[:, 2]) > 0.98
-    planes = {}
-    for zz, w in zip(np.round(c[hz, 2], 4), A[hz]):
-        planes[zz] = planes.get(zz, 0) + w
-    strong = sorted(z for z, w in planes.items() if w > 0.02 * A.sum()) + [z0, z1]
-    hs = np.arange(z0 + STEP / 2, z1, STEP)
-    lines, _, _ = trimesh.intersections.mesh_multiplane(m, [0, 0, 0], [0, 0, 1], hs)
-    cuts = []
-    for seg in lines:
-        if len(seg) == 0:
-            cuts.append(None)
-            continue
-        g = unary_union([LineString(q[:, :2]) for q in seg])
-        faces = list(polygonize(g))
-        outers = [Polygon(f.exterior) for f in faces]
-        solid = [f for f in faces if sum(1 for o, h in zip(outers, faces) if h is not f
-                                         and o.contains(f.representative_point())) % 2 == 0]
-        cuts.append(unary_union(solid) if solid else None)
-    bands = []
-    for h, g in zip(hs, cuts):
-        if g is None or g.is_empty:
-            continue
-        if bands and abs(bands[-1][1] - (h - STEP / 2)) < 1e-6 and \
-                bands[-1][2].symmetric_difference(g).area < max(2e-6, SIMILAR * g.area):
-            bands[-1][1] = float(h + STEP / 2)
-            if g.area > bands[-1][2].area:
-                bands[-1][2] = g
-        else:
-            bands.append([float(h - STEP / 2), float(h + STEP / 2), g])
-    snap = lambda z: min(strong, key=lambda p: abs(p - z)) if min(abs(p - z) for p in strong) < SNAP else z
-    out = []
-    for b in bands:
-        b[0], b[1] = snap(b[0]), snap(b[1])
-        if b[1] - b[0] > 1e-3:
-            out.append(b)
-    return out
 
 
 # ------------------------------------------------------------------ silhouettes (rule G0: read the shape visually)

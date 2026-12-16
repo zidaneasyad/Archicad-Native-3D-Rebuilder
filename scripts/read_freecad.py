@@ -9,15 +9,26 @@ Usage: python -I scripts/read_freecad.py <file.FCStd|.step|.stp|.brep> <name> [-
 import argparse
 import json
 import os
+import shutil
 import subprocess
-import sys
 import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FREECAD = [Path(r"C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe"), Path(r"C:\Program Files\FreeCAD 1.0\bin\FreeCADCmd.exe")]
+
+
+def find_freecad():
+    """FreeCADCmd: $FREECADCMD, then PATH, then the usual install folders (newest first)."""
+    for c in (os.environ.get("FREECADCMD"), shutil.which("FreeCADCmd"), shutil.which("freecadcmd")):
+        if c and Path(c).exists():
+            return Path(c)
+    found = [*Path(os.environ.get("ProgramFiles", "C:/Program Files")).glob("FreeCAD*/bin/FreeCADCmd.exe"),
+             *Path("/Applications").glob("FreeCAD*.app/Contents/Resources/bin/freecadcmd")]
+    return sorted(found)[-1] if found else None
+
+
 
 INNER = r'''
 import json, os, Part
@@ -86,9 +97,9 @@ def main():
     ap.add_argument("--dev", type=float, default=0.0005)
     a = ap.parse_args()
     src = Path(a.file).resolve()
-    exe = next((p for p in FREECAD if p.exists()), None)
+    exe = find_freecad()
     if exe is None:
-        raise SystemExit("FreeCADCmd not found")
+        raise SystemExit("FreeCAD not found: install FreeCAD 1.x, or set FREECADCMD to its FreeCADCmd")
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         if src.suffix.lower() == ".fcstd":

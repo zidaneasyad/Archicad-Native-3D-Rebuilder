@@ -82,7 +82,7 @@ def carcass(v, polys, others=()):
     _, k, s = best
     j = 1 - k                                   # length axis
     env = lo[k] if s < 0 else hi[k]
-    D, W = ext[k], ext[j]
+    D = ext[k]
     U = np.eye(3)[k] * -s                       # depth direction: front -> back
 
     def depth(off):
@@ -104,8 +104,7 @@ def carcass(v, polys, others=()):
         if not any(a >= ba - 1e-3 and b <= bb + 1e-3 for ba, bb, *_ in bays):
             bays.append((a, b, d_, r["lo"][2], r["hi"][2]))
     bays.sort()
-    pt = lambda u, w: _pt(lo, hi, k, s, j, u + f0, w)       # D8: start behind the real fronts
-    D = D - f0
+    pt = lambda u, w: _pt(lo, hi, k, s, j, u, w)
     subs = []
     # members between / beside the bays: ends and dividers (double board where the skin member is thicker)
     edges = [lo[j]] + [x for b in bays for x in (b[0], b[1])] + [hi[j]]

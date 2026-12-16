@@ -70,7 +70,7 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
 
 ## G. Process rules
 - **G00 Survey before analysis (user, 2026-12-14).** Before any part is read: `scripts/survey.py <model> <name>`
-  (Blender viewport screenshots: 4 elevations, key plan, plan cuts at the datums, sections; datums from the area
+  (`scripts/survey.py`, built-in renderer: 4 elevations, key plan, plan cuts at the datums, sections; datums from the area
   of horizontal faces). Read the sheet as an image, write the survey note (runs, datums, doors vs drawers, gaps,
   wall sides), then let the A/B/D rules only fill that plan in. MKC: 27 s vs 630 s, and it found doors vs drawers,
   the appliance gap and the wall sides, which the part-by-part pass never did. Evidence: docs/SURVEY_modern_kitchen.md.
@@ -91,7 +91,7 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
   -> boxes behind fronts are carcasses (A18) -> only then shape reading (G0). Detail is flagged, never modelled.
 - Speed: OBB from the 3x3 covariance (not an N x N SVD), mesh volume vectorised; simplify before the silhouette
   pass so only true sculpted parts are rasterised. MKC 831 k faces: 630 s -> ~140 s.
-- FBX input: convert with headless Blender (factory settings, auto-exec off) to GLB, then `scripts/read_mesh.py`.
+- FBX input: export as GLB first, then `scripts/read_mesh.py`.
 - **G0 Look first (user, 2026-12-14).** Render the object (`scripts/look.py`) and read the macro shape: silhouette,
   simple shapes, what each part is. Then measure only what the eye named. Per part: elevation silhouettes give the
   height bands, the filled plan silhouette gives each band's shape, smoothed at 30 % of the shape's plan thickness, 5-12 mm (smaller detail is not shape);

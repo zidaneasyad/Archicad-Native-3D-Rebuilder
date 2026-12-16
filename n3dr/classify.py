@@ -488,13 +488,12 @@ def _top_loops(v, polys, n=Z, u=np.array([1.0, 0, 0]), w=np.array([0, 1.0, 0])):
 
 def _is_closed(polys) -> bool:
     """Every edge shared by exactly two faces (watertight)."""
-    count: dict[tuple, int] = {}
-    for p in polys:
-        ids = p["vertexIds"]
-        for a, b in zip(ids, ids[1:] + ids[:1]):
-            k = (min(a, b), max(a, b))
-            count[k] = count.get(k, 0) + 1
-    return bool(count) and all(n == 2 for n in count.values())
+    a = np.array([i for p in polys for i in p["vertexIds"]], np.int64)
+    if not len(a):
+        return False
+    b = np.array([i for p in polys for i in p["vertexIds"][1:] + p["vertexIds"][:1]], np.int64)
+    _, n = np.unique(np.minimum(a, b) * (max(a.max(), b.max()) + 1) + np.maximum(a, b), return_counts=True)
+    return bool((n == 2).all())
 
 
 def _mesh_volume(v, polys) -> float:

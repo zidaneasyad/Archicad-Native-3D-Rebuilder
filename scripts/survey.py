@@ -1,83 +1,75 @@
 """Rule G00, survey before analysis: look at the object like a measured survey before any part-by-part reading.
 
-Usage:  python scripts/survey.py <model.glb|.fbx|.obj> <name> [--res 0.005]
-Blender (headless, factory settings, auto-exec off) takes viewport screenshots with orthographic cameras:
-4 elevations, key plan, plan cuts at the datums, sections (the camera's clip plane is the cut).
-This script lays them out as one sheet with datum lines and section marks:
-out/<name>.survey.png (read by the agent), out/<name>.survey.pdf (for the user), out/<name>.survey.json.
+Usage:  python scripts/survey.py <model.glb|.obj|.stl | fixtures/<name>.json> <name> [--res 0.005]
+A model file is first read into fixtures/<name>.json (scripts/read_mesh.py). Views: 4 elevations, key plan, plan cuts at
+the datums, sections (n3dr/engine/render.py), laid out as one sheet with datum lines and section marks:
+out/<name>.survey.png (read by the agent), .pdf (for the user), .json. Ground planes are left out (A15).
 """
 import argparse
 import json
 import subprocess
-import time
+import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-BLENDER = Path(r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe")
+sys.path.insert(0, str(ROOT))
+from n3dr.classify import bodies_of  # noqa: E402
+from n3dr.dense import scene_parts  # noqa: E402
+from n3dr.engine.render import MARGIN, render  # noqa: E402
+from n3dr.sheet import font, panel, sheet  # noqa: E402
+
 ap = argparse.ArgumentParser()
 ap.add_argument("model")
 ap.add_argument("name")
-ap.add_argument("--res", default="0.005")
+ap.add_argument("--res", type=float, default=0.005)
 a = ap.parse_args()
-
-t0 = time.time()
+src = Path(a.model)
+if src.suffix.lower() != ".json":
+    if src.suffix.lower() == ".fbx":
+        raise SystemExit("FBX: export it as GLB first (e.g. from Blender), then run this on the GLB")
+    subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "read_mesh.py"), str(src.resolve()), a.name], check=True)
+    src = ROOT / "fixtures" / f"{a.name}.json"
+bodies = bodies_of(json.loads(src.read_text(encoding="utf-8")))
+props = scene_parts([np.array([[q["x"], q["y"], q["z"]] for q in b["vertices"]]) for b in bodies])
 shots = ROOT / "out" / f"{a.name}.survey_views"
-r = subprocess.run([str(BLENDER), "--factory-startup", "--disable-autoexec", "-b", "--python",
-                    str(ROOT / "scripts" / "survey_blender.py"), "--", str(Path(a.model).resolve()), str(shots), a.res],
-                   capture_output=True, text=True)
-if "SURVEY_DONE" not in r.stdout:
-    print(r.stdout[-3000:], r.stderr[-3000:])
-    raise SystemExit("blender survey failed")
-info = json.loads((shots / "views.json").read_text(encoding="utf-8"))
-t_blender = time.time() - t0
+info = render(src, shots, a.res, skip=props)
+ext = info["overall_mm"]
 
-import matplotlib  # noqa: E402
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
 
-V = info["views"]
-cols = 4
-rows = int(np.ceil(len(V) / cols))
-fig, axs = plt.subplots(rows, cols, figsize=(cols * 6, rows * 5.0))
-LO = np.array(info["lo"])
-for axx in axs.ravel():
-    axx.axis("off")
-for axx, v in zip(axs.ravel(), V):
-    axx.axis("on")
-    img = np.asarray(Image.open(shots / v["file"]).convert("L"))
-    m_mm = 100.0                                             # shot margin; 0 = object's own near corner
-    w_mm, h_mm = (v["u"][1] - v["u"][0]) * 1000, (v["v"][1] - v["v"][0]) * 1000
-    ou, ov = -m_mm, -m_mm
-    axx.imshow(img, cmap="gray", vmin=0, vmax=255, extent=[ou, ou + w_mm, ov, ov + h_mm], interpolation="bilinear")
-    if v["name"].startswith(("ELEVATION", "SECTION")):
-        for z in info["datums_mm"]:
-            axx.axhline(z, color="b", lw=0.5, ls=":")
-        axx.set_yticks(info["datums_mm"])
-    if v["name"] == "KEY PLAN":
-        ex = info["overall_mm"]
-        for s in info["sections"]:
-            if s["plane"] == "x":
-                axx.plot([s["at_mm"]] * 2, [-150, ex[1] + 150], "r--", lw=1)
-                axx.text(s["at_mm"], ex[1] + 200, s["name"], color="r", ha="center", fontsize=11, weight="bold")
-            else:
-                axx.plot([-150, ex[0] + 150], [s["at_mm"]] * 2, "r--", lw=1)
-                axx.text(-300, s["at_mm"], s["name"], color="r", va="center", fontsize=11, weight="bold")
-    axx.set_aspect("equal")
-    axx.set_title(v["name"], fontsize=10, loc="left", weight="bold")
-    axx.tick_params(labelsize=7)
-ex = info["overall_mm"]
-fig.suptitle(f"{a.name}: survey sheet (G00)   overall {ex[0]:.0f} x {ex[1]:.0f} x {ex[2]:.0f} mm   "
-             f"datums {info['datums_mm']} mm   plan cuts {info['plan_cuts_mm']}   ({info['faces']} faces)",
-             fontsize=12, x=0.01, ha="left")
-fig.tight_layout(rect=[0, 0, 1, 0.97])
+def marks(v):
+    """Datum lines on elevations and sections, section lines on the key plan (mm from the object's near corner)."""
+    r, H, m = v["res_m"] * 1000, v["px"][1], MARGIN * 1000
+    x, y = (lambda mm: (mm + m) / r), (lambda mm: H - (mm + m) / r)
+
+    def draw(d, px, box):
+        if v["name"].startswith(("ELEVATION", "SECTION")):
+            last = 1e9
+            for z in info["datums_mm"]:
+                py = px(0, y(z))[1]
+                for q in range(int(box[0]), int(box[2]), 8):
+                    d.line([q, py, q + 3, py], fill=(60, 60, 230))
+                if last - py >= 12:                          # labels never overlap
+                    d.text((64, py), f"{z:g}", fill=(60, 60, 230), font=font(12), anchor="rm")
+                    last = py
+        elif v["name"] == "KEY PLAN":
+            for s in info["sections"]:
+                at = s["at_mm"]
+                p, q = (px(x(at), y(ext[1] + 80)), px(x(at), y(-80))) if s["plane"] == "x" else \
+                    (px(x(-80), y(at)), px(x(ext[0] + 80), y(at)))
+                d.line([p, q], fill=(220, 30, 30))
+                d.text(p, s["name"], fill=(220, 30, 30), font=font(16), anchor="mb" if s["plane"] == "x" else "rm")
+    return draw
+
+
+cells = [panel(Image.open(shots / v["beauty"]), 620, 500, v["name"], marks(v)) for v in info["views"]]
+img = sheet(cells, 4, f"{a.name}: survey sheet (G00)   overall {ext[0]:.0f} x {ext[1]:.0f} x {ext[2]:.0f} mm   "
+                      f"datums {', '.join(f'{z:g}' for z in info['datums_mm'])} mm   plan cuts {info['plan_cuts_mm']}   ({info['faces']} faces)")
 out = ROOT / "out" / f"{a.name}.survey"
-fig.savefig(str(out) + ".png", dpi=110)
-fig.savefig(str(out) + ".pdf")
-info["seconds"]["blender_total"] = round(t_blender, 1)
-info["seconds"]["total"] = round(time.time() - t0, 1)
-Path(str(out) + ".json").write_text(json.dumps({k: info[k] for k in info if k != "views"}, indent=1), encoding="utf-8")
-print(json.dumps(info["seconds"]), info["datums_mm"], info["plan_cuts_mm"], info["sections"])
-print(str(out) + ".png")
+img.save(f"{out}.png")
+img.save(f"{out}.pdf", resolution=110)
+Path(f"{out}.json").write_text(json.dumps({k: info[k] for k in info if k not in ("views", "visible")}, indent=1), encoding="utf-8")
+print(info["seconds"], info["datums_mm"], info["plan_cuts_mm"], info["sections"])
+print(f"{out}.png")

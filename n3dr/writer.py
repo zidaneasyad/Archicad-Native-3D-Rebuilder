@@ -692,7 +692,7 @@ def merge_coplanar(v: np.ndarray, faces: list[list[int]], ang=1e-4, dist=1e-5) -
             y += a2 * b0 - a0 * b2
             z += a0 * b1 - a1 * b0
         ln = (x * x + y * y + z * z) ** 0.5
-        return np.array([x / ln, y / ln, z / ln]) if ln > 1e-15 else None
+        return (x / ln, y / ln, z / ln) if ln > 1e-15 else None
 
     N = [normal(f) for f in faces]
     edge_faces: dict[tuple, list[int]] = {}
@@ -708,7 +708,9 @@ def merge_coplanar(v: np.ndarray, faces: list[list[int]], ang=1e-4, dist=1e-5) -
             continue
         region, stack = [], [i]
         seen.add(i)
-        d0 = float(N[i] @ v[faces[i][0]])
+        nx, ny, nz = N[i]
+        p = vl[faces[i][0]]
+        d0 = nx * p[0] + ny * p[1] + nz * p[2]
         while stack:
             j = stack.pop()
             region.append(j)
@@ -717,7 +719,9 @@ def merge_coplanar(v: np.ndarray, faces: list[list[int]], ang=1e-4, dist=1e-5) -
                 for nb in edge_faces[(min(a, b), max(a, b))]:
                     if nb in seen or N[nb] is None:
                         continue
-                    if 1 - float(N[nb] @ N[i]) < ang and abs(float(N[i] @ v[faces[nb][0]]) - d0) < dist:
+                    m, p = N[nb], vl[faces[nb][0]]
+                    if 1 - (m[0] * nx + m[1] * ny + m[2] * nz) < ang and \
+                            abs(nx * p[0] + ny * p[1] + nz * p[2] - d0) < dist:
                         seen.add(nb)
                         stack.append(nb)
         if len(region) == 1:
@@ -747,8 +751,9 @@ def merge_coplanar(v: np.ndarray, faces: list[list[int]], ang=1e-4, dist=1e-5) -
         if ok:
             # outer loop = largest area (projected on the region normal); the rest are holes, which already run
             # the opposite way (clockwise from outside) because they follow the triangles' winding
-            n = N[i]
-            loops.sort(key=lambda lp: -abs(_loop_area(v, lp, n)))
+            if len(loops) > 1:
+                n = np.array(N[i])
+                loops.sort(key=lambda lp: -abs(_loop_area(v, lp, n)))
             # collinear points kept: neighbours may share them (no T-junctions)
             out.append({"vertexIds": loops[0], "holes": [{"vertexIds": h} for h in loops[1:]]} if loops[1:]
                        else loops[0])

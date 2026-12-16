@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 from n3dr.classify import classify, summary  # noqa: E402
 from n3dr.boards import expand  # noqa: E402
 from n3dr.tapir import Tapir, TapirError  # noqa: E402
-from n3dr.writer import Writer, merge_coplanar  # noqa: E402
+from n3dr.writer import Writer  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("fixture")

@@ -415,9 +415,11 @@ def _dense_ring(coords, step=0.0005):
     P = np.array(coords, float)
     if np.allclose(P[0], P[-1]):
         P = P[:-1]
-    Pn = np.roll(P, -1, axis=0)
-    return np.vstack([np.linspace(a, b, max(1, int(np.ceil(np.linalg.norm(b - a) / step))), endpoint=False)
-                      for a, b in zip(P, Pn)])
+    D = np.roll(P, -1, axis=0) - P
+    n = np.maximum(1, np.ceil(np.linalg.norm(D, axis=1) / step).astype(int))
+    s = np.repeat(np.arange(len(P)), n)                  # every edge cut into n equal steps (end point left out)
+    q = np.arange(len(s)) - np.repeat(np.cumsum(n) - n, n)
+    return P[s] + (q / n[s])[:, None] * D[s]
 
 
 def _seg_len(s):
@@ -427,41 +429,29 @@ def _seg_len(s):
 
 
 def _seg_dist(E, A, B):
-    AB = B - A
-    L2 = float(AB @ AB)
-    t = np.clip(((E - A) @ AB) / L2, 0, 1) if L2 > 1e-18 else np.zeros(len(E))
-    return np.linalg.norm(E - (A + t[:, None] * AB), axis=1)
+    """Distance of points E to segment A-B; A and B may be stacks (m, 2): -> (m, points)."""
+    dx, dy = (B - A)[..., 0, None], (B - A)[..., 1, None]
+    ex, ey = E[:, 0] - A[..., 0, None], E[:, 1] - A[..., 1, None]
+    L2 = dx * dx + dy * dy
+    t = np.where(L2 > 1e-18, np.clip((ex * dx + ey * dy) / np.where(L2 > 1e-18, L2, 1), 0, 1), 0)
+    return np.hypot(ex - t * dx, ey - t * dy)
 
 
 def _fillet_dist(E, X, d0, d1, th, r, w):
-    """Distance of points E to: line 0 (w back from the corner X) -> tangent fillet r (turn th) -> line 1."""
+    """Distance of points E to: line 0 (w back from the corner X) -> tangent fillet r (turn th) -> line 1.
+    r: one radius -> (points,), or several at once -> (radii, points)."""
+    r = np.asarray(r, float)[..., None]
     tl = r * np.tan(abs(th) / 2)
     TA, TB = X - d0 * tl, X + d1 * tl
-    L = max(w, tl)
+    L = np.maximum(w, tl)
     d = np.minimum(_seg_dist(E, X - d0 * L, TA), _seg_dist(E, TB, X + d1 * L))
-    if r > 0:
+    if r.max() > 0:
         c = TA + np.array([-d0[1], d0[0]]) * np.sign(th) * r
-        a0 = np.arctan2(TA[1] - c[1], TA[0] - c[0])
-        rel = ((np.arctan2(E[:, 1] - c[1], E[:, 0] - c[0]) - a0) * np.sign(th)) % (2 * np.pi)
-        inside = rel <= abs(th)
-        da = np.abs(np.linalg.norm(E - c, axis=1) - r)
-        d = np.where(inside, np.minimum(d, da), d)
+        a0 = np.arctan2(-d0[0] * np.sign(th), d0[1] * np.sign(th))          # the arc starts square to line 0
+        ex, ey = E[:, 0] - c[..., 0, None], E[:, 1] - c[..., 1, None]
+        rel = ((np.arctan2(ey, ex) - a0) * np.sign(th)) % (2 * np.pi)
+        d = np.where(rel <= abs(th), np.minimum(d, np.abs(np.hypot(ex, ey) - r)), d)
     return d
-
-
-def _fillet_curve(X, d0, d1, th, r, w, step=0.0005):
-    """Polyline: along line 0 up to the tangent point, the tangent fillet of radius r, then along line 1 (w each way)."""
-    tl = r * np.tan(abs(th) / 2)
-    TA, TB = X - d0 * tl, X + d1 * tl
-    n0 = np.array([-d0[1], d0[0]]) * np.sign(th)
-    pts = [np.linspace(X - d0 * max(w, tl), TA, max(2, int(max(w, tl) / step)))]
-    if r > 0:
-        c = TA + n0 * r
-        a0 = np.arctan2(*(TA - c)[::-1])
-        t = a0 + np.linspace(0, th, max(3, int(abs(th) * r / step)))
-        pts.append(c + r * np.c_[np.cos(t), np.sin(t)])
-    pts.append(np.linspace(TB, X + d1 * max(w, tl), max(2, int(max(w, tl) / step))))
-    return np.vstack(pts), TA, TB
 
 
 def snap_loop(loop, ring, res=0.001):
@@ -584,17 +574,11 @@ def snap_loop(loop, ring, res=0.001):
         if not had_arc and d_sharp <= tol:
             return {"mode": "sharp", "r": 0.0, "TA": X, "TB": X, "th": th}
         rs = np.unique(np.round(np.clip(np.r_[np.linspace(0.5, 1.5, 41) * r_est], 0, rmax), 4))
-        best = None
-        for r in rs:
-            if r <= 0:
-                continue
-            dist = _fillet_dist(E, X, d0, d1, th, r, w)
-            sc = float(np.mean(dist ** 2))
-            if best is None or sc < best[0]:
-                best = (sc, r)
-        if best is None:
+        rs = rs[rs > 0]
+        if not len(rs):
             return None
-        r = min(round(best[1] * 1000) / 1000, rmax)
+        best = rs[np.argmin(np.mean(_fillet_dist(E, X, d0, d1, th, rs, w) ** 2, axis=1))]
+        r = min(round(float(best) * 1000) / 1000, rmax)
         if r < FILLET_MIN_R:                             # detail below 5 mm: a sharp corner, if that explains it
             r = 0.0
         dmax = float(_fillet_dist(E, X, d0, d1, th, r, w).max())
@@ -951,20 +935,6 @@ def iou(a, b):
     return float((a & b).sum() / u) if u else 1.0
 
 
-def edge_mm(loop_a, loop_b):
-    """Mean symmetric outline distance (mm), both sampled at 1 mm. Loops, or lists of Loops."""
-    from n3dr.nd import KDTree as cKDTree
-    la = [loop_a] if "segs" in loop_a else loop_a
-    lb = [loop_b] if "segs" in loop_b else loop_b
-    A = np.vstack([sample_loop(l) for l in la])
-    B = np.vstack([sample_loop(l) for l in lb])
-    if not len(A) or not len(B):
-        return float("inf")
-    da = cKDTree(B).query(A)[0]
-    db = cKDTree(A).query(B)[0]
-    return float((da.mean() + db.mean()) / 2 * 1000)
-
-
 def mask_edge_mm(items, sil):
     """Mean distance (mm) from fitted outline to the mask's own pixel boundary (accuracy check)."""
     from n3dr import nd as ndimage
@@ -1229,10 +1199,12 @@ def clip_to_cell(V, polys, frame, view, cell, cuts, res):
     A cell is a prism along the view's depth axis. Faces near one of the cell's own cuts are clipped by the cut's
     plane (it contains the depth axis), then every face piece is kept when its projected centroid lies in the cell.
     The cut faces are left open: the piece's silhouettes do not need the cap (its far side covers it)."""
+    import shapely
     from shapely.geometry import LineString, Point
     iu, iv = VIEWS[view]
     F = to_frame(V, frame)
     near = cell.buffer(0.25 * res)
+    shapely.prepare(near)
     own = []
     rp = np.array(cell.representative_point().coords[0])
     for X, Y in cuts:
@@ -1247,7 +1219,13 @@ def clip_to_cell(V, polys, frame, view, cell, cuts, res):
     tris = np.array([(ids[0], ids[q], ids[q + 1]) for ids in _polys_idx(polys) for q in range(1, len(ids) - 1)],
                     int).reshape(-1, 3)                      # fan
     state = _cell_triangles(V, F[:, [iu, iv]], tris, iu, iv, own, near, res)
-    for tri, st in zip(tris.tolist(), state.tolist()):
+    part = np.flatnonzero(state == 2)                        # which own cuts each of these triangles touches
+    rings = shapely.linestrings(F[tris[part]][:, [0, 1, 2, 0]][:, :, [iu, iv]]) if len(part) else []
+    touch = np.zeros((len(tris), len(own)), bool)
+    for q, (_, _, zone) in enumerate(own):
+        shapely.prepare(zone)
+        touch[part, q] = shapely.intersects(zone, rings)
+    for tri, st, hit in zip(tris.tolist(), state.tolist(), touch.tolist()):
         if st == 0:                                          # away from every cut and outside the cell
             continue
         if st == 1:                                          # away from every cut and inside the cell: whole triangle
@@ -1260,8 +1238,8 @@ def clip_to_cell(V, polys, frame, view, cell, cuts, res):
             P2 = [F[i][[iu, iv]] for i in tri]
             pg = list(zip(P3, P2))
             sliver = None
-            for X, nrm, zone in own:
-                if not zone.intersects(LineString(P2 + [P2[0]])):
+            for (X, nrm, _), h in zip(own, hit):
+                if not h:
                     continue
                 new = []
                 for j in range(len(pg)):
@@ -1307,8 +1285,9 @@ def _cut_cap(V, polys, frame, iu, iv, X, Y, m=0.002):
     the cut's length: the face a fused joint leaves on the cut (an arm welded to both sides of a band would otherwise
     leave a notch in the band's side view). Only where material runs on through the plane (also m to either side):
     a face that grazes a slightly slanted cut is no joint. Returns (world vertices, triangles)."""
+    import shapely
     from shapely import constrained_delaunay_triangles
-    from shapely.geometry import LineString, box
+    from shapely.geometry import box
     from shapely.ops import polygonize, unary_union
     F = to_frame(V, frame)
     L = float(np.linalg.norm(Y - X))
@@ -1323,22 +1302,19 @@ def _cut_cap(V, polys, frame, iu, iv, X, Y, m=0.002):
     def section(off):
         Xo = X + off * nrm
         sd = (F[:, [iu, iv]] - Xo) @ nrm
-        lines = []
         st = sd[tris]
-        for tri in tris[(st.max(1) > 1e-9) & (st.min(1) < -1e-9)] if len(tris) else []:   # only faces that cross
-            s = sd[tri]
-            pts = []
-            for a_, b_ in ((0, 1), (1, 2), (2, 0)):
-                sa, sb = s[a_], s[b_]
-                if (sa < 0) != (sb < 0) and abs(sa - sb) > 1e-15:
-                    t = sa / (sa - sb)
-                    p = F[tri[a_]] + t * (F[tri[b_]] - F[tri[a_]])
-                    pts.append((round(float((p[[iu, iv]] - Xo) @ dc), 7), round(float(p[dax]), 7)))
-            if len(pts) == 2 and pts[0] != pts[1]:
-                lines.append(LineString(pts))
-        if not lines:
+        T = tris[(st.max(1) > 1e-9) & (st.min(1) < -1e-9)]                  # only faces that cross
+        A, B = T.ravel(), T[:, [1, 2, 0]].ravel()
+        sa, sb = sd[A], sd[B]
+        x = ((sa < 0) != (sb < 0)) & (np.abs(sa - sb) > 1e-15)
+        x &= np.repeat(x.reshape(-1, 3).sum(1) == 2, 3)                     # each face: one line between two edges
+        A, B, t = A[x], B[x], (sa[x] / (sa[x] - sb[x]))[:, None]
+        p = F[A] + t * (F[B] - F[A])
+        S = np.round(np.stack([(p[:, [iu, iv]] - Xo) @ dc, p[:, dax]], 1), 7).reshape(-1, 2, 2)
+        S = S[(S[:, 0] != S[:, 1]).any(1)]
+        if not len(S):
             return None
-        return unary_union(list(polygonize(unary_union(lines))))
+        return unary_union(list(polygonize(unary_union(shapely.linestrings(S)))))
 
     reg = section(0.0)
     for off in (m, -m):

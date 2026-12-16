@@ -1,10 +1,11 @@
-# N3DR core: the translation engine (read fixture, judge, build into Archicad). ~23 MB download.
-# Tested on Python 3.13 (Windows). Optional extras: requirements-extras.txt
+# N3DR core: read GLB / OBJ / STL, judge, build into Archicad, draw the survey and confidence sheets.
+# Python 3.12+. Nothing else is needed (no Blender). Rhino files: requirements-extras.txt
 numpy>=1.26
-shapely>=2.0
+shapely>=2.1                    # constrained_delaunay_triangles
 contourpy>=1.2
 Pillow>=10
+trimesh>=4                      # mesh files, dense parts
 # small stand-ins for scipy (n3dr/nd.py; results bit-identical to scipy on the test objects)
-pykdtree>=1.3              # nearest-point search
-edt>=2.4                   # distance map
+pykdtree>=1.3                   # nearest-point search
+edt>=2.4                        # distance map
 connected-components-3d>=3.12   # region labels, hole filling

@@ -16,6 +16,9 @@ import numpy as np
 import trimesh
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from n3dr.nd import split_mesh  # noqa: E402
+
 ap = argparse.ArgumentParser()
 ap.add_argument("file")
 ap.add_argument("name")
@@ -62,7 +65,7 @@ if R is not None:
 for m, mat, g in meshes:
     if R is not None:
         m.vertices = m.vertices @ R.T
-    for c in m.split(only_watertight=False):
+    for c in split_mesh(m):
         parts.append({"vertices": [{"x": float(x), "y": float(y), "z": float(z)} for x, y, z in c.vertices],
                       "polygons": [{"vertexIds": [int(i) for i in f]} for f in c.faces],
                       "meta": {"name": g, "layer": mat, "rhino_type": "Mesh", "mesh_faces": int(len(c.faces)),

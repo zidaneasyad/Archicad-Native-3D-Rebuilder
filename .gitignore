@@ -10,3 +10,5 @@ out/*.pkl
 out/_*
 __pycache__/
 *.pyc
+# single survey views (the .survey.png sheet holds them all)
+out/*.survey_views/

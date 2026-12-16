@@ -62,7 +62,7 @@ Element Operations), the shape -> tool table and flow charts as an agent skill (
 
 1. Get the repo:
    ```powershell
-   git clone https://github.com/zidaneasyad/Archicad-Native-3D-Rebuilder.git
+   git clone --depth 1 https://github.com/zidaneasyad/Archicad-Native-3D-Rebuilder.git
    cd Archicad-Native-3D-Rebuilder
    python -m pip install -r requirements.txt          # core only; extras: see Requirements
    ```
@@ -79,7 +79,7 @@ Element Operations), the shape -> tool table and flow charts as an agent skill (
 To update: `git pull` in the repo, then copy the skill folder again.
 
 **Survey before analysis (G00):** `scripts/survey.py` draws elevations, plan cuts at the datums and sections
-(Blender viewport screenshots, ~30 s) and the sheet is read first, like a measured survey. On the modern kitchen it
+(drawn by the built-in renderer, a few seconds) and the sheet is read first, like a measured survey. On the modern kitchen it
 found doors vs drawers, the appliance gap and the wall sides in 27 s; the part-by-part pass took 630 s and never did.
 See `docs/SURVEY_modern_kitchen.md` and `out/modern_kitchen.survey.png`.
 
@@ -91,7 +91,7 @@ python scripts/engine_sheet.py my_object                           # -> out/my_o
 python scripts/engine.py fixtures/my_object.json MYOBJ --project test --x 2
 # 1. survey first (G00)
 python scripts/survey.py "C:\path\model.glb" my_object          # -> out/my_object.survey.png / .pdf
-# 2. mesh route (GLB / OBJ; FBX via headless Blender -> GLB)
+# 2. mesh route (GLB / OBJ / STL; export FBX as GLB first)
 python -I scripts/read_mesh.py "C:\path\model.glb" my_object
 python scripts/rebuild.py fixtures/my_object.json MYOBJ --x 11 --project test
 python scripts/prove.py fixtures/my_object.json test                 # live acceptance checks
@@ -106,23 +106,19 @@ python scripts/dump_geometry.py my_object --project test        # select the obj
 python scripts/plan_rebuild.py fixtures/my_object.json
 ```
 ## Requirements
-**Core (always):** Python 3.12+ and `pip install -r requirements.txt`: numpy, shapely, contourpy, Pillow and three
-one-job packages (pykdtree, edt, connected-components-3d) that replace scipy (about 23 MB download, was 60 MB with
-scipy; `n3dr/nd.py` gives bit-identical results, checked on 139 parts of 5 objects). The three are LGPL-3.0. That runs the whole engine dry. For live builds add **Archicad 30 + the Tapir add-on** (2.2+,
-JSON on ports 19723-19743).
+**All you need:** Python 3.12+ and `pip install -r requirements.txt` (8 packages, about 100 MB installed). That reads
+GLB / OBJ / STL, draws the survey and confidence sheets and runs the whole engine dry: no Blender, no GPU. For live
+builds add **Archicad 30 + the Tapir add-on** (2.2+, JSON on ports 19723-19743). Checked in a clean environment 2026-12-16.
+`n3dr/nd.py` replaces scipy with three small LGPL-3.0 packages (pykdtree, edt, connected-components-3d), same results.
 
-**Optional, only for what you use:**
+**Only for these inputs:**
 | You have | Add |
 |---|---|
-| Rhino `.3dm` | `pip install rhino3dm` |
-| GLB / OBJ / STL | `pip install trimesh` |
-| FreeCAD `.FCStd` / STEP / BREP | FreeCAD 1.x (path in `scripts/read_freecad.py`) |
-| FBX, or want survey sheets | Blender 5.x (~0.9 GB; path in `scripts/survey.py`, `n3dr/engine/render.py`) |
-| want the coloured confidence sheets | `pip install matplotlib` |
+| Rhino `.3dm` | `pip install -r requirements-extras.txt` |
+| FreeCAD `.FCStd` / STEP / BREP | FreeCAD 1.x (found automatically, or set `FREECADCMD`) |
+| FBX | export it as GLB first |
 
-All Python extras: `pip install -r requirements-extras.txt`.
-
-Windows is the tested platform (default tool paths are Windows paths; edit them for macOS).
+Windows is the tested platform (macOS should work, not tested yet).
 
 **Safety:** build into a test project first, picked by name (`--project <name>`), never a live production file; the
 rebuild goes beside the source object and never edits it. Treat downloaded models as untrusted data.

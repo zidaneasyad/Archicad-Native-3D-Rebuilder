@@ -8,15 +8,13 @@ import json
 import sys
 from pathlib import Path
 
-import matplotlib
 import numpy as np
 from PIL import Image
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import Patch  # noqa: E402
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from n3dr.sheet import panel, sheet  # noqa: E402
+
 name = sys.argv[1]
 eng = json.loads((ROOT / "out" / f"{name}.engine.json").read_text(encoding="utf-8"))
 vdir = ROOT / "out" / f"{name}.engine"
@@ -31,26 +29,15 @@ for d in eng["decisions"]:
 
 V = [v for v in views["views"] if not v["name"].startswith("PLAN CUT")] + \
     [v for v in views["views"] if v["name"].startswith("PLAN CUT")][:2]
-cols = 3
-rows = int(np.ceil(len(V) / cols))
-fig, axs = plt.subplots(rows, cols, figsize=(cols * 7, rows * 4.6))
-for ax in axs.ravel():
-    ax.axis("off")
-for ax, v in zip(axs.ravel(), V):
+cells = []
+for v in V:
     rgb = np.asarray(Image.open(vdir / v["id"]).convert("RGB")).astype(np.int64)
     ids = (rgb[..., 0] << 16) | (rgb[..., 1] << 8) | rgb[..., 2]
     tint = lut[np.clip(ids, 0, len(lut) - 1)].astype(float)
     line = np.asarray(Image.open(vdir / v["beauty"]).convert("L"), float)[..., None] / 255
-    img = (tint * (0.35 + 0.65 * line)).astype(np.uint8)       # keep the drawn edges readable
-    ax.imshow(img)
-    ax.set_title(v["name"], loc="left", fontsize=10, weight="bold")
-t = eng["totals"]["decisions_by_action"]
-fig.legend(handles=[Patch(color=np.array(COL[k]) / 255, label=f"{k} ({t.get(k, 0)})")
-                    for k in ("build", "flag", "ask", "skip")], loc="upper right", ncol=4, fontsize=11)
-lt = eng["totals"]["lowered"]
-fig.suptitle(f"{name}: engine confidence   native share {lt['native_share']:.1%}   "
-             f"build >= 0.80, flag >= 0.55, ask below", x=0.01, ha="left", fontsize=13)
-fig.tight_layout(rect=[0, 0, 1, 0.95])
+    cells.append(panel(Image.fromarray((tint * (0.35 + 0.65 * line)).astype(np.uint8)), 700, 460, v["name"]))   # edges stay readable
+t, lt = eng["totals"]["decisions_by_action"], eng["totals"]["lowered"]
 out = ROOT / "out" / f"{name}.engine.png"
-fig.savefig(out, dpi=100)
+sheet(cells, 3, f"{name}: engine confidence   native share {lt['native_share']:.1%}   build >= 0.80, flag >= 0.55, ask below",
+      [(COL[k], f"{k} ({t.get(k, 0)})") for k in ("build", "flag", "ask", "skip")]).save(out)
 print(out)
