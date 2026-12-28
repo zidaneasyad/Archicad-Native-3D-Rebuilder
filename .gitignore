@@ -12,3 +12,9 @@ __pycache__/
 *.pyc
 # single survey views (the .survey.png sheet holds them all)
 out/*.survey_views/
+# kept readings (scripts/engine.py, scripts/preview.py): rebuilt when the object or the reading code changes
+out/*/read.json
+# the packed skill (scripts/pack_skill.py)
+dist/
+# intents on client projects
+intent/*msqm*

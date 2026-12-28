@@ -538,6 +538,11 @@ def bodies_of(data: dict) -> list[dict]:
     """Common parts list from any route: Rhino fixture ('parts') or Archicad dump ('geometries3D')."""
     if "parts" in data:
         return data["parts"]
+    for g, e in zip(data["geometries3D"], data.get("details", [])):        # what Archicad says about the element
+        pid = ((e.get("details") or {}).get("profileId") or {}).get("guid")
+        for b in g.get("bodies", []):
+            b.setdefault("source", {"type": e.get("type"), "id": e.get("id"),
+                                    **({"profile": {"guid": pid, **data["profiles"][pid]}} if pid in data.get("profiles", {}) else {})})
     return [b for g in data["geometries3D"] for b in g.get("bodies", [])]
 
 

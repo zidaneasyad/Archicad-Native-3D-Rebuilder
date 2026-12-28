@@ -61,6 +61,9 @@ Test models: [FreeCAD library](https://github.com/FreeCAD/FreeCAD-library) (CC-B
 Element Operations), the shape -> tool table and flow charts as an agent skill (Claude Code / any agent that reads
 `SKILL.md`). The skill is the method; this repo is the code it runs.
 
+**One package:** `python scripts/pack_skill.py` writes `dist/n3dr-translator.zip`: the skill with the engine and the 3D preview
+inside. Unzip it into `~/.claude/skills/` and it works without this repo. Or install from the repo:
+
 1. Get the repo:
    ```powershell
    git clone --depth 1 https://github.com/zidaneasyad/Archicad-Native-3D-Rebuilder.git
@@ -77,7 +80,7 @@ Element Operations), the shape -> tool table and flow charts as an agent skill (
    C:\path\model.3dm"*. The skill loads on that kind of request; it plans dry first and only writes into the
    Archicad project you name.
 
-To update: `git pull` in the repo, then copy the skill folder again.
+To update: `git pull` in the repo, then copy the skill folder again (or pack it again).
 
 **Survey before analysis (G00):** `scripts/survey.py` draws elevations, plan cuts at the datums and sections
 (drawn by the built-in renderer, a few seconds) and the sheet is read first, like a measured survey. On the modern kitchen it
@@ -88,6 +91,7 @@ See `docs/SURVEY_modern_kitchen.md` and `out/modern_kitchen.survey.png`.
 ```powershell
 # 0. translation engine (docs/ENGINE.md): dry plan + confidence sheet, then live into a named project
 python scripts/engine.py fixtures/my_object.json MYOBJ --dry
+python scripts/preview.py fixtures/my_object.json MYOBJ            # 3D preview: edit nodes, sides, faces; pick tools
 python scripts/engine_sheet.py my_object                           # -> out/my_object.engine.png
 python scripts/engine.py fixtures/my_object.json MYOBJ --project test --x 2
 # 1. survey first (G00)

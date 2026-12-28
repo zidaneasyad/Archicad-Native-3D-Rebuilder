@@ -53,7 +53,7 @@ live build is a separate step).
 | plan profile, swept up | front + side are rectangles of height h | SLAB (outline lines + arcs); thin plan band (<= 60 mm) -> WALL / arc WALL |
 | front or side profile, swept horizontally | plan is a rectangle | Extruded SHELL (profile arcs), or WALL if the profile is a rectangle |
 | circle, swept along an axis | two views rectangles, one a circle | COLUMN (vertical) / BEAM (horizontal) |
-| constant section along a line + arc plan path | every cut across the path is the same | Profile WALL (E1) |
+| constant section along a line + arc plan path | every cut across the path is the same | Profile WALL (E1, A24: `engine/section.py`) |
 | profile revolved about a vertical axis | plan is a circle, front = side, symmetric | Revolved SHELL |
 | hollow: slices are rings / strips | - | boards (C1-C3, existing `boards.decompose`) |
 | none explains it | - | MORPH (always valid, coverage stays 100 %) |
@@ -283,6 +283,36 @@ the whole image), and cell clipping tests all triangles at once. Output byte-ide
 The time budget of the SPLIT stage is gone: it made the result depend on the computer.
 Dry run without rendering, same laptop: MSQM (91 parts) 120 s -> 36 s. Live MSQM build: 142 elements, 55 s in total.
 A script that calls `judge(jobs=None)` itself needs an `if __name__ == "__main__":` guard (Windows worker processes).
+
+## Preview and intent (2026-12-28)
+`python scripts/preview.py fixtures/<name>.json <PREFIX>` opens the engine's reading in 3D before anything is built. A person marks
+what the file cannot say (this run is one arc, this edge is straight, build it as Column, leave it out); marks go to
+`intent/<name>.json` as 3D points on the object, and `scripts/engine.py` lays them over the readings at the next run (A22).
+- Readings are kept in `out/<name>.engine/read.json` until the fixture or the reading code changes, so a build after the preview
+  starts at once (24 s -> 2 s on the slowest of 7 objects). A mark never needs a new reading.
+- `--export <folder>` writes the page and its data as two files to share; `--import <marks.json>` takes the marks back.
+- The page shows only what Archicad will get (user, 2026-12-28: "we need to preview only the AC built one, cuz the meshes from the
+  source may be too bloated"). The source mesh never goes to it: cabinet 84 MB -> 192 KB. A Morph is the source mesh, so a heavy
+  one is drawn thinned to 3,000 triangles (the Morph that gets built is not). A leaning or tapered Column is drawn as one body.
+- **Read back from native elements** (47 selected elements of an earlier build, 45 bodies): Archicad knows the right tool of each, so
+  the selection is an answer key. 38 of 45 right, the 7 misses all flagged. Three were round legs read as Slabs: rule A23
+  (`UPRIGHT`, `_corner_circle` in judge.py) makes it 41 of 45; two rim Walls that go on round a corner make it 43 (A24). Left: 1 rim Wall read as a Beam, 1 Beam read as a Shell.
+- The "one curve?" question tests the middles of the facets too: a board with two round corners has its corners near an arc.
+- **Editing as in Archicad** (user, 2026-12-28: "can the command and how to edit is the same as archicad? with the nodes, sides, and
+  faces?"): every native tool is a 2D outline carried along a direction, so one set of commands serves them all. First click on a node, a
+  side or a face = selected, dormant; second click on it = pet palette -> move and click, or type into the Tracker; placed = done, nothing
+  selected (user: "first click is select second one is operation"). A drag on a spot that is not selected turns the view. Defaults: node = Move node, side = Offset edge, face = Push/Pull
+  (Stretch height on the ends of Walls and Columns). `intent.outlines()` gives the outlines of a reading, `intent.set_shape()` puts the
+  edited ones back, `intent._write_back()` holds the per-tool part. What differs from Archicad: `docs/GAPS.md` 33.
+- **Profile faces** (user, 2026-12-28: "can it also edit the preview of the profile faces?"): `engine/section.py` cuts a part across
+  its line at up to five places, traces the section as straight sides + true arcs (A24), and the page carries that section along the
+  line. "Edit the profile face" opens it as a flat drawing in mm: drag or type corners, bend a side, round, add, remove. One edit
+  goes to every part that shares the profile. The mark is `"profile": {"on": "WALL"|"BEAM", "points", "arcs"}`. A plain board or
+  Beam can get its own profile the same way.
+  Objects read from Archicad bring their profiles along (`scripts/dump_geometry.py`, key `profiles`). The body alone misled: the top
+  board cuts 5 x 17 mm into the rim, so the first preview showed a stepped face that was not the user's profile. Answer key: 42 of 42 tools right on the G00 cabinet (was 38), 43 of 45 on G02 (was 41).
+- The page and Python use the same arc arithmetic; Python builds from the marks, never from the page's geometry.
+- Speed: `trim_buried` measured the same faces again for every neighbour. Now once per part: cabinet 74 s -> 6 s, same result.
 
 ## LOOK without Blender (2026-12-16)
 `n3dr/engine/render.py` draws the views with a scan-line depth buffer in numpy. Against Blender on 6 objects: at most 0.8 % of

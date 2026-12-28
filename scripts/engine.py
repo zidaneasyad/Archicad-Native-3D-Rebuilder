@@ -6,6 +6,8 @@ Usage:  python scripts/engine.py fixtures/<name>.json <PREFIX> [--dry] [--x 2.0 
         python scripts/engine.py fixtures/<name>.json <PREFIX> --score out/<name>_v4.rebuild.compare.json
 --dry      builds every Writer payload, sends nothing (no Archicad calls).
 --render   re-render the survey views even if out/<name>.engine/views.json exists.
+Readings are kept in out/<name>.engine/read.json: a live build after a dry run starts at once (--fresh reads again).
+What a person marked in scripts/preview.py (intent/<name>.json) is laid over the readings (--no-intent leaves it out).
 --score    OFFLINE scoring after the run, against a hand-model answer key (compare.py rows). The engine itself never
            reads the key: it is opened only inside score(), after the decisions are written.
 Writes out/<name>.engine.json (decisions, per-part element types, totals).
@@ -15,16 +17,15 @@ import json
 import sys
 import time
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from n3dr.engine.joints import clashes, trim_buried  # noqa: E402
-from n3dr.engine.judge import judge  # noqa: E402
-from n3dr.engine.lower import lower  # noqa: E402
+from n3dr.engine.intent import load as load_intent  # noqa: E402
+from n3dr.engine.run import build, plan, read  # noqa: E402
+from n3dr.tapir import TapirError  # noqa: E402
 from n3dr.writer import Writer  # noqa: E402
 
 AC_TYPE = {"SLAB": "Slab", "WALL": "Wall", "SHELL": "Shell", "COLUMN": "Column", "BEAM": "Beam", "MORPH": "Morph"}
@@ -77,23 +78,6 @@ def arc_geometry(w: Writer, report: dict) -> dict[int, dict]:
         fil = b.get("meta", {}).get("fillets")
         if fil is not None:
             out.setdefault(old, {"arcs": 0, "sweeps_deg": [], "err_deg": []})["source_fillets"] = sum(1 for f in fil if f.get("ok") and f.get("sweep", 0) < 350)
-    return out
-
-
-def planned_solids(w: Writer) -> dict[int, list]:
-    """{element: prisms} of every native element as it will be built (Morphs and SEO operators left out)."""
-    from n3dr.engine.judge import member_prisms
-    out = {}
-    for k, p in enumerate(w.parts):
-        if p.tool in ("SLAB", "WALL", "SHELL", "COLUMN", "BEAM") and not p.params.get("operator"):
-            V = np.array([[q["x"], q["y"], q["z"]] for q in w.bodies[k]["vertices"]], float)
-            try:
-                prs = member_prisms(p.tool, p.params, p, V, "src" in w.bodies[k].get("meta", {}))[0]
-            except Exception as e:
-                print(f"  overlap check skipped {w._id(k)}: {e!r}")
-                continue
-            if prs:
-                out[k] = prs
     return out
 
 
@@ -161,76 +145,24 @@ def main():
     ap.add_argument("--project", help="live build: name of the open Archicad project to write into (e.g. test)")
     ap.add_argument("--layer", help="Archicad layer for the object (default: the project's furniture layer)")
     ap.add_argument("--jobs", type=int, help="worker processes for judging (default: automatic; 1 = no parallel)")
+    ap.add_argument("--fresh", action="store_true", help="read every part again, even if the last readings still hold")
+    ap.add_argument("--no-intent", action="store_true", help="ignore intent/<name>.json (what a person marked in the preview)")
     ap.add_argument("--score", help="answer key (compare.py json); read only after the run, for scoring")
     a = ap.parse_args()
     t0 = time.time()
     src = Path(a.fixture)
-    vdir = ROOT / "out" / f"{src.stem}.engine"
-    vj = vdir / "views.json"
-    look = None                                      # LOOK runs in the background while the parts are read
-    if a.render or not vj.exists() or vj.stat().st_mtime < src.stat().st_mtime:      # (a re-imported object: look again)
-        from n3dr.engine.render import render
-        look = ThreadPoolExecutor(1).submit(render, src, vdir)
-    waited = []
-
-    def get_views():
-        t = time.time()
-        if look:
-            look.result()
-        waited.append(time.time() - t)
-        return json.loads(vj.read_text(encoding="utf-8"))
-    data = json.loads(src.read_text(encoding="utf-8"))
-    data, trims = trim_buried(data)                  # G02: hidden ends inside a neighbour are no shape
-    decisions, info = judge(data, get_views, jobs=a.jobs)   # parts in parallel (None = automatic)
-    views = get_views()
-    t_look = waited[0]                               # only the time spent waiting for it
-    t_judge = time.time() - t0 - t_look
-    ldata, parts, report = lower(data, decisions, views.get("datums_mm"))
-    w = Writer(ldata, parts, prefix=a.prefix, origin=(a.x, a.y), dry=True)
-    items = w.build()
+    r = read(src, jobs=a.jobs, look=a.render, fresh=a.fresh)
+    pl = plan(r, a.prefix, (a.x, a.y), None if a.no_intent else load_intent(src))
+    w, items, report, decisions = pl["writer"], pl["items"], pl["report"], pl["decisions"]
     types = element_types(w, items, report)
     arcs = arc_geometry(w, report)
-    old_of = lambda k: report["order"][w.bodies[k].get("meta", {}).get("src", k)]
-    src_bodies = data.get("parts") or [b for g in data["geometries3D"] for b in g.get("bodies", [])]
-    over, cuts = [], []
-    for c in clashes(planned_solids(w), lambda k: (old_of(k), src_bodies[old_of(k)])):
-        pa = [old_of(c["a"]), old_of(c["b"])]
-        c = {**c, "a": w._id(c["a"]), "b": w._id(c["b"]), "parts": pa}
-        over.append(c)
-        cut = c.get("cut")
-        if cut:                                      # the part in the slot cuts it (Solid Element Operation)
-            cuts.append(cut)
-            c["cut"] = [w._id(x) for x in cut]
-            why = f"slot in {c['cut'][0]}: cut by {c['cut'][1]}"
-        else:
-            why = "also in the source" if c["in_source"] else "in neither source part"
-        print(f"  {'SLOT' if cut else 'OVERLAP'} {c['a']} x {c['b']}: {c['size_mm']} mm ({why})")
-        for d in decisions:                          # G02: an open overlap is for the modeller to look at, never "build"
-            if d["part"] in pa:
-                d["why"].append(f"overlaps part {pa[1] if d['part'] == pa[0] else pa[0]}: {why}")
-                d["action"] = "flag" if d["action"] == "build" and not cut else d["action"]
-    live = None
     if not a.dry:                                   # BUILD (one writer at a time): same lowered parts, sent to Archicad
         if not a.project:
             raise SystemExit("live build needs --project <name>: the Archicad project to write into (never guessed)")
-        from n3dr.tapir import Tapir, TapirError
         try:
-            ac = Tapir.for_project(a.project)            # several Archicads may be open: by project name, not port
+            live = build(pl, a.project, a.layer)
         except TapirError as e:
             raise SystemExit(str(e))
-        print(f"LIVE target: {a.project} on port {ac.port}")
-        wl = Writer(ldata, parts, ac=ac, prefix=a.prefix, origin=(a.x, a.y), layer=a.layer, cuts=cuts)
-        live = wl.run()
-        print(f"LIVE created {live['created']}  failed {len(live['failed'])}  revised {len(live.get('revised', []))}  "
-              f"groups {len(live['groups'])}")
-        print(f"LIVE filed {live['filed']}")
-        print(f"LIVE cuts {sum(bool(x.get('ok')) for x in live['seo'])} of {len(live['seo'])} linked")
-        for r in [r for r in live["seo"] if r.get("error")][:10]:
-            print("  CUT FAILED", r)
-        for r in [r for r in live.get("revised", []) if not r["ok"]][:10]:
-            print("  REVISION FAILED", r)
-        for f in live["failed"][:10]:
-            print("  FAIL", f)
         (ROOT / "out" / f"{src.stem}.engine.rebuild.json").write_text(json.dumps(live, indent=1, default=str),
                                                                      encoding="utf-8")
     secs = round(time.time() - t0, 1)
@@ -240,8 +172,7 @@ def main():
         by_action[d["action"]] += 1
         by_tool[d["winner"]["tool"]] += 1
     srcs = Counter(d["winner"]["source"] for d in decisions if d["action"] not in ("skip", "object"))
-    out = {"source": src.name, "prefix": a.prefix, "seconds": {"look": round(t_look, 1), "judge": round(t_judge, 1),
-                                                                "total": secs, **{"judge_" + k: v for k, v in info["seconds"].items()}},
+    out = {"source": src.name, "prefix": a.prefix, "seconds": {**r["seconds"], "total": secs}, "readings_kept": r["cached"],
            "totals": {"decisions_by_action": dict(by_action), "winners_by_tool": dict(by_tool),
                       "winners_by_source": dict(srcs), "lowered": report["totals"],
                       "payload_items": {t: len(v) for t, v in items.items()}},
@@ -252,9 +183,13 @@ def main():
                                                        "score": d["winner"].get("score")},
                           "runner_up": d["runner_up"], "confidence": d["confidence"], "action": d["action"],
                           "margin": d.get("margin"), "visibility": d.get("visibility"), "why": d["why"],
-                          "candidates": info["parts"].get(d["part"], {}).get("candidates")}
+                          "candidates": r["candidates"].get(d["part"]), **({"intent": d["intent"]} if d.get("intent") else {})}
                          for d in decisions],
-           "trimmed": trims, "overlaps": over,
+           "trimmed": r["trims"], "overlaps": pl["overlaps"],
+           "joined": [{"id": w._id(j["part"]), "parts": [pl["old_of"](k) for k in (j["part"], *j["joined"])], "closed": j["closed"]}
+                      for j in pl["joined"]],
+           "profiles": [{"name": x["name"], "reused": bool(x.get("reused")), "size_mm": x["size_mm"], "points": x["loop"]["points"], "arcs": x["loop"]["arcs"],
+                         "elements": [w._id(k) for k in x["parts"]]} for x in w.profiles],
            "types": {str(k): dict(v) for k, v in sorted(types.items())},
            "arcs": {str(k): v for k, v in sorted(arcs.items())},
            "lower_report": {kk: vv for kk, vv in report.items() if kk != "parts"}}
@@ -262,11 +197,14 @@ def main():
     dst.write_text(json.dumps(out, indent=1, default=str), encoding="utf-8")
     lt = report["totals"]
     print(f"\ndecisions by action {dict(by_action)}")
+    for x in out["profiles"]:
+        print(f"{'the project' + chr(39) + 's own' if x['reused'] else 'new'} profile {x['name']}: {x['size_mm'][0]:g} x {x['size_mm'][1]:g} mm, for {len(x['elements'])} Wall part(s)")
     print(f"winners by tool {dict(by_tool)}  by source {dict(srcs)}")
     print(f"lowered parts by tool {lt['by_tool']}  native share {lt['native_share']:.1%} "
           f"({lt['native']}/{lt['built']} non-SKIP)")
     print(f"payload items {out['totals']['payload_items']}")
-    print(f"seconds look {t_look:.1f}  judge {t_judge:.1f}  total {secs}")
+    print(f"seconds look {r['seconds']['look']:.1f}  judge {r['seconds']['judge']:.1f}  total {secs}"
+          + ("  (readings kept from the last run)" if r["cached"] else ""))
     print("->", dst)
     if a.score:
         s = score(dst, ROOT / a.score)

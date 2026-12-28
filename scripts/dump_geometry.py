@@ -28,8 +28,9 @@ def main() -> None:
         if not sel:
             sys.exit("Nothing selected in Archicad.")
         ids = [{"elementId": e["elementId"]} for e in sel]
-    data = {"source": "archicad", "port": ac.port,
-            "elements": ids, "details": ac.details(ids), "geometries3D": ac.geometry(ids)}
+    details = ac.details(ids)
+    data = {"source": "archicad", "port": ac.port, "elements": ids, "details": details,
+            "geometries3D": ac.geometry(ids), "profiles": ac.profiles_of(details)}
     out = ROOT / "fixtures" / f"{name}.json"
     out.write_text(json.dumps(data, indent=1), encoding="utf-8")
     n = sum(len(g.get("bodies", [])) for g in data["geometries3D"])

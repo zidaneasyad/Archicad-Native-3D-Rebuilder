@@ -46,6 +46,25 @@ def line_last(points, arcs):
         key=lambda a: a["begIndex"])
 
 
+def same_skin(old, skin, tol=2e-5):
+    """Is a profile as GetProfiles reports it (skins) exactly this one skin: outline, arcs and Building Material?"""
+    def near(a, b):
+        return len(a) == len(b) and all(min(np.abs(np.subtract(x, y)).max() for y in b) < tol for x in a)
+
+    if len(old) != 1 or len(skin["contours"]) != 1 or len(old[0].get("outlineSubPolyEnds", [])) != 2:
+        return False
+    if "buildingMaterialId" in skin and old[0].get("buildingMaterialId") != skin["buildingMaterialId"]:
+        return False
+    c = skin["contours"][0]
+    new = [(q["x"], q["y"]) for q in c["polygonCoordinates"]]
+    if new[0] == new[-1]:
+        new.pop()
+    O = [(q["x"], q["y"]) for q in old[0]["outlineCoords"]]        # (Archicad lists a point 0 ahead of the closed outline)
+    A = [(*new[a["begIndex"]], *new[a["endIndex"] % len(new)], a["arcAngle"] / 50) for a in c["polygonArcs"]]    # 0.001 rad
+    B = [(*O[a["begIndex"]], *O[a["endIndex"]], a["arcAngle"] / 50) for a in old[0].get("outlineArcs", [])]
+    return near(new, O[1:-1]) and (near(A, B) if A else not B)
+
+
 def _V(body) -> np.ndarray:
     return np.array([[p["x"], p["y"], p["z"]] for p in body["vertices"]], float)
 
@@ -68,6 +87,7 @@ class Writer:
             for k in g:
                 self.group_of[k] = gi
         self.log: list[dict] = []
+        self.known_profiles = None                       # name -> ID of the project's profiles, read when the first is made
 
     # ---------------------------------------------------------------- attributes
     def _attr_index(self, kind: str) -> dict[str, dict]:
@@ -145,6 +165,75 @@ class Writer:
     def _ovr(sid):
         return {"overridden": True, "attributeId": sid} if sid else None
 
+    def _make_profile(self, name, loops, k, **use):
+        """A new Profile Manager profile (one skin, the part's Building Material and Surface) -> its attribute ID."""
+        sid, bm = self._mat(k)
+        skin = {"contours": [{"polygonCoordinates": [{"x": float(x), "y": float(y)} for x, y in pts], "polygonArcs": arcs}
+                             for pts, arcs in (line_last(lp["points"], lp["arcs"]) for lp in loops)]}
+        if bm:
+            skin["buildingMaterialId"] = {"attributeId": bm}
+        if sid:
+            skin["surfaceId"] = {"attributeId": sid}
+        name, have = self._profile_name(name, skin)
+        if have:
+            return have
+        r = self.ac.call("CreateProfiles", {"profileDataArray": [{
+            "name": name, **{t: bool(use.get(t)) for t in ("wallType", "beamType", "coluType")}, "newSkins": [skin]}],
+            "overwriteExisting": False})
+        self.known_profiles[name] = r["attributeIds"][0]["attributeId"]
+        return self.known_profiles[name]
+
+    def _has_profile(self, guid) -> bool:
+        if self.known_profiles is None:
+            self.known_profiles = self._attr_index("Profile")
+        return guid.upper() in {p["guid"].upper() for p in self.known_profiles.values()}
+
+    def _profile_name(self, name, skin):
+        """(free name, None), or (name, its ID) when the project has this very profile from an earlier build. A profile
+        that is there is never overwritten: older elements may use it, and Archicad would ADD the new skin to its old one."""
+        if self.known_profiles is None:
+            self.known_profiles = self._attr_index("Profile")
+        free, n = name, 1
+        while free in self.known_profiles:
+            pid = self.known_profiles[free]
+            old = self.ac.call("GetProfiles", {"attributeIds": [{"attributeId": pid}], "fields": ["skins", "skinOutlines"]})
+            if same_skin(old["profiles"][0].get("skins") or [], skin):
+                return free, pid
+            n += 1
+            free = f"{name} ({n})"
+        return free, None
+
+    def prepare_profiles(self):
+        """A24: one new profile per section and material, shared by every Wall that has it. It must exist before the Walls
+        do: ModifyWalls cannot give a profile to a Wall (GAPS 9)."""
+        self.profiles, self.profile_of = [], {}
+        for k, p in enumerate(self.parts):
+            sec = p.params.get("profile") if p.tool == "WALL" else None
+            if not sec:
+                continue
+            P = np.round(np.array(sec["points"], float), 6)
+            key = (P.tolist(), [(a["begIndex"], round(a["arcAngle"], 5)) for a in sec["arcs"]],
+                   self.bodies[k].get("meta", {}).get("layer", ""))
+            hit = next((x for x in self.profiles if x["key"] == key), None)
+            if hit is None:
+                # a Profile Wall with its line outside and flipped has the material at x < 0 (GAPS 18): mirror the section
+                loop = {"points": [[-x, y] for x, y in P.tolist()], "arcs": [{**a, "arcAngle": -a["arcAngle"]} for a in sec["arcs"]]}
+                hit = {"key": key, "name": f"N3DR {self.prefix} P{len(self.profiles) + 1}", "loop": loop, "parts": [],
+                       "size_mm": [round(p.params[x] * 1000, 1) for x in ("thickness", "height")]}
+                if sec.get("guid"):                              # the source's own profile, as it is: no copy of it
+                    hit["reused"] = self.dry or self._has_profile(sec["guid"])
+                    hit["name"] = sec["name"] if hit["reused"] else hit["name"]
+                hit["id"] = {"guid": f"<{hit['name']}>"}         # dry run: the name stands in for the ID
+                if not self.dry:
+                    try:
+                        hit["id"] = {"guid": sec["guid"]} if hit.get("reused") else self._make_profile(hit["name"], [loop], k, wallType=True)
+                    except Exception as e:                       # the Walls still come, as plain boards
+                        hit["id"] = None
+                        self.log.append({"profile": hit["name"], "note": "not created: basic Walls instead", "error": str(e)[:300]})
+                self.profiles.append(hit)
+            hit["parts"].append(k)
+            self.profile_of[k] = hit["id"]
+
     # ---------------------------------------------------------------- per tool
     def slab(self, k, p: Part):
         v = _V(self.bodies[k])
@@ -166,8 +255,9 @@ class Writer:
             for op in p.params["revise"]:
                 if op["op"] == "slab_arcs":
                     op["loops"] = op["loops"][:1]
-            p.params["revise"].append({"op": "openings", "openings": [{"loop": [list(map(float, q)) for q in hl]}
-                                                                     for hl in holes]})
+            p.params["revise"] = [o for o in p.params["revise"] if not o.get("from_holes")] + [   # (a second build of the
+                {"op": "openings", "from_holes": True,                      # same parts must not cut every hole twice)
+                 "openings": [{"loop": [list(map(float, q)) for q in hl]} for hl in holes]}]
             holes = []
         item = {"id": self._id(k), "level": self._z(top), "thickness": float(thick),
                 "structureType": "Basic", "referencePlaneLocation": "Top",
@@ -188,6 +278,11 @@ class Writer:
                 "thickness": float(t), "structureType": "Basic", "referenceLineLocation": ref or "Center"}
         if ref == "Outside":
             item["flipped"] = bool(flipped)
+        pid = getattr(self, "profile_of", {}).get(k)
+        if pid:                                          # thickness and material are the profile's own
+            item.update(structureType="Profile", profileId=pid)
+            del item["thickness"]
+            bm = None
         if bm:
             item["buildingMaterialId"] = bm
         if sid:
@@ -366,6 +461,7 @@ class Writer:
     def build(self) -> dict[str, list[tuple[int, dict]]]:
         """Pass 1 payloads: every part as its simple (square) native element."""
         self.prepare_attributes()
+        self.prepare_profiles()
         self.pending: dict[int, dict] = {}
         items: dict[str, list[tuple[int, dict]]] = {t: [] for t in self.COMMANDS}
         for k, p in enumerate(self.parts):
@@ -442,6 +538,7 @@ class Writer:
         return {"created": sum(len(v) for v in created.values()), "failed": failed, "revised": revised,
                 "source": source, "filed": filed,
                 "groups": groups, "shift": self.shift.tolist(), "seo": seo,
+                "profiles": [{a: x[a] for a in ("name", "size_mm", "parts")} for x in self.profiles],
                 "items": {t: len(v) for t, v in items.items()}, "log": self.log, "guids": created}
 
     def file_as_furniture(self, created: dict[int, list[str]]) -> dict:
@@ -684,20 +781,9 @@ class Writer:
 
     def _rev_profile(self, k, p, op, guids):
         """Last resort (user rule): a new Profile Manager profile, then the column / beam takes it."""
-        sid, bm = self._mat(k)
-        contours = [{"polygonCoordinates": [{"x": float(x), "y": float(y)} for x, y in pts], "polygonArcs": arcs}
-                    for pts, arcs in (line_last(lp["points"], lp["arcs"]) for lp in op["loops"])]
-        skin = {"contours": contours}
-        if bm:
-            skin["buildingMaterialId"] = {"attributeId": bm}
-        if sid:
-            skin["surfaceId"] = {"attributeId": sid}
-        name = f"N3DR {self.prefix} {op['elem']} {k:03d}"
         try:
-            r = self.ac.call("CreateProfiles", {"profileDataArray": [{
-                "name": name, "coluType": op["elem"] == "column", "beamType": op["elem"] == "beam",
-                "wallType": False, "newSkins": [skin]}], "overwriteExisting": True})
-            pid = r["attributeIds"][0]["attributeId"]
+            pid = self._make_profile(f"N3DR {self.prefix} {op['elem']} {k:03d}", op["loops"], k,
+                                     coluType=op["elem"] == "column", beamType=op["elem"] == "beam")
         except Exception as e:
             return False, str(e)[:300]
         cmd, key = ("ModifyColumns", "columnsWithDetails") if op["elem"] == "column" else ("ModifyBeams", "beamsWithDetails")

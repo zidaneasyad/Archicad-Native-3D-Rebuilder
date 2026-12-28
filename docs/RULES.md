@@ -30,6 +30,10 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
 | A18 | Box behind fronts | box-sized part (all >= 250 mm) with separate front panels against one side | carcass boards 18 mm: 2 end Walls, back Wall, bottom + top Slab, starting behind the deepest real front (D8); nothing inside | MKC runs | M |
 | A19 | A handle is one bar | cluster of touching hardware-size parts (bar + standoffs + end caps + grip collars <= 50 mm) | one board element of the longest part's box; standoffs / caps dropped (flagged) | MKC 30 handles x 5 parts | H (user: "simplify") |
 | A20 | Micro bevel | a bevel / edge radius <= 12 % of its section's small side, at most 20 mm (R12 on a 117 mm foot: yes; R9 on an 18 mm board: no) | negligible: back to the sharp corner, and dropping it costs a reading nothing | WTB feet, leg edges | H (user: "micro bevel edge is negligible") |
+| A22 | Coarse facets: ask, do not guess | a run of straight facets on an outline that keeps turning one way, no corner sharper than 50 deg, within 5 % of its chord of one arc (at least 4 mm) | shown as "Are these curves?" in the 3D preview (`scripts/preview.py`). A person says arc / straight / other tool / leave out; the mark (`intent/<name>.json`) is laid over the reading and wins. Mirrored halves and identical parts share one arc depth. Never turned into an arc without a mark | WTB legs: 3 runs each; one arc per side sits 12.5 mm off the source corners at most, the bottom arch 4.7 mm | H (user: "the leg is supposed to use arch instead of segmented meshes ... preview in 3d first and user can annotate") |
+| A23 | Upright round piece | plan is one full circle, no hole, straight up, **taller than wide** | Column; never a Slab or a Wall (the same solid, so the score cannot tell them apart: 0.979 against 0.976 on an 8-sided leg). Both stay as choices in the preview. Only a straight piece becomes sure; a turned one (glass, sink fitting) is a Column too, but stays a question. Diameter = the circle its corners lie on: a fit through the facets reads a 25 mm leg with 8 sides as 23 mm | Client cabinet legs (d 25 x 75), read back from native Columns | H (user: "taller than wide and round becomes a Column") |
+| A24 | Shaped edging | one section along a line in plan (straight pieces and arcs), up to 60 mm thick, at most 40 corners, filling less than 92 % of its box | Wall with a new Archicad profile, line on the outer face; pieces that meet at a corner with the same section become Walls together and share ONE profile. More than 40 corners is a ribbed surface: a plain board. A framed door has another section near its ends: not this rule. From an Archicad Profile Wall the section is its OWN profile, used as it is (a joint only looks like a notch in the 3D body). The face can be redrawn in the preview, and the drawing wins | Client cabinet rim: 4 straight + 2 curved pieces, 25 x 38 mm, ends 0.0 mm and arcs 0.0 deg off the native Walls; a second client cabinet, 2 parts (overlap 1.0 / 0.9995 with the hand-made profile) | H (read back from native Profile Walls) |
+| A25 | Shape edited by hand | a person edits a node, a side or a face in the preview | the edited outline (points, arcs, depth, Wall thickness) is stored per outline as `shape` in `intent/<name>.json`, in the object's own metres, and replaces the reading's outline; the tool stays. Order: curves, then profile, then shape. A hand-set part is NOT snapped to the height datums (within 3 mm): what the person typed is what is built. An outline drawn on another reading (other tool or plane) is refused and listed, never bent to fit | 57 parts of 3 real objects, one edit each: preview against engine within 1 mm; unedited outlines written back: 0.0 mm off | H (user: "can the command and how to edit is the same as archicad? with the nodes, sides, and faces?") |
 | A8 | Thickness is not in the file | skin only | never invent silently: preset thickness + flag | KIT (user decision) | H |
 
 ## B. Boards
@@ -66,7 +70,7 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
 |---|---|---|---|
 | E1 | Profile wall | `CreateWalls` with `structureType: Profile` + `profileId`; profile y = height above the base, profile x = distance from the reference line, landing RIGHT when `flipped: true` (opposite to Basic walls); create it with the profile, because ModifyWalls cannot add one | H (probed) |
 | F2 | Shaped plate (table leg, foot, bracket, gable) | one shaped front / side profile, depth <= half its long side, **any thickness**: flat Extruded Shell cut by the profile, thickness = the depth; a mortise / through-hole = native Shell hole (`ModifyShells.holes`), not an SEO operator and not a Morph. Trace it clean: nicks and raster steps out, micro bevels sharp, >= 3 facets of one curve = one arc. One solid piece stays one element: a split must beat the Shell by > 0.03. Not for bent bars <= 30 mm (handles: Column + Beams) | H (user, WTB legs: "create that profile with shell and then extrude it") |
-| F3 | Long rod with a shaped section (stretcher, rail) | run >= 3 x its section, section not a rectangle: Beam + Profile | M (WTB) |
+| F3 | Long rod with a shaped section (stretcher, rail) | run >= 3 x its section, section not a rectangle: Beam + Profile. A rod that goes on round a corner is an edging: A24 | M (WTB) |
 | F5 | Blind recess (niche, sunk front) in a front / side face | native Shell hole that stops at the recess floor (`holes[].plane` + `depth`), never a filled solid. Silhouettes cannot show it: read it from a depth map. Recess >= 20 mm deep filled by a reading = penalty RECESS. Recess in the top / bottom face: not handled yet | M (TVC, live) |
 | F1 | Shell for vertical rounded frames | Extruded Shell, profile in the frame plane; surfaces set in pass 2 (ModifyShells) | H |
 
@@ -82,7 +86,7 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
   shares one tilt of 0.05-3 deg, turn it upright first (`read_mesh.py`, automatic). WTB stood 0.27 deg off and its top read as
   4 stacked Slabs (0.56); levelled: 1 Slab (0.98).
 - **G02 No element inside its neighbour (user, 2026-12-16: "the 2 elements should not overlap").** Parts are read one by one,
-  so check them together. Before reading: an end that stops inside a neighbour (<= 60 mm and <= 35 % of its length, the
+  so check them together. Before reading: an end that stops inside a neighbour (<= 60 mm and <= 50 % of its length, the
   neighbour's flat outer face covering its whole footprint) is cut at that face; hidden volume, the look is unchanged. A real
   mortise is a hole in that face, so a tenon is never cut. After planning: every pair of elements is checked.
   - **Slot** (the source has a recess there that the simple element fills): the part sitting in the slot cuts it, as a live
@@ -91,6 +95,11 @@ Evidence: **MSQM** = Rhino cabinetry, scored against the user's hand model (`scr
   - **Crossing** (both source parts have material there): reported, never "build".
   MSQM: 11 slots, read back from Archicad with 0 shared volume.
   WTB: legs sunk 37 mm into the feet. Living table: rails sunk 5 mm into the legs. `n3dr/engine/joints.py`.
+- **G03 One run, one Wall (user, 2026-12-16: "the wall should be connected, not divided by segment").** A file may cut a bent
+  frame in two bodies mid-run (client cabinet rim: two U shapes, 0.6 mm apart). Wall runs of one object that go straight on in each other
+  become one run, a closed ring when both ends meet: gap <= 1.5 mm, in line and equally thick within 0.5 mm, same bottom, top
+  and material. **Both parts must turn a corner**: two flat boards end to end are two doors and stay two. The first part keeps
+  the Element ID. Client cabinet: 1 join (8 Walls -> 6); nine other objects: none. `join_runs` in `n3dr/engine/joints.py`.
 - **Simplify first (user, 2026-12-14).** Order: drop scene / fragments (A9, A11, A15, A16) -> panels are one board (A17)
   -> boxes behind fronts are carcasses (A18) -> only then shape reading (G0). Detail is flagged, never modelled.
 - Speed: OBB from the 3x3 covariance (not an N x N SVD), mesh volume vectorised; simplify before the silhouette

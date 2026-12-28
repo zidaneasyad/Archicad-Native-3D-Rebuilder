@@ -165,7 +165,7 @@ def lower(data: dict, decisions: list, datums_mm: list | None = None):
 
         for i, e in enumerate(entries):
             b, p = e[0], e[1]
-            if p.tool not in ("SLAB", "WALL"):
+            if p.tool not in ("SLAB", "WALL") or p.params.get("drawn"):       # a height set by hand stays (A22)
                 continue
             q = p.params
             if _virtual(b):

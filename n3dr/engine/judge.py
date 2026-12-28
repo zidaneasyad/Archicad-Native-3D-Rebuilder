@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import os
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import contextmanager
 from dataclasses import replace as dc_replace
 
@@ -66,6 +66,8 @@ OVERFILL = 1.20                     # a solid part's candidate this much bigger 
 ARC_TOL_DEG = 2.0                   # an arc closes its corner when |sweep - turn| <= this
 ONE_PIECE = 0.03                    # a split reading must beat the one-piece shaped Shell by more than this
 LEG_PIECE = 0.120                   # m: a collar / cap / foot on a leg is at most this wide (A13, A21)
+UPRIGHT = "circle swept up -> COLUMN"    # A23: round and taller than wide = a Column, never a Slab or a Wall
+CORNERS_ROUND = 0.00025             # m: all corners this close to one circle: that circle is the true size
 POCKET_DEEP = 0.020                 # m: a recess this deep is shape: the reading must keep it
 POCKET_MIN = 0.005                  # m: shallower is detail (L7)
 POCKET_SHARE = 0.01                 # ... and its floor covers at least this share of the face
@@ -405,6 +407,20 @@ def _is_circle(loop):
     return c, float(np.mean([x["r"] for x in s]))
 
 
+def _corner_circle(V):
+    """Diameter of the circle all corners of an upright round piece lie on, or None (tapered, leaning, turned). Facets cut
+    across the circle they stand for: a fit through the outline reads an 8-sided 25 mm leg as 23 mm."""
+    P = np.unique(np.round(np.asarray(V, float)[:, :2], 6), axis=0)
+    c = (P.min(0) + P.max(0)) / 2
+    d = np.hypot(*(P - c).T)
+    ring = P[d > 0.5 * d.max()]                              # without the middle point of a fan-shaped cap
+    if len(ring) < 6:
+        return None
+    c, _, _ = cad._circle_fit(ring)
+    r = np.hypot(*(ring - c).T)
+    return float(2 * r.mean()) if np.ptp(r) <= CORNERS_ROUND else None
+
+
 # ------------------------------------------------------------------ prisms: the predicted solid of a member
 def _prism(o, e1, e2, d, l0, l1, outer, holes=()):
     return {"o": np.asarray(o, float), "e1": np.asarray(e1, float), "e2": np.asarray(e2, float),
@@ -486,10 +502,14 @@ def member_prisms(tool, q, part, V, virtual):
     if tool == "WALL":
         if "path" in q:
             path = q["path"]
-            fp = _footprint(path, q["origin"], float(q["thickness"]), q.get("ref"))
-            z0, h = float(q["z0"]), float(q["height"])
             n = len(path["points"]) - (0 if path.get("closed") else 1)
             loops.append({"points": path["points"], "arcs": path.get("arcs", []), "closed": bool(path.get("closed"))})
+            if "profile" in q:                               # A24: a shaped section along the path
+                from .section import prisms
+                loops.append({**q["profile"], "closed": True})
+                return prisms(q), 2 * n + 2 + max(0, len(q["profile"]["points"]) - 4), loops
+            fp = _footprint(path, q["origin"], float(q["thickness"]), q.get("ref"))
+            z0, h = float(q["z0"]), float(q["height"])
             return _poly_prisms(fp, z0, z0 + h), 2 * n + (0 if path.get("closed") else 2), loops
         d = np.array(q["direction"], float)[:2]
         d /= np.linalg.norm(d)
@@ -1206,6 +1226,19 @@ def _rules_candidates(k, p, subs):
     return []
 
 
+def _section_candidates(k, body, V, polys, items, gc, cands):
+    """A24: one shaped section along a line in plan -> WALL with a profile. (candidates, share of its box the section fills)"""
+    from . import section
+    if len(items) != 1:
+        return [], 1.0
+    poly = _polygon(_segs_to_pa(items[0]["outer"], lambda P: P))
+    if poly is None or 2 * poly.area / max(poly.length, 1e-9) > BAND_MAX:
+        return [], 1.0
+    paths = [q for c in cands for t, q, _, _ in c["members"] if t == "WALL" and "path" in q and len(c["members"]) == 1]
+    hit = section.read(V, polys, paths, gc, (body.get("source") or {}).get("profile"))
+    return ([_single_or_subs("geon", section.GEON, k, body, V, [("WALL", hit[0], None)])], hit[1]) if hit else ([], 1.0)
+
+
 def _base_part(k, V, tool, reason, params, center=None):
     d, ax, c = _obb(V)
     return Part(index=k, tool=tool, reason=reason, dims=[float(x) for x in d],
@@ -1292,11 +1325,11 @@ def _plan_candidates(k, body, V, frame, items, gc, leg=False):
     if len(items) == 1 and not items[0]["holes"]:
         lo, hi = V.min(0), V.max(0)
         circ = _is_circle(items[0]["outer"])
-        if circ is not None and (leg or H >= 1.5 * 2 * circ[1]):
-            pe = np.ptp(cad.to_frame(V, frame)[:, :2], axis=0)        # never wider than the part's own plan box
-            out.append(_single_or_subs("geon", "circle swept up -> COLUMN", k, body, V, [
-                ("COLUMN", {"box": [lo.tolist(), hi.tolist()], "section": "circle",
-                            "diameter": float(min(2 * circ[1], pe.min()))}, None)]))
+        pe = np.ptp(cad.to_frame(V, frame)[:, :2], axis=0)
+        if circ is not None and (leg or H > pe.max()):                # A23: taller than wide
+            out.append(_single_or_subs("geon", UPRIGHT, k, body, V, [
+                ("COLUMN", {"box": [lo.tolist(), hi.tolist()], "section": "circle",      # else never wider than the plan box
+                            "diameter": _corner_circle(V) or float(min(2 * circ[1], pe.min()))}, None)]))
         elif circ is None and len(items[0]["outer"]["segs"]) == 4 and max(hi[:2] - lo[:2]) <= 0.12 \
                 and (leg or H >= 4 * max(hi[:2] - lo[:2])) and max(hi[:2] - lo[:2]) < 2 * min(hi[:2] - lo[:2]):
             # compact plan only (boards._compact): a thin plan rectangle is a board standing up, not a column
@@ -1742,7 +1775,7 @@ def _score(c, real, frame, V, ctx):
             crit["DOUBT"] = 0.02
     nops = sum(bool(q.get("operator")) for _, q, _, _ in c["members"])
     edit = max(EDIT_COST.get(t, 0.15) for (t, q, _, _) in c["members"] if not q.get("operator"))
-    if any(o.get("op") == "profile" for _, q, _, _ in c["members"] for o in (q.get("revise") or [])):
+    if any("profile" in q or any(o.get("op") == "profile" for o in (q.get("revise") or [])) for _, q, _, _ in c["members"]):
         edit = max(edit, EDIT_PROFILE)
     edit += EDIT_SEO * nops                                 # each operator + its SEO link is one more edit
     crit["EDIT"] = -edit
@@ -1767,6 +1800,15 @@ def _winner_for_lower(c):
         if tool != "MORPH" or c["source"] == "rules":
             w["part"] = P
     return w
+
+
+def _choices(scored, shaped=None, top=6):
+    """The best reading of every distinct tool set, best first: what a person may pick instead (engine/intent.py). A Wall
+    with its true section (shaped) stands for the plain one."""
+    best = {}
+    for c in scored:
+        best.setdefault(c["sig"], shaped if shaped is not None and c["sig"] == ("WALL",) else c)
+    return [{**_winner_for_lower(c), "sig": list(sig)} for sig, c in list(best.items())[:top]]
 
 
 def _piece_body(body, Vp, T, k, j):
@@ -2098,6 +2140,12 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
             cands += _shaped_candidates(k, body, V, frame, vn, outl[vn], gc, ctx["pockets"][vn], sils[vn])
         except Exception as e:
             log(f"  #{k} {vn} shaped profile failed: {e!r}")
+    filled_box = 1.0
+    try:
+        more, filled_box = _section_candidates(k, body, V, polys, outl["PLAN"], gc, cands)
+        cands += more
+    except Exception as e:
+        log(f"  #{k} section failed: {e!r}")
     try:
         cands += _lean_candidates(k, body, V, polys)
     except Exception as e:
@@ -2153,7 +2201,33 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
             scored.remove(one)
             scored.insert(0, one)
             best = one
-    other = next((c for c in scored[1:] if c["sig"] != best["sig"]
+    from .section import GEON, SHAPED
+    shaped = next((c for c in scored if c["geon"] == GEON), None)  # A24: at 1:50 a plain board looks the same, but the section
+    if shaped is not None:                                         # is what the piece is about. A straight one that is no
+        scored.remove(shaped)                                      # plain board here keeps its tool: only its neighbours can
+        best, path = scored[0], shaped["members"][0][1]["path"]    # tell an edging from a rod (section.edging)
+        more = best["score"]["total"] - shaped["score"]["total"]
+        if filled_box <= SHAPED and best["sig"] in (("SLAB",), ("WALL",)):
+            if more >= 0:
+                shaped["score"]["critics"]["SECTION"] = round(more + 1e-4, 4)
+                shaped["score"]["total"] = round(best["score"]["total"] + 1e-4, 4)
+            best = shaped
+        elif more < 0 and (path["arcs"] or len(path["points"]) > 2):
+            best = shaped
+        scored.insert(0 if best is shaped else next((i for i, c in enumerate(scored) if i and c["score"]["total"]
+                                                     < shaped["score"]["total"]), len(scored)), shaped)
+    up = next((c for c in scored if c["geon"] == UPRIGHT), None)   # A23: a Slab or a Wall is the same solid here, so the
+    if up is not None and best["sig"] in (("SLAB",), ("WALL",)):   # shape cannot choose: what it is does. They stay as choices
+        up["score"]["critics"]["UPRIGHT"] = round(best["score"]["total"] - up["score"]["total"] + 1e-4, 4)
+        up["score"]["total"] = round(best["score"]["total"] + 1e-4, 4)
+        scored.remove(up)
+        scored.insert(0, up)
+        best = up
+    straight = up is not None and best["sig"] == ("COLUMN",) and _corner_circle(V) is not None
+    same = (("SLAB",), ("WALL",)) if straight else ()              # a bottle or a glass stays a question
+    if best is shaped:                                             # the same solid with its section left out, or as a rod
+        same = (("SLAB",), ("BEAM",))
+    other = next((c for c in scored[1:] if c["sig"] != best["sig"] and c["sig"] not in same and c is not shaped
                   and not ("ONE_PIECE" in best["score"]["critics"] and c["source"] == "split")), None)
     margin = 1.0 if other is None else _clamp((best["score"]["total"] - other["score"]["total"]) / MARGIN_SPAN)
     vis, vis_per = _visibility(V, polys, views, k)
@@ -2185,7 +2259,8 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
            "margin": round(margin, 4), "visibility": round(vis, 4)}
     inf = {"thin": thin, "hollow": ctx["hollow"], "plan_filled": filled, "fill": round(fill, 3), "visibility_per_view": vis_per,
                "candidates": [{"source": c["source"], "tool": c["tool"], "members": list(c["sig"]),
-                               "geon": c["geon"], "score": c["score"]} for c in scored]}
+                               "geon": c["geon"], "score": c["score"]} for c in scored],
+           "choices": _choices(scored, shaped if filled_box <= SHAPED else None)}
     log(f"#{k:3d} {best['source']:5s} {best['tool']:7s} x{len(best['members']):<2d} conf {conf:.2f} {action:5s} "
         + " | ".join(f"{c['source']}/{c['tool']}x{len(c['members'])} {c['score']['total']:.2f}" for c in scored))
     return dec, inf
@@ -2225,21 +2300,28 @@ def _pool(n):
                 os.environ[v] = old
 
 
-def _run_jobs(todo, ex):
-    """(dec, info, log lines) per part, in part order. Biggest parts start first, so no worker ends on a long one."""
+def _run_jobs(todo, ex, progress=None):
+    """(dec, info, log lines) per part, in part order. Biggest parts start first, so no worker ends on a long one.
+    progress(dec, info) is called for every part as soon as it is read, in any order."""
+    def tell(r):
+        if progress:
+            progress(r[0], r[1])
+        return r
     if ex is None:
-        return map(_judge_job, todo)
+        return (tell(_judge_job(a)) for a in todo)
     fut = {a[0]: ex.submit(_judge_job, a) for a in sorted(todo, key=lambda a: -len(a[1].get("polygons", [])))}
+    for f in as_completed(fut.values()) if progress else ():
+        tell(f.result())
     return [fut[a[0]].result() for a in todo]
 
 
-def judge(data: dict, views: dict | None = None, log=print, only=None, jobs=1):
+def judge(data: dict, views: dict | None = None, log=print, only=None, jobs=1, progress=None):
     """Stages 3-5. jobs: worker processes (None = automatic; the calling script needs a __main__ guard). Returns (decisions for lower(), info {per-part candidates summary, seconds})."""
     with _pool(_workers(jobs, len(bodies_of(data)))) as ex:
-        return _judge(data, views, log, only, ex)
+        return _judge(data, views, log, only, ex, progress)
 
 
-def _judge(data, views, log, only, ex):
+def _judge(data, views, log, only, ex, progress=None):
     t0 = time.time()
     bodies = bodies_of(data)
     rules = classify(data, ex and ex.map)                     # sets meta.group_center on the bodies
@@ -2265,16 +2347,18 @@ def _judge(data, views, log, only, ex):
             decisions.append({"part": k, "winner": w, "runner_up": None, "confidence": 1.0,
                               "action": "skip" if p.tool == "SKIP" else "object",
                               "why": [f"rules: {p.tool} ({p.reason})", "not judged (out of scope for native tools)"]})
+            if progress:
+                progress(decisions[-1], {})
             continue
         todo.append((k, body, p, subs_of.get(k, []), datums, slim))
-    for (k, *_), (dec, inf, lines) in zip(todo, _run_jobs(todo, ex)):
+    for (k, *_), (dec, inf, lines) in zip(todo, _run_jobs(todo, ex, progress)):
         decisions.append(dec)
         info[k] = inf
         for ln in lines:
             log(ln)
     again = _leg_pieces(bodies, decisions) if only is None else {}
     redo = [(*t, True) for t in todo if t[0] in again]
-    for (k, *_), (dec, inf, lines) in zip(redo, _run_jobs(redo, ex)):
+    for (k, *_), (dec, inf, lines) in zip(redo, _run_jobs(redo, ex, progress)):
         if dec["winner"]["tool"] == "COLUMN":
             decisions[next(i for i, d in enumerate(decisions) if d["part"] == k)], info[k] = dec, inf
             log(f"  #{k} sits on the end of a leg: COLUMN, not a slab (A21)")
@@ -2283,4 +2367,6 @@ def _judge(data, views, log, only, ex):
     for k, (j, end) in again.items():
         if won[k]["tool"] == won[j]["tool"] == "COLUMN":
             _meet(won[j]["params"], won[k]["params"], end)
+    from .section import edging
+    edging(decisions, info, log)
     return decisions, {"parts": info, "seconds": {"classify": round(t_cls, 1), "total": round(time.time() - t0, 1)}}

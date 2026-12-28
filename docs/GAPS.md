@@ -23,6 +23,7 @@
    Workaround: elevation-rounded parts become an Extruded Shell (user method), not a profiled wall.
    **Correction 2026-12-14:** `CreateWalls` *does* take `structureType: Profile` + `profileId` (a complex-profile wall);
    only `ModifyWalls` cannot. A profile wall must be created with its profile, not revised into one.
+   **2026-12-28:** the engine uses this (rule A24): it makes the profile first, then the Walls with it.
 10. **Wall `arcAngle` is stored positive** (CCW from beg to end); a negative value is drawn on the wrong side.
     Workaround: clockwise arc -> swap beg/end, send |angle|. Polygon arcs (slab, shell, profile) do honour the sign.
 11. **`CreateShells` takes no surface overrides** (top/side/bottomMaterial refused); `ModifyShells` does -> pass 2.
@@ -42,7 +43,12 @@
     above the wall base; profile x = distance from the reference line, landing RIGHT of beg->end when `flipped: true`
     (a Basic wall's thickness goes LEFT). Coordinates are absolute: an offset profile stays offset.
     Stone edges #54/#55: an open edge band, constant 25 x 38 mm nosing section along a plan path (straight + R50 arc).
-    `boards.sweep()` finds path + width; the vertical section cut still returns no ring (unfinished, not wired in).
+    Solved 2026-12-28 by `engine/section.py` (rule A24; `boards.sweep()` is gone). The side was checked on 6 real Profile Walls,
+    straight and curved: the Writer mirrors the section (x -> -x). A clockwise arc needs `flipped: false`; that case and the first
+    live build with new profiles are **not tested yet**.
+    `CreateProfiles` with `overwriteExisting` ADDS `newSkins` to the skins a profile already has (`replaceSkins` replaces them, also
+    in older elements that use it). `Get3DGeometryOfElements` returns the body AFTER neighbours have cut into it; the drawn section
+    is only in `GetProfiles`. So the Writer never overwrites: an identical profile is used again, else the name gets " (2)".
 19. **One bad element sinks its whole batch** (engine run 2026-12-15). `CreateSlabs` validates the batch as one JSON:
     a single 2-point outline (a full circle read as 2 half arcs) failed all 32 slabs. Fix: circles become 4 quarter arcs
     (`judge._segs_to_pa`). Still open: Writer should validate each payload (>= 3 points) and retry the batch without bad items.
@@ -78,3 +84,7 @@
 31. **Archicad drops the arc on the closing edge of a Shell contour or hole** without an error (2026-12-16, TV cabinet: one
     corner of each door came out cut off). The Writer now starts every loop so that a straight edge closes it (`line_last`).
 32. **Recesses in the top or bottom face** (sink, tray) are still invisible to the engine: only front / side faces are read (F5).
+33. **The preview's pet palette is not all of Archicad's** (2026-12-28). Missing: Rotate, Mirror, Multiply, tangent curve. Add to /
+    Subtract from polygon take a rectangle across one side, not a free polygon. A leaning or tapered Column, a bent Shell and cut-out
+    operators have no nodes to edit. Extra, not in Archicad: Remove node, One curve between two nodes. The name "Push/Pull" for a face
+    is from general knowledge; the Graphisoft help pages read for this name only the polygon commands, Fillet/Chamfer and Stretch.

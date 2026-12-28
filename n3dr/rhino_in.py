@@ -196,7 +196,6 @@ def read_3dm(path: str) -> dict:
             "materials": _materials(f)}
 
 
-DROPBOX_LOCAL = r"C:\Users\Zidane Asyad\enzyme apd Dropbox"
 KEYWORD_COLOURS = {"oak": [0.66, 0.50, 0.34], "wood": [0.60, 0.45, 0.30], "beige": [0.80, 0.75, 0.66],
                    "stone": [0.72, 0.70, 0.66], "bronze": [0.42, 0.31, 0.17], "carpet": [0.72, 0.66, 0.56],
                    "chrome": [0.80, 0.80, 0.82]}
@@ -207,10 +206,10 @@ def _local_texture(p: str | None) -> str | None:
     if not p:
         return None
     q = p.replace("\\", "/")
-    k = q.find("enzyme apd Dropbox/")
-    if k >= 0:
-        q = DROPBOX_LOCAL + "/" + q[k + len("enzyme apd Dropbox/"):]
     from pathlib import Path
+    root, box, rest = q.partition("Dropbox/")            # saved on another computer: the same file in this one's Dropbox
+    if box:
+        q = f"{Path.home().as_posix()}/{root.rsplit('/', 1)[-1]}{box}{rest}"
     return str(Path(q)) if Path(q).exists() else None
 
 

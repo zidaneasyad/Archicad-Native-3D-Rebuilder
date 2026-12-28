@@ -2,6 +2,7 @@
 
 trim_buried(data)  BEFORE reading: an end that stops inside a neighbour (a leg sunk 37 mm into its foot: usual in game
                    models, nobody sees it) is cut off at the neighbour's face. Hidden volume only, so the look is the same.
+join_runs(...)     AFTER lowering: a bent frame that the file cuts in pieces mid-run is one run of Walls again (G03).
 clashes(prisms)    AFTER lowering: overlaps left between the planned elements, reported (crossings, missed joints).
 """
 from __future__ import annotations
@@ -20,6 +21,9 @@ FACE_FLAT = 0.0005     # m: a host face is flat within this
 COVER = 0.97           # the host's face covers this much of the buried footprint (a real mortise is a hole: no trim)
 HOLLOW = 0.03          # a hollow part (glass, tube) fills only this much of the slot it stands in
 SWALLOW = 0.8          # a cut may not take more than this share of an element
+RUN_GAP = 0.0015       # m, G03: two ends of one run are at most this far apart ...
+RUN_OFF = 0.0005       # m: ... in line, and equally thick, within this
+RUN_LEVEL = 0.001      # m: same bottom and top within this
 CLASH_DEPTH = 0.002    # m: planned elements may overlap this much (the live check's tolerance)
 
 
@@ -52,12 +56,13 @@ def _outer_faces(V, T, top=12):
         i = int(np.argmax(np.where(left, A, 0)))
         same = left & (np.abs(N @ N[i]) > 0.99999)
         left &= ~same
+        F = T[same]                                          # (only these can lie in the face: dense meshes have few)
         for n in (N[i], -N[i]):
             s = V @ n
             h = float(s.max())
-            f = same & (s[T].min(1) > h - FACE_FLAT)
-            if f.any():
-                out.append((n, h, T[f]))
+            f = F[s[F].min(1) > h - FACE_FLAT]
+            if len(f):
+                out.append((n, h, f))
     return out
 
 
@@ -125,7 +130,9 @@ def trim_buried(data: dict, log=print):
         """How part a's end sits in part b: (depth share, depth, normal, offset) or None."""
         V = arr[a][0]
         best = None
-        for n, h, F in faces.setdefault(b, _outer_faces(*arr[b])):
+        if b not in faces:
+            faces[b] = _outer_faces(*arr[b])
+        for n, h, F in faces[b]:
             s = V @ n - h
             depth, length = -float(s.min()), float(np.ptp(s))
             if not SINK_MIN < depth <= min(SINK_MAX, SINK_SHARE * length) or depth >= np.ptp(arr[b][0] @ n) - SINK_MIN:
@@ -164,6 +171,110 @@ def trim_buried(data: dict, log=print):
             if depth >= CLASH_DEPTH:
                 log(f"  #{i} ends {depth * 1000:.1f} mm inside #{j}: trimmed to its face (G02)")
     return ({**data, "parts": bodies} if done else data), done
+
+
+def _run(p):
+    """An open Wall path with a straight piece at both ends and a corner in between: (points, arcs), else None."""
+    q = p.params
+    if p.tool != "WALL" or "path" not in q or q["path"]["closed"] or q.get("operator"):
+        return None
+    if any(o["op"] != "wall_arcs" for o in q.get("revise", [])):      # openings are placed along the old run
+        return None
+    C = np.array(q["path"]["points"], float)[:, :2] + np.array(q["origin"], float)[:2]
+    arcs = [dict(a) for a in q["path"]["arcs"]]
+    if len(C) < 3 or any(a["begIndex"] == 0 or a["endIndex"] >= len(C) - 1 for a in arcs):
+        return None
+    D = np.diff(C, axis=0)
+    D /= np.maximum(np.linalg.norm(D, axis=1), 1e-12)[:, None]
+    return (C, arcs) if np.abs(D[1:] @ [-D[0, 1], D[0, 0]]).max() > 0.5 else None      # (turns 30 deg or more)
+
+
+def _meets(C, E):
+    """The run C goes straight on in E: the sideways step from C's line to E's (m, vector), else None."""
+    d = (C[-1] - C[-2]) / np.linalg.norm(C[-1] - C[-2])
+    e = (E[1] - E[0]) / np.linalg.norm(E[1] - E[0])
+    g = E[0] - C[-1]
+    off = g - d * (g @ d)
+    return off if d @ e > 0.99998 and abs(g @ d) <= RUN_GAP and np.linalg.norm(off) <= RUN_OFF else None
+
+
+def _onto(C, arcs, off):
+    """C with its first straight piece moved sideways by -off (the corner behind it goes along, so its arc stays exact)."""
+    C = C.copy()
+    C[:2] -= off
+    if any(a["begIndex"] == 1 for a in arcs):
+        C[2] -= off
+    return C
+
+
+def join_runs(data: dict, parts: list, log=print) -> list[dict]:
+    """G03: bent Wall runs of different parts that go straight on in each other become one run (a ring when both ends
+    meet), so no Wall is divided where the file happens to cut the frame. Both parts must turn a corner: two flat boards
+    end to end are two doors. The first part keeps the run, the others become SKIP; parts and data are changed in place.
+    [{part, joined: [parts], closed}]"""
+    bodies, out = data["parts"], {}
+    meta = lambda k: bodies[k].get("meta", {})
+    group = {k: i for i, g in enumerate(data.get("groups") or []) for k in g}
+    runs = {k: r for k, p in enumerate(parts) if (r := _run(p))}
+
+    def alike(a, b):
+        p, q = parts[a].params, parts[b].params
+        return group.get(a) == group.get(b) and meta(a).get("layer") == meta(b).get("layer") and p.get("ref") == q.get("ref") \
+            and abs(p["thickness"] - q["thickness"]) <= RUN_OFF and abs(p["z0"] - q["z0"]) <= RUN_LEVEL \
+            and abs(p["z0"] + p["height"] - q["z0"] - q["height"]) <= RUN_LEVEL \
+            and (p.get("profile") or {}).get("points") == (q.get("profile") or {}).get("points")
+
+    def turned(r):
+        C, arcs = r
+        m = len(C) - 1
+        return C[::-1], [{**a, "begIndex": m - a["endIndex"], "endIndex": m - a["begIndex"], "arcAngle": -a["arcAngle"]}
+                         for a in arcs][::-1]
+
+    def options(a, b):
+        """(first, second) both ways round; a path may only be turned when its line is the middle of the board."""
+        A, B = runs[a], runs[b]
+        yield A, B
+        yield B, A
+        if parts[a].params.get("ref") in (None, "Center"):
+            yield A, turned(B)
+            yield turned(B), A
+
+    def link(a, b):
+        for (C, ca), (E, ea) in options(a, b):
+            off = _meets(C, E)
+            if off is not None:
+                E, s = _onto(E, ea, off), len(C) - 2             # both seam points go: C[:-1] + E[1:]
+                return np.vstack([C[:-1], E[1:]]), ca + [{**x, "begIndex": x["begIndex"] + s, "endIndex": x["endIndex"] + s}
+                                                         for x in ea]
+        return None
+
+    for a in sorted(runs):
+        b = a
+        while a in runs and b is not None:
+            b = next((b for b in runs if b > a and alike(a, b) and (r := link(a, b))), None)
+            if b is not None:
+                runs[a] = r
+                del runs[b]
+                out.setdefault(a, []).append(b)
+    rows = []
+    for a, others in out.items():
+        C, arcs = runs[a]
+        off = _meets(C, C)
+        closed = off is not None
+        if closed:
+            C = _onto(C, arcs, off)[1:-1]
+            arcs = [{**x, "begIndex": x["begIndex"] - 1, "endIndex": x["endIndex"] - 1} for x in arcs]
+        q = parts[a].params
+        o = np.array(q["origin"], float)
+        q["path"] = {**q["path"], "points": [tuple(map(float, c - o[:2])) for c in C], "arcs": arcs, "closed": closed}
+        q["revise"] = [{"op": "wall_arcs"}] if arcs else []
+        bodies[a] = {**bodies[a], "meta": {**meta(a), "joined": others}}
+        for b in others:
+            parts[b].tool, parts[b].reason = "SKIP", f"one run with part {a} (G03)"
+            parts[b].params = {k: v for k, v in parts[b].params.items() if k != "revise"}     # nothing left to revise
+        rows.append({"part": a, "joined": others, "closed": closed})
+        log(f"  #{a} goes on in {', '.join(f'#{b}' for b in others)}: one {'closed ' if closed else ''}run of Walls (G03)")
+    return rows
 
 
 def _inside(P, pr):

@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Native rebuild preview</title>
+<meta name="claude:search" content="A 3D preview of a furniture object before it is rebuilt with native Archicad tools. Turn the model, click a part, edit its nodes, sides and faces with the commands of Archicad's pet palette, redraw the profile face of a Wall or a Beam, choose another tool for the part, leave it out or pin a note. Shows only the native result, as oak-coloured solids on a plain ground. Also: model viewer, annotation tool, intent editor.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121110);--ink:light-dark(#141210,#f3efe9);--soft:light-dark(#6a635b,#a89f94);
+--line:light-dark(#ddd8d1,#35312c);--fill:light-dark(#f4f1ec,#1e1c19);--mark:light-dark(#d9330a,#ff6a3d);--onmark:light-dark(#fff,#1a0d07);
+--sure:light-dark(#dcbd8e,#b8935f);--look:light-dark(#f2c230,#d3a21c);--ask:light-dark(#8fa9bd,#6f8ca3);--set:light-dark(#7fb08a,#5f9470);}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,"Helvetica Neue",Arial,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 360px;overflow:hidden}
+#view{position:relative;height:100%;overflow:hidden}
+canvas,#over{position:absolute;inset:0;width:100%;height:100%;display:block}
+canvas{touch-action:none;cursor:grab}canvas.drag{cursor:grabbing}canvas.pin{cursor:crosshair}
+#over{pointer-events:none;overflow:visible}
+#over .hit{pointer-events:all;cursor:pointer;fill:transparent}
+#over .hitl{pointer-events:stroke;fill:none;stroke:transparent;cursor:pointer;touch-action:none}#over .hitl:hover,#face2 [data-e]:hover{stroke:var(--mark);stroke-opacity:.35}
+#over .hit[data-i]:hover,#face2 [data-c]:hover{fill:var(--mark);fill-opacity:.3}#over .hit{touch-action:none}
+#cap{position:absolute;inset:0;touch-action:none;cursor:crosshair}#cap[hidden]{display:none}
+#pet{position:absolute;left:0;top:0;width:max-content;max-width:min(338px,calc(100% - 16px));background:var(--bg);border:1px solid var(--ink);border-radius:8px;padding:6px;box-shadow:0 6px 22px rgb(0 0 0/.22)}#pet[hidden]{display:none}#pet.drag{pointer-events:none}
+#pet .ic{display:flex;flex-wrap:wrap;gap:2px}#pet .ic button{width:38px;min-height:38px;padding:0;display:grid;place-items:center;border-radius:6px}#pet svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#pet .nm{font-weight:600;padding:4px 4px 2px}#pet .tk{display:flex;flex-wrap:wrap;gap:4px 8px;padding:2px 4px 4px}#pet .tk label{display:flex;align-items:center;gap:5px;font-size:14px;color:var(--soft)}
+#pet .tk input[inputmode]{width:74px;font:inherit;font-size:15px;color:var(--ink);background:var(--fill);border:1px solid var(--line);border-radius:6px;padding:4px 6px;min-height:32px;font-variant-numeric:tabular-nums}#pet .tk input.on{border-color:var(--mark)}
+#pet .info{padding:0 4px 2px;font-size:14px;color:var(--soft)}#pet .btns{margin:6px 4px 2px}#pet .btns button{min-height:36px}
+#over text{font:700 13px Archivo,Arial,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.bar{position:absolute;left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.bar>*{pointer-events:auto}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden}
+button{font:inherit;font-weight:500;color:var(--ink);background:none;border:0;min-height:40px;padding:0 12px;cursor:pointer}
+button:hover{background:var(--fill)}button:disabled{opacity:.4;cursor:default;background:none}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.seg :focus-visible{outline-offset:-3px}
+#hint{position:absolute;left:16px;bottom:14px;right:16px;color:var(--soft);font-size:14px;pointer-events:none;background:color-mix(in srgb,var(--bg) 82%,transparent);border-radius:6px;padding:2px 6px}
+#panel{height:100%;overflow-y:auto;border-left:1px solid var(--line);padding:18px 18px 40px}
+h1{font-size:26px;line-height:1.1;font-weight:700;margin:0 0 4px;letter-spacing:-.01em;overflow-wrap:anywhere}
+h2{font-size:20px;line-height:1.2;font-weight:700;margin:0}
+h3{font-size:15px;font-weight:700;margin:24px 0 6px}
+p{margin:0 0 8px}.soft{color:var(--soft)}
+#parts{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0;padding:0 0 18px;border-bottom:1px solid var(--line);max-height:190px;overflow-y:auto}
+#parts button{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:8px;padding:0 10px;min-height:38px;font-size:14px}
+#parts button[aria-pressed=true]{border-color:var(--ink)}
+i.dot{width:12px;height:12px;border-radius:3px;flex:none;background:var(--c)}
+#parts b{color:var(--mark)}#parts [aria-pressed=true] b{color:inherit}
+.head{display:flex;justify-content:space-between;align-items:start;gap:8px;margin-top:18px}
+.tag{display:inline-flex;align-items:center;gap:7px;font-size:14px}
+.do{background:var(--mark);color:var(--onmark);border-radius:8px;font-weight:600;padding:0 16px}
+.do:hover{background:var(--mark);filter:brightness(1.08)}
+.alt{border:1px solid var(--line);border-radius:8px}
+.row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.row>b{width:26px;height:26px;border-radius:50%;border:2px solid var(--mark);color:var(--mark);display:grid;place-items:center;font-size:13px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+label.ck{display:flex;gap:9px;align-items:center;min-height:34px;cursor:pointer}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;margin:0;accent-color:var(--mark);flex:none}
+label.op{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:42px;border-top:1px solid var(--line);cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--mark);height:28px;margin:0}
+textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:76px;resize:vertical}
+.mine{padding:8px 0;border-top:1px solid var(--line)}.mine>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+details{margin-top:22px;border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer;font-weight:600;min-height:30px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:8px 0;font-size:14px}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+.warn{color:var(--mark);font-weight:500}
+#ed{position:absolute;inset:0;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr)}#ed[hidden]{display:none}
+#ed header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 12px 8px 16px}#ed header .btns{margin:0;flex-wrap:nowrap}#ed header strong{flex:1 1 150px}@media(max-width:480px){#ed header{flex-wrap:wrap}}
+#face2{width:100%;height:100%;display:block;touch-action:none;user-select:none}
+#face2 text{font:500 13px Archivo,Arial,sans-serif;fill:var(--ink);text-anchor:middle}
+#face2 [data-c],#face2 [data-e]{cursor:pointer;pointer-events:all}
+.face{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;margin:8px 0}.face svg{width:96px;height:96px;background:var(--fill);border-radius:8px;display:block}
+.xy{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}.xy label{font-size:14px;color:var(--soft)}
+input[type=number]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px}
+@media(min-width:821px) and (max-width:1079px) and (min-height:620px){#view.split canvas,#view.split #over{height:42%;bottom:auto}#view.split #hint{display:none}#view.split #ed{top:42%;border-top:1px solid var(--line)}}
+@media(min-width:1080px){#view.split canvas,#view.split #over{width:46%;right:auto}#view.split .bar,#view.split #hint{right:calc(54% + 12px)}#view.split #ed{left:46%;border-left:1px solid var(--line)}}
+#saved{font-size:14px;color:var(--soft);margin:0}
+@media(max-width:820px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:54% 46%}#panel{border-left:0;border-top:1px solid var(--line);padding:14px 16px 40px}#hint{font-size:13px;bottom:8px}.bar button{padding:0 10px;font-size:14px}#parts{max-height:96px}}
+</style></head><body>
+<section id="view" aria-label="3D view">
+<canvas id="gl"></canvas><svg id="over"></svg>
+<div class="bar">
+<div class="seg" role="group" aria-label="View" id="views"><button data-v="axo">Axo</button><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="top">Top</button><button data-v="face" id="face" disabled>Face the part</button></div>
+<div class="seg"><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
+</div>
+<div id="hint"></div>
+<div id="ed" hidden><header><strong id="edname"></strong><div class="btns"><button class="alt" id="zout" aria-label="Zoom out">−</button><button class="alt" id="zin" aria-label="Zoom in">+</button><button class="alt" id="fit">Fit</button><button class="do" id="done">Done</button></div></header><svg id="face2" role="application" aria-label="Profile face. Drag a corner, or click a corner or a side and use the commands that open beside it."></svg></div>
+<div id="cap" hidden></div><div id="pet" role="dialog" aria-label="Pet palette" hidden></div>
+</section>
+<aside id="panel">
+<h1 id="name">Loading the object</h1><p id="sum" class="soft"></p><p id="saved" role="status"></p>
+<div id="parts"></div><div id="detail"></div>
+</aside>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const add=(a,b)=>a.map((x,i)=>x+b[i]),sub=(a,b)=>a.map((x,i)=>x-b[i]),mul=(a,k)=>a.map(x=>x*k),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),
+ cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(...a),unit=a=>mul(a,1/(len(a)||1)),dist=(a,b)=>len(sub(a,b));
+const mm=x=>{const v=x*1000;return(Math.abs(v)<9.95?v.toFixed(1):Math.round(v))+' mm'},deg=Math.PI/180;
+const copy=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- outlines: the same arithmetic as n3dr/engine/intent.py, which rebuilds every mark for the real build */
+const ANCHOR=.005,MIRROR=.02;
+const to3=(o,p)=>add(o.o,add(mul(o.e1,p[0]),mul(o.e2,p[1]))),to2=(o,p)=>{const d=sub(p,o.o);return[dot(d,o.e1),dot(d,o.e2)]};
+function centre(a,b,s){const d=dist(a,b),h=d/2/Math.tan(s/2),n=[-(b[1]-a[1])/d,(b[0]-a[0])/d];return{c:[(a[0]+b[0])/2+n[0]*h,(a[1]+b[1])/2+n[1]*h],r:d/(2*Math.abs(Math.sin(s/2)))}}
+function arcPts(a,b,s,n){const{c}=centre(a,b,s),out=[];for(let k=1;k<n;k++){const t=s*k/n,x=a[0]-c[0],y=a[1]-c[1];out.push([c[0]+x*Math.cos(t)-y*Math.sin(t),c[1]+x*Math.sin(t)+y*Math.cos(t)])}return out}
+const fine=s=>Math.max(2,Math.ceil(Math.abs(s)/(4*deg)));
+function edges(o){const n=o.points.length,A={};for(const a of o.arcs)A[a.begIndex]=a.arcAngle;const out=[];
+ for(let k=0;k<(o.closed?n:n-1);k++){const a=o.points[k],b=o.points[(k+1)%n];out.push([a,...(k in A?arcPts(a,b,A[k],fine(A[k])):[]),b])}return out}
+const dense=o=>{const E=edges(o),D=E.flatMap(e=>e.slice(0,-1));if(!o.closed)D.push(E.at(-1).at(-1));return D};
+function span(o,i,j){if(!o.points[i]||!o.points[j])throw Error('that corner is gone');const n=o.points.length,A={};for(const a of o.arcs)A[a.begIndex]=a.arcAngle;const out=[o.points[i]];
+ for(let k=i;k!==j;){const q=(k+1)%n,a=o.points[k],b=o.points[q];if(k in A)out.push(...arcPts(a,b,A[k],Math.max(2,Math.ceil(Math.abs(A[k])*centre(a,b,A[k]).r/.01))));out.push(b);k=q}return out}
+const sweepOf=(a,b,rise)=>4*Math.atan2(2*rise,Math.max(dist(a,b),1e-12));
+function off(K,a,b,s){if(Math.abs(s)<1e-4){const d=unit(sub(b,a));return Math.max(...K.map(p=>Math.abs((p[1]-a[1])*d[0]-(p[0]-a[0])*d[1])))}
+ const{c,r}=centre(a,b,s);return Math.max(...K.map(p=>Math.abs(dist(p,c)-r)))}
+function fitArc(K,bulge,out=1){const a=K[0],b=K.at(-1),d=unit(sub(b,a)),R=K.map(p=>(p[0]-a[0])*d[1]-(p[1]-a[1])*d[0]);
+ const m=R.reduce((q,x)=>Math.abs(x)>Math.abs(q)?x:q,0),flat=Math.abs(m)<.0005,side=flat?out:m>=0?1:-1;
+ if(bulge!=null){const s=sweepOf(a,b,side*bulge);return{sweep:s,rise:bulge,dev:off(K,a,b,s),flat}}
+ const top=Math.max(Math.abs(m),1e-4);let lo=.3*top,hi=1.7*top,x,e;
+ for(let z=0;z<4;z++){const X=Array.from({length:41},(_,i)=>lo+(hi-lo)*i/40),Q=X.map(t=>off(K,a,b,sweepOf(a,b,side*t)));let i=0;Q.forEach((q,k)=>{if(q<Q[i])i=k});x=X[i];e=Q[i];lo=X[Math.max(i-1,0)];hi=X[Math.min(i+1,40)]}
+ return{sweep:sweepOf(a,b,side*x),rise:x,dev:e,flat}}
+function setSpan(o,i,j,sweep){const n=o.points.length,gone=new Set;for(let k=(i+1)%n;k!==j;k=(k+1)%n)gone.add(k);
+ const keep=o.points.map((_,k)=>k).filter(k=>!gone.has(k)),nw=new Map(keep.map((k,m)=>[k,m]));
+ const arcs=o.arcs.filter(a=>nw.has(a.begIndex)&&nw.has(a.endIndex%n)&&a.begIndex!==i).map(a=>({begIndex:nw.get(a.begIndex),endIndex:nw.get(a.endIndex%n),arcAngle:a.arcAngle,mine:a.mine}));
+ if(sweep!=null&&Math.abs(sweep)>1e-4)arcs.push({begIndex:nw.get(i),endIndex:nw.get(j),arcAngle:sweep,mine:1});
+ o.points=keep.map(k=>o.points[k]);o.arcs=arcs}
+function forward(o,i,j,via){if(!o.closed)return i<j?[i,j]:[j,i];
+ const far=(a,b)=>{const K=span(o,a,b);let m=1e9;for(let k=0;k+1<K.length;k++)for(let t=0;t<9;t++)m=Math.min(m,dist([K[k][0]+(K[k+1][0]-K[k][0])*t/8,K[k][1]+(K[k+1][1]-K[k][1])*t/8],via));return m};
+ return far(i,j)<=far(j,i)?[i,j]:[j,i]}
+function near(o,p,tol){let b=null,m=tol;o.points.forEach((q,i)=>{const d=dist(q,p);if(d<=m){m=d;b=i}});return b}
+const outward=o=>!o.closed||area(o.points)>0?1:-1;                                   // a straight edge rises away from the inside
+function mark(ols,c,lo){const tol=c.mirror?MIRROR:ANCHOR,F=sub(c.from,lo),T=sub(c.to,lo);
+ for(const o of ols){const n=cross(o.e1,o.e2);if(Math.max(...[F,T].map(p=>Math.abs(dot(sub(p,o.o),n))))>tol+len(o.depth))continue;
+  const a=to2(o,F),b=to2(o,T),i=near(o,a,tol),j=near(o,b,tol);if(i==null||j==null||i===j)continue;
+  const[x,y]=forward(o,i,j,to2(o,sub(c.via,lo))),K=span(o,x,y);
+  if(c.mirror){o.points[i]=a;o.points[j]=b;K[0]=o.points[x];K[K.length-1]=o.points[y]}
+  if(c.as==='line'){setSpan(o,x,y);return{o,dev:off(K,K[0],K.at(-1),0)}}
+  const f=fitArc(K,c.bulge,outward(o)),chord=dist(K[0],K.at(-1));setSpan(o,x,y,f.sweep);return{o,chord,...f}}
+ return null}
+function mirrored(o,i,j,via){const D=dense(o),n=o.points.length;
+ for(const ax of[0,1]){const v=D.map(p=>p[ax]),mid=(Math.min(...v)+Math.max(...v))/2,f=p=>p.map((x,k)=>k===ax?2*mid-x:x),A=f(o.points[i]),B=f(o.points[j]),V=f(via),a=near(o,A,MIRROR),b=near(o,B,MIRROR);
+  if(a==null||b==null||a===b||(a===i&&b===j)||(a===j&&b===i))continue;
+  const[x,y]=forward(o,i,j,via),[p,q]=forward(o,a,b,V),S=new Set;for(let k=x;k!==y;k=(k+1)%n)S.add(k);let hit=false;for(let k=p;k!==q;k=(k+1)%n)hit=hit||S.has(k);
+  if(!hit)return{from:A,to:B,via:V}}return null}
+
+/* ---------- an outline as a solid */
+const area=P=>P.reduce((s,p,i)=>{const q=P[(i+1)%P.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2;
+function cap(outer,holes){let P=area(outer)<0?outer.slice().reverse():outer.slice();
+ const cr=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),same=(a,b)=>Math.abs(a[0]-b[0])<1e-9&&Math.abs(a[1]-b[1])<1e-9;
+ const H=holes.map(h=>area(h)>0?h.slice().reverse():h.slice()).sort((a,b)=>Math.max(...b.map(p=>p[0]))-Math.max(...a.map(p=>p[0])));
+ H.forEach((h,hi)=>{let m=0;h.forEach((p,i)=>{if(p[0]>h[m][0])m=i});const M=h[m],rings=[P,...H.slice(hi)];
+  const ok=v=>!rings.some(R=>R.some((a,i)=>{const b=R[(i+1)%R.length];if(same(a,v)||same(b,v)||same(a,M)||same(b,M))return false;return cr(M,v,a)*cr(M,v,b)<0&&cr(a,b,M)*cr(a,b,v)<0}));
+  const o=P.map((v,i)=>[dist(v,M),i]).sort((a,b)=>a[0]-b[0]).find(([,i])=>ok(P[i])&&cr(P[(i+P.length-1)%P.length],P[i],P[(i+1)%P.length])>0);
+  if(o){const i=o[1];P=[...P.slice(0,i+1),...h.slice(m),...h.slice(0,m+1),...P.slice(i)]}});
+ const T=[],I=P.map((_,i)=>i);let g=0;
+ while(I.length>3&&g++<5000){let cut=false;for(let k=0;k<I.length;k++){const a=P[I[(k+I.length-1)%I.length]],b=P[I[k]],c=P[I[(k+1)%I.length]];
+   if(cr(a,b,c)<=1e-14)continue;if(I.some(q=>{const p=P[q];return!same(p,a)&&!same(p,b)&&!same(p,c)&&cr(a,b,p)>=0&&cr(b,c,p)>=0&&cr(c,a,p)>=0}))continue;
+   T.push(a,b,c);I.splice(k,1);cut=true;break}if(!cut)I.splice(0,1)}
+ if(I.length===3)T.push(...I.map(i=>P[i]));return T}
+function band(o){const D=dense(o).filter((p,i,A)=>!i||dist(p,A[i-1])>1e-6),n=D.length,t=o.wall.t,side=k=>D.map((p,i)=>{
+  const a=o.closed?D[(i+n-1)%n]:D[i-1],b=o.closed?D[(i+1)%n]:D[i+1],u=a?unit(sub(p,a)):unit(sub(b,p)),v=b?unit(sub(b,p)):u,m=unit([-(u[1]+v[1]),u[0]+v[0]]),c=Math.max(.2,m[0]*-u[1]+m[1]*u[0]);return[p[0]+m[0]*k/c,p[1]+m[1]*k/c]});
+ const A=side(o.wall.outside?0:-t/2),B=side(o.wall.outside?t:t/2);if(!o.closed)return[[...A,...B.reverse()],[]];return Math.abs(area(A))>Math.abs(area(B))?[A,[B]]:[B,[A]]}
+function solid(ols){const V=[],T=[],E=[],outer=ols.find(o=>o.role==='outer'),L=len(outer.depth),d=unit(outer.depth);
+ const put=(out,holes,z0,z1)=>{const rings=[out,...holes],at=(p,z)=>add(to3(outer,p),mul(d,z));let n=V.length/3;const c=cap(out,holes);
+  for(const z of[z0,z1])c.forEach((p,i)=>{V.push(...at(p,z));T.push(n+i)}),n=V.length/3;
+  for(const R of rings){const m=R.length,b=V.length/3;for(const p of R)V.push(...at(p,z0),...at(p,z1));
+   R.forEach((p,i)=>{const j=(i+1)%m,a=R[(i+m-1)%m],q=R[j],u=sub(p,a),v=sub(q,p),i0=b+2*i,j0=b+2*j;T.push(i0,j0,j0+1,i0,j0+1,i0+1);E.push(i0,j0,i0+1,j0+1);
+    if(Math.abs(Math.atan2(u[0]*v[1]-u[1]*v[0],dot(u,v)))>12*deg)E.push(i0,i0+1)})}};
+ if(outer.wall){const[a,h]=band(outer);put(a,h,0,L)}
+ else{const holes=[...ols.filter(o=>o.role==='hole').map(dense),...(outer.fixed||[])],pk=ols.filter(o=>o.role==='pocket').map(o=>({r:dense(o),a:o.pocket.near?0:L-o.pocket.depth,b:o.pocket.near?o.pocket.depth:L}));
+  const zs=[...new Set([0,L,...pk.flatMap(p=>[p.a,p.b])])].sort((a,b)=>a-b);
+  for(let i=0;i+1<zs.length;i++){const z=(zs[i]+zs[i+1])/2;put(dense(outer),[...holes,...pk.filter(p=>p.a<z&&z<p.b).map(p=>p.r)],zs[i],zs[i+1])}}
+ return{V:new Float32Array(V),T:new Uint32Array(T),E:new Uint32Array(E)}}
+/* a cross-section carried along a line in plan: the solid of a Profile Wall or Beam (n3dr/engine/section.py) */
+const loopOf=c=>({points:c.points,arcs:c.arcs,closed:true});
+function swept(run,sec){const C=dense(run).filter((p,i,A)=>!i||dist(p,A[i-1])>1e-6),Q=dense(loopOf(sec)),n=C.length,m=Q.length,V=[],T=[],E=[],turn=(u,v)=>Math.abs(Math.atan2(u[0]*v[1]-u[1]*v[0],dot(u,v)))>12*deg;
+ C.forEach((p,k)=>{const a=run.closed?C[(k+n-1)%n]:C[k-1],b=run.closed?C[(k+1)%n]:C[k+1],u=a?unit(sub(p,a)):unit(sub(b,p)),v=b?unit(sub(b,p)):u,w=unit([-(u[1]+v[1]),u[0]+v[0]]),c=Math.max(.2,w[0]*-u[1]+w[1]*u[0]);
+  for(const q of Q)V.push(run.o[0]+p[0]+w[0]*q[0]/c,run.o[1]+p[1]+w[1]*q[0]/c,run.o[2]+q[1]);
+  if(!a||!b||turn(u,v))for(let i=0;i<m;i++)E.push(k*m+i,k*m+(i+1)%m)});
+ const hard=Q.map((p,i)=>turn(sub(p,Q[(i+m-1)%m]),sub(Q[(i+1)%m],p)));
+ for(let k=0;k<(run.closed?n:n-1);k++)for(let i=0;i<m;i++){const a=k*m,b=(k+1)%n*m,j=(i+1)%m;T.push(a+i,b+i,b+j,a+i,b+j,a+j);if(hard[i])E.push(a+i,b+i)}
+ if(!run.closed){const at=new Map(Q.map((q,i)=>[q,i])),I=cap(Q,[]).map(q=>at.get(q));for(const k of[0,n-1])for(const i of I)T.push(k*m+i)}
+ return{V:new Float32Array(V),T:new Uint32Array(T),E:new Uint32Array(E)}}
+
+/* ---------- drawing */
+const cv=$('gl'),svg=$('over'),gl=cv.getContext('webgl2',{antialias:true});
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt()).buffer,unpack=m=>({V:new Float32Array(bytes(m.v)),T:new Uint32Array(bytes(m.t)),E:new Uint32Array(bytes(m.e))});
+const box=p=>({V:new Float32Array([0,1,2,3,4,5,6,7].flatMap(i=>[0,1,2].map(k=>(i>>k&1?p.hi:p.lo)[k]))),T:new Uint32Array([0,1,3,0,3,2,4,5,7,4,7,6,0,1,5,0,5,4,2,3,7,2,7,6,0,2,6,0,6,4,1,3,7,1,7,5]),E:new Uint32Array([0,1,1,3,3,2,2,0,4,5,5,7,7,6,6,4,0,4,1,5,2,6,3,7])});
+let prog,U;
+if(gl){const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x};prog=gl.createProgram();
+ gl.attachShader(prog,sh(gl.VERTEX_SHADER,`#version 300 es
+in vec3 p;uniform mat4 m;uniform float push;out vec3 w;void main(){w=p;gl_Position=m*vec4(p,1.);gl_Position.z-=push;}`));
+ gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec3 w;uniform vec4 c;uniform float flat_;out vec4 o;void main(){float t=1.;if(flat_<.5){vec3 n=normalize(cross(dFdx(w),dFdy(w)));n*=n;t=dot(n,vec3(.80,.90,1.03));}o=vec4(c.rgb*t,c.a);}`));
+ gl.linkProgram(prog);gl.useProgram(prog);U=Object.fromEntries(['m','push','c','flat_'].map(k=>[k,gl.getUniformLocation(prog,k)]))}
+function upload(g){if(!gl)return g;g.vao=[g.T,g.E].map(I=>{const a=gl.createVertexArray();gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,g.vb??=(()=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,g.V,gl.STATIC_DRAW);return b})());
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);const b=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);(g.ib??=[]).push(b);return a});return g}
+function drop(g){if(g?.vao){g.vao.forEach(a=>gl.deleteVertexArray(a));g.ib.forEach(b=>gl.deleteBuffer(b));gl.deleteBuffer(g.vb)}}
+const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
+const rgb=v=>{probe.style.color=`var(--${v})`;const x=document.createElement('canvas').getContext('2d');x.fillStyle=getComputedStyle(probe).color;x.fillRect(0,0,1,1);return[...x.getImageData(0,0,1,1).data].slice(0,3).map(q=>q/255)};
+let C={};const colours=()=>{for(const k of['bg','ink','mark','sure','look','ask','set','soft'])C[k]=rgb(k);ask()};
+
+let S=null,intent={parts:{}},lo=[0,0,0],sel=null,ed=null,pick=[],flip=false,pinning=false,same=true,mir=true,hist=[],fut=[];
+const cam={yaw:-52*deg,pitch:24*deg,s:200,t:[0,0,0]};
+const axes=()=>{const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);return{r:[cy,sy,0],u:[-sy*sp,cy*sp,cp],f:[-sy*cp,cy*cp,-sp]}};
+let W=1,H=1,due=false;const ask=()=>{if(!due){due=true;requestAnimationFrame(draw)}};
+const proj=p=>{const a=axes(),d=sub(p,cam.t);return[W/2+dot(d,a.r)*cam.s,H/2-dot(d,a.u)*cam.s]};
+const state=p=>!S.read?p.done||'ask':cur(p).tool==='SKIP'?'soft':touched(p)?'set':{build:'sure',flag:'look',ask:'ask'}[p.action]||'soft';
+const touched=p=>{const i=intent.parts[p.id];return!!i&&!!(i.tool||i.curves?.length||i.profile||i.shape)};
+function draw(){due=false;const k=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;if(cv.width!==Math.round(W*k)||cv.height!==Math.round(H*k)){cv.width=Math.round(W*k);cv.height=Math.round(H*k)}
+ if(!gl||!S)return;gl.viewport(0,0,cv.width,cv.height);gl.clearColor(...C.bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+ const a=axes(),R=len(S.size)*1.5,x=2*cam.s/W,y=2*cam.s/H,z=1/R,c=cam.t;
+ gl.uniformMatrix4fv(U.m,false,[a.r[0]*x,a.u[0]*y,a.f[0]*z,0,a.r[1]*x,a.u[1]*y,a.f[1]*z,0,a.r[2]*x,a.u[2]*y,a.f[2]*z,0,-dot(a.r,c)*x,-dot(a.u,c)*y,-dot(a.f,c)*z,1]);
+ const tris=(g,col,al=1)=>{gl.uniform1f(U.flat_,0);gl.uniform1f(U.push,0);gl.uniform4f(U.c,...col,al);gl.bindVertexArray(g.vao[0]);gl.drawElements(gl.TRIANGLES,g.T.length,gl.UNSIGNED_INT,0)};
+ const lines=(g,col,al)=>{if(!g.E.length)return;gl.uniform1f(U.flat_,1);gl.uniform1f(U.push,.0015);gl.uniform4f(U.c,...col,al);gl.bindVertexArray(g.vao[1]);gl.drawElements(gl.LINES,g.E.length,gl.UNSIGNED_INT,0)};
+ const one=(p,ghost)=>{const st=C[state(p)],q=S.read?cur(p):null,al=ghost?.2:1,ln=ghost?.4:1;gl.depthMask(!ghost);
+  if(!q||!q.solids.length){if(!q){gl.depthMask(false);tris(p.G,st,.2)}lines(p.G,C.ink,.5);return}          // being read, or left out: its box
+  for(const m of q.solids)if(!m.cut)tris(m,st,al);else{gl.depthMask(false);tris(m,C.mark,.18);gl.depthMask(!ghost)}
+  for(const m of q.solids)lines(m,m.cut?C.mark:C.ink,.85*ln)};
+ gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ const on=new Set(sel==null?S.parts.map(p=>p.id):[sel,...(S.read&&cur(part(sel)).sec?.custom&&(same||!ed)?kin(part(sel)).map(q=>q.id):[])]);
+ const live=S.parts.filter(p=>!S.read||cur(p).tool!=='SKIP'||p.id===sel);for(const p of live)if(on.has(p.id))one(p,false);for(const p of live)if(!on.has(p.id))one(p,true);gl.depthMask(true);over()}
+
+/* ---------- the reading in force: the engine's, or yours */
+const cache=new Map;
+function cur(p){const it=intent.parts[p.id]||{},key=JSON.stringify([it.tool,it.curves,it.profile,it.shape]);let c=cache.get(p.id);if(c?.key===key)return c;
+ if(c)for(const m of c.solids)if(m.own)drop(m);
+ let tool=it.tool,r=null,lost=[],res=[];
+ if(!tool&&['SKIP','OBJECT'].includes(p.tool))tool='SKIP';if(!tool&&p.morph)tool='MORPH';
+ if(tool!=='SKIP'&&tool!=='MORPH'){r=Array.isArray(tool)?p.readings.find(x=>x.sig.join()===tool.join()):p.readings[0];if(!r){r=p.readings[0];if(tool)lost.push('that reading no longer exists')}}
+ if(!r){c={key,tool:tool==='SKIP'?'SKIP':'MORPH',solids:tool==='SKIP'?[]:[p.M??=p.mesh?upload(unpack(p.mesh)):p.G],ols:[],lost,res};cache.set(p.id,c);return c}
+ const ols=copy(r.members.map(m=>m.outlines)),hit=new Set;
+ for(const x of it.curves||[]){const h=mark(ols.flat(),x,lo);res.push(h);if(h)hit.add(ols.findIndex(q=>q.includes(h.o)));else lost.push('a mark no longer meets a corner')}
+ const other='It was edited on another reading, so the edited shape does not apply here';
+ for(const[id,x]of Object.entries(it.shape||{})){const k=ols.findIndex(q=>q.some(o=>o.id===id)),o=k<0?null:ols[k].find(q=>q.id===id);if(!o||o.tool!==x.tool||[0,1,2].some(j=>Math.abs(x.e1[j]-o.e1[j])+Math.abs(x.e2[j]-o.e2[j])>1e-4)){if(!lost.includes(other))lost.push(other);continue}
+  o.o=sub(x.o,lo);o.depth=[...x.depth];if(x.points){o.points=copy(x.points);o.arcs=copy(x.arcs)}if(x.t)o.wall.t=x.t;hit.add(k)}
+ const m0=r.members[0],sc=r.members.length===1?m0.sec:null,o0=ols[0]?.[0];let sec=null,run=m0.run;
+ if(sc){const mine=it.profile?.on===sc.on;sec=mine?{...sc,...it.profile,custom:true,mine:true}:{...sc};
+  if(o0?.wall){run={o:o0.o,points:o0.points,arcs:o0.arcs,closed:o0.closed};if(!sec.custom){const t=o0.wall.t,h=len(o0.depth);sec.points=[[0,0],[t,0],[t,h],[0,h]]}}
+  else if(o0){if(mine){o0.points=copy(sec.points);o0.arcs=copy(sec.arcs);hit.add(0)}else{sec.points=o0.points;sec.arcs=o0.arcs}run={o:o0.o,points:[[0,0],o0.depth.slice(0,2)],arcs:[],closed:false}}}
+ if(it.profile&&!sec?.mine)lost.push(`The profile was drawn for a ${word(it.profile.on)}, so it does not apply to this reading`);
+ const own=(m,i)=>sec?.custom&&sec.on==='WALL'?swept(run,sec):hit.has(i)?solid(ols[i]):null;
+ c={key,tool:r.sig.join(),r,lost,res,sec,run,ols:ols.flat(),solids:r.members.map((m,i)=>{const g=own(m,i);return g?{...upload(g),cut:m.cut,own:true}:Object.assign(m.G??=upload(unpack(m)),{cut:m.cut})})};cache.set(p.id,c);return c}
+const word=s=>s[0]+s.slice(1).toLowerCase();
+function label(sig){if(sig==='MORPH')return'Exact body (Morph)';if(sig==='SKIP')return'Left out';const n={};for(const t of Array.isArray(sig)?sig:sig.split(','))n[t]=(n[t]||0)+1;return Object.entries(n).map(([t,k])=>k>1?`${k} ${word(t)}s`:word(t)).join(' + ')}
+/* runs of facets still open as a question */
+function asks(p){const c=cur(p);if(!c.r)return[];const C2=(intent.parts[p.id]?.curves||[]).map(x=>[sub(x.from,lo),sub(x.to,lo)]);
+ return c.r.members.flatMap(m=>m.outlines.flatMap(o=>o.runs.map(r=>({...r,o})))).filter(r=>!C2.some(([a,b])=>(dist(a,r.from)<.021&&dist(b,r.to)<.021)||(dist(b,r.from)<.021&&dist(a,r.to)<.021)))
+  .filter(r=>{const o=c.ols.find(q=>q.id===r.o.id),i=near(o,to2(o,r.from),.002),j=near(o,to2(o,r.to),.002);return i!=null&&j!=null&&i!==j&&(([a,b])=>(b-a+o.points.length)%o.points.length>1)(forward(o,i,j,to2(o,r.via)))})}
+/* how big a part is now */
+function bounds(p){if(!S.read||!touched(p))return p;const c=cur(p);if(c.bb)return c.bb;const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const g of c.solids)if(!g.cut)g.V.forEach((v,i)=>{lo[i%3]=Math.min(lo[i%3],v);hi[i%3]=Math.max(hi[i%3],v)});return c.bb=lo[0]>hi[0]?p:{lo,hi}}
+
+/* ---------- changing intent */
+function change(f){const before=JSON.stringify(intent);held=null;f();for(const[k,v]of Object.entries(intent.parts)){if(v.curves&&!v.curves.length)delete v.curves;if(!v.tool&&!v.curves&&!v.profile&&!v.shape&&!v.note&&!v.pin)delete intent.parts[k]}
+ if(JSON.stringify(intent)===before)return;hist.push(before);fut=[];after()}
+function after(){save();paint();ask()}
+const of=p=>intent.parts[p.id]??={key:p.key},part=k=>S.parts.find(p=>p.id===k);
+const mates=p=>same?[p,...(p.twins||[]).map(part)]:[p];
+/* parts that share a cross-section share one Archicad profile: an edit goes to all of them */
+const shape=s=>JSON.stringify([s.on,s.points.map(p=>p.map(x=>+x.toFixed(4))),s.arcs.map(a=>[a.begIndex,+a.arcAngle.toFixed(3)])]);
+const kin=p=>{const s=cur(p).sec;if(!s)return[];const k=shape(s);return S.parts.filter(q=>q!==p&&(s.custom||(p.twins||[]).includes(q.id))&&cur(q).sec&&shape(cur(q).sec)===k)};
+const who=()=>{const p=part(sel);return same?[p,...kin(p)]:[p]},list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
+let msg='';
+function bend(p,o,F,T,V,as){if(intent.parts[p.id]?.shape?.[o.id]?.points)return bendShape(p,o,F,T,V,as);const link=Math.random().toString(36).slice(2,8),list=[{from:F,to:T,via:V}],i=near(o,to2(o,F),1e-3),j=near(o,to2(o,T),1e-3);
+ if(mir&&i!=null&&j!=null){const m=mirrored(o,i,j,to2(o,V));if(m)list.push({from:to3(o,m.from),to:to3(o,m.to),via:to3(o,m.via),mirror:true})}
+ const w=copy(o),fit=as==='arc'?mark([w],{from:add(F,lo),to:add(T,lo),via:add(V,lo),as},lo):null,bulge=fit&&+(fit.flat?fit.chord*.15:fit.rise).toFixed(5);   // one depth for both halves and every twin
+ const miss=[];change(()=>{for(const q of mates(p)){const d=sub(q.lo,p.lo);if(q!==p&&cur(q).tool!==cur(p).tool){miss.push(q.id);continue}
+   const ols=copy(cur(q).ols);for(const c of list){const x={...Object.fromEntries(['from','to','via'].map(k=>[k,add(add(c[k],d),lo).map(v=>+v.toFixed(6))])),as,link,...(bulge?{bulge}:{}),...(c.mirror?{mirror:true}:{})};if(mark(ols,x,lo))(of(q).curves??=[]).push(x);else if(q!==p)miss.push(q.id)}}});
+ msg=miss.length?`Part ${[...new Set(miss)].join(', ')} has other corners, so it was left as it is.`:'';pick=[];paint();ask()}
+
+/* ---------- marks over the drawing */
+/* A picked corner is remembered by its place: an outline that changes (a mark arrives, is removed, undone) renumbers its corners. */
+function settle(){if(pick.length)pick=pick.flatMap(x=>{const o=sel==null?null:cur(part(sel)).ols.find(q=>q.id===x.o),i=o?near(o,x.p,1e-6):null;return i==null?[]:[{...x,i}]})}
+const near3=(o)=>{const a=axes();return dot(o.depth,a.f)<0?o.depth:[0,0,0]};           // the face of the outline that looks at you
+function spanVia(o){const[i,j]=pick.map(x=>x.i),n=o.points.length,L=(a,b)=>{const K=span(o,a,b);return K.slice(1).reduce((s,p,k)=>s+dist(p,K[k]),0)};
+ let a=i,b=j;if(o.closed&&L(j,i)<L(i,j))[a,b]=[j,i];else if(!o.closed&&j<i)[a,b]=[j,i];if(flip&&o.closed)[a,b]=[b,a];const K=span(o,a,b);
+ const v=K.length>2?K[K.length>>1]:[(K[0][0]+K[1][0])/2,(K[0][1]+K[1][1])/2];return{a,b,K,via:v}}
+function over(){if(!S?.read){svg.innerHTML='';return}settle();let h='';const pth=(o,P,s)=>{const d=near3(o);return`<path d="M${P.map(p=>proj(add(to3(o,p),d)).map(v=>v.toFixed(1)).join(' ')).join('L')}" fill="none" ${s}/>`};
+ const p=sel==null?null:part(sel);if(p){const c=cur(p);
+  for(const o of c.ols){for(const[k,e]of edges(o).entries()){if(!op)h+=pth(o,e,`class="hitl" stroke-width="16" data-o="${o.id}" data-e="${k}"`).replace('fill="none"','');const mine=o.arcs.some(a=>a.begIndex===k&&a.mine);h+=pth(o,e,mine?'stroke="var(--mark)" stroke-width="4"':'stroke="var(--ink)" stroke-width="1.6"')}}
+  if(pick.length===2){const o=c.ols.find(q=>q.id===pick[0].o),s=spanVia(o),f=fitArc(s.K);h+=pth(o,s.K,'stroke="var(--mark)" stroke-width="7" stroke-opacity=".3" stroke-linejoin="round"')+pth(o,[s.K[0],...arcPts(s.K[0],s.K.at(-1),f.sweep,fine(f.sweep)),s.K.at(-1)],'stroke="var(--mark)" stroke-width="2.5" stroke-dasharray="7 5"')}
+  if(op&&!op.T.d2)h+=deco(c);
+  else if(held&&!held.d2&&!op){const o=c.ols.find(q=>q.id===held.o),F=o&&held.kind==='face'&&faceLine(o,held,c);if(F)h+=F.map(R=>`<path d="M${R.map(q=>proj(q).map(v=>v.toFixed(1)).join(' ')).join('L')}Z" fill="var(--mark)" fill-opacity=".16" stroke="var(--mark)" stroke-width="2.5" fill-rule="evenodd"/>`).join('');
+   else if(o&&held.kind==='edge'&&edges(o)[held.i])h+=pth(o,edges(o)[held.i],'stroke="var(--mark)" stroke-width="5" stroke-linecap="round"')}
+  let tags='';const Q=pick.length||op?[]:asks(p);Q.forEach((r,k)=>{const o=c.ols.find(q=>q.id===r.o.id);const a=to2(o,r.from),b=to2(o,r.to),i=near(o,a,.002),j=near(o,b,.002);if(i==null||j==null)return;const[x,y]=forward(o,i,j,to2(o,r.via)),K=span(o,x,y),f=fitArc(K),A=[K[0],...arcPts(K[0],K.at(-1),f.sweep,fine(f.sweep)),K.at(-1)];
+   h+=pth(o,A,'stroke="var(--mark)" stroke-width="2.5" stroke-dasharray="7 5"');const q=proj(add(to3(o,A[A.length>>1]),near3(o)));tags+=`<circle class="hit" data-ask="${k}" cx="${q[0]}" cy="${q[1]}" r="20"/><circle cx="${q[0]}" cy="${q[1]}" r="12" fill="var(--mark)" pointer-events="none"/><text x="${q[0]}" y="${q[1]}" fill="var(--onmark)">${String.fromCharCode(65+k)}</text>`});
+  for(const o of c.ols)o.points.forEach((v,i)=>{const q=proj(add(to3(o,v),near3(o))),on=pick.some(x=>x.o===o.id&&x.i===i)||(op?op.cmd!=='drop'&&op.T:held)?.kind==='node'&&(op?op.T:held).o===o.id&&(op?op.T:held).i===i;h+=`<circle cx="${q[0]}" cy="${q[1]}" r="${on?7:4.5}" fill="${on?'var(--mark)':'var(--bg)'}" stroke="${on?'var(--mark)':'var(--ink)'}" stroke-width="1.8"/>${op?'':`<circle class="hit" data-o="${o.id}" data-i="${i}" cx="${q[0]}" cy="${q[1]}" r="11"/>`}`});h+=tags}
+ for(const q of S.parts){const it=intent.parts[q.id];if(it?.pin){const x=proj(sub(it.pin,lo));h+=`<g transform="translate(${x})"><path d="M0 0L-8 -16A11 11 0 1 1 8 -16Z" fill="var(--ink)" stroke="var(--bg)" stroke-width="1.5"/><circle class="hit" data-part="${q.id}" cy="-22" r="14"/></g>`}}
+ svg.innerHTML=h}
+svg.addEventListener('click',e=>{const d=e.target.dataset;if(d.part!=null)return choose(+d.part);if(d.ask!=null)arcAsk(asks(part(sel))[+d.ask])});
+svg.addEventListener('pointerdown',e=>{const d=e.target.dataset;if(e.button||d.o==null)return;
+ if(pick.length===1){if(d.i==null||d.o!==pick[0].o)return;const i=+d.i;if(i===pick[0].i)pick=[];else pick.push({o:d.o,i,p:[...cur(part(sel)).ols.find(q=>q.id===d.o).points[i]]});flip=false;paint();ask();return}
+ grab(e,d.i!=null?{kind:'node',o:d.o,i:+d.i}:{kind:'edge',o:d.o,i:+d.e})});
+function arcAsk(r){const p=part(sel);bend(p,cur(p).ols.find(o=>o.id===r.o.id),r.from,r.to,r.via,'arc')}
+
+/* ---------- turning, moving, picking */
+function hitAt(x,y,only){const a=axes(),o=add(add(cam.t,mul(a.r,(x-W/2)/cam.s)),add(mul(a.u,(H/2-y)/cam.s),mul(a.f,-1e3)));let best=null;
+ for(const p of only?[only]:S.parts){for(const g of S.read?cur(p).solids:[p.G])for(let t=0;t<g.T.length;t+=3){const v=k=>{const i=3*g.T[t+k];return[g.V[i],g.V[i+1],g.V[i+2]]},A=v(0),e1=sub(v(1),A),e2=sub(v(2),A),P=cross(a.f,e2),D=dot(e1,P);
+   if(Math.abs(D)<1e-14)continue;const T=sub(o,A),u=dot(T,P)/D;if(u<0||u>1)continue;const Q=cross(T,e1),w=dot(a.f,Q)/D;if(w<0||u+w>1)continue;const z=dot(e2,Q)/D;if(!best||z<best.z)best={z,p,at:add(o,mul(a.f,z))}}}return best}
+const P=new Map;let moved=0,last=null,turned=false;
+const down=e=>{turned=true;e.currentTarget.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.offsetX,e.offsetY]);moved=0;last=null;cv.classList.add('drag')};
+const roam=e=>{if(!P.has(e.pointerId))return;const q=P.get(e.pointerId),dx=e.offsetX-q[0],dy=e.offsetY-q[1];P.set(e.pointerId,[e.offsetX,e.offsetY]);moved+=Math.abs(dx)+Math.abs(dy);
+ const move=(x,y)=>{const a=axes();cam.t=sub(cam.t,sub(mul(a.r,x/cam.s),mul(a.u,y/cam.s)))};
+ if(P.size===2){const[a,b]=[...P.values()],n={d:dist(a,b),c:[(a[0]+b[0])/2,(a[1]+b[1])/2]};if(last){zoom(n.d/last.d,...n.c);move(n.c[0]-last.c[0],n.c[1]-last.c[1])}last=n}
+ else if(e.buttons&2||(e.buttons&4?!e.shiftKey:e.shiftKey))move(dx,dy);else{cam.yaw-=dx*.008;cam.pitch=Math.max(-89*deg,Math.min(89.9*deg,cam.pitch+dy*.008))}ask()};
+const up=e=>{if(!P.delete(e.pointerId))return;last=null;cv.classList.remove('drag');if(e.type==='pointerup'&&moved<6&&e.button===0&&S){const x=e.offsetX,y=e.offsetY;
+ if(pinning){const h=hitAt(x,y);if(h){const p=part(sel);change(()=>{of(p).pin=add(h.at,lo).map(v=>+v.toFixed(4))})}pinning=false;cv.classList.remove('pin');paint();return}
+ const own=S.read&&!ed&&sel!=null?hitAt(x,y,part(sel)):null,T=own&&faceAt(own.p,own.at);if(T)return tap(T,[x,y]);if(own){free();paint();return ask()}
+ const h=hitAt(x,y);choose(h?h.p.id:null);const t=h&&S.read&&!ed&&spotAt(h.p,x,y,h.at);if(t)hold(t)}};
+for(const[n,f]of[['pointerdown',down],['pointermove',roam],['pointerup',up],['pointercancel',up],['contextmenu',e=>e.preventDefault()],['mousedown',e=>{if(e.button===1)e.preventDefault()}]])cv.addEventListener(n,f);
+function zoom(k,x,y){const a=axes(),s=Math.max(10,Math.min(2e4,cam.s*k)),d=[(x-W/2)*(1/cam.s-1/s),(H/2-y)*(1/cam.s-1/s)];cam.t=add(cam.t,add(mul(a.r,d[0]),mul(a.u,d[1])));cam.s=s;ask()}
+cv.addEventListener('wheel',e=>{e.preventDefault();turned=true;zoom(Math.exp(-e.deltaY*.0012),e.offsetX,e.offsetY)},{passive:false});
+const built=()=>S.read?S.parts.filter(p=>cur(p).tool!=='SKIP'):S.parts;                    // a backdrop that is left out does not count
+function extent(){const B=built();return B.length?[Math.min,Math.max].map((f,i)=>[0,1,2].map(k=>f(...B.map(p=>bounds(p)[i?'hi':'lo'][k])))):[[0,0,0],S.size]}
+function look(v){const p=sel==null?null:part(sel);W=cv.clientWidth;H=cv.clientHeight;let[a,b]=extent();const mid=a[0]+b[0];
+ if(v==='end'&&p){const c=cur(p),B=c.sec.on==='BEAM'?-1:1,D=dense(c.run);if(B<0)D.reverse();const d=unit(sub(D[1],D[0])),Q=c.sec.points,q=[0,1].map(k=>(Math.min(...Q.map(x=>x[k]))+Math.max(...Q.map(x=>x[k])))/2);
+  cam.yaw=Math.atan2(d[1],d[0])-55*deg;cam.pitch=26*deg;cam.t=add(c.run.o,[D[0][0]-B*d[1]*q[0],D[0][1]+B*d[0]*q[0],q[1]]);cam.s=Math.min(W,H)*.3/Math.max(...[0,1].map(k=>Math.max(...Q.map(x=>x[k]))-Math.min(...Q.map(x=>x[k]))));cam.t=add(cam.t,mul([...d,0],Math.min(W,H)*.16/cam.s));return ask()}
+ if(v==='face'&&p){const c0=cur(p),o=c0.ols[0],D=c0.sec?.custom?dense(c0.run):null,n=D?[...unit(sub(D[1],D[0])),0]:o?unit(o.depth):[1,0,0];a=p.lo;b=p.hi;if(Math.abs(n[2])>.7){cam.yaw=0;cam.pitch=89.9*deg}else{const f=n[0]+n[1]>0?mul(n,-1):n;cam.yaw=Math.atan2(-f[0],f[1]);cam.pitch=0}}
+ else[cam.yaw,cam.pitch]={axo:[(p&&p.lo[0]+p.hi[0]>mid?52:-52)*deg,24*deg],front:[0,0],side:[90*deg,0],top:[0,89.9*deg]}[v]||[cam.yaw,cam.pitch];
+ cam.t=mul(add(a,b),.5);const x=axes(),d=mul(sub(b,a),.5),e=k=>Math.abs(d[0]*k[0])+Math.abs(d[1]*k[1])+Math.abs(d[2]*k[2]);cam.s=Math.min((W-70)/2/e(x.r),(H-(W<620?190:130))/2/e(x.u));cam.t=add(cam.t,mul(x.u,18/cam.s));ask()}
+
+/* ---------- panel */
+const COL={sure:'Sure',look:'Worth a look',ask:'Unsure',set:'Set by you',soft:'Left out'};
+function choose(k){if(op)cancel();if(k===sel)return;sel=k;pick=[];held=null;msg='';pinning=false;if(ed){if(k==null||!cur(part(k)).sec)return shut();ed={pick:null};look('end')}paint();ask()}
+function paint(){if(S.read)settle();hint();const R=S.read,p=sel==null?null:part(sel);$('undo').disabled=!hist.length;$('redo').disabled=!fut.length;
+ $('face').disabled=!p||!R;$('name').textContent=S.name.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
+ const B=built(),q=R?B.reduce((n,x)=>n+asks(x).length,0):0,out=S.parts.length-B.length,E=extent();
+ if(R)$('sum').textContent=`${B.length} parts, ${sub(E[1],E[0]).map(x=>Math.round(x*1000)).join(' × ')} mm`+(out?`, ${out} left out`:'')+(q?`. ${q} curve${q>1?'s':''} to check.`:'.');
+ $('parts').innerHTML=(R?S.parts.filter(x=>x.readings.length||x.morph||touched(x)||x.id===sel):S.parts.slice(0,200)).map(x=>{const n=R?asks(x).length:0,c=R?cur(x):null;return`<button data-p="${x.id}" aria-pressed="${x.id===sel}"><i class="dot" style="--c:var(--${state(x)})"></i>${x.id}${c?' '+esc(c.tool.includes(',')?'Assembly':c.tool==='SKIP'?'Out':word(c.tool)):''}${n?`<b title="curves to check">${n}</b>`:''}</button>`}).join('');
+ const D=$('detail');if(!R)return D.innerHTML='';if(ed)return paintEd();
+ if(!p){D.innerHTML=`<h3>What to do here</h3><p>Click a part, on the model or above. The orange number is how many sides made of straight pieces may really be one curve.</p><p class="soft">You see only what Archicad will get. The source mesh is not loaded.</p>`+faces()+['sure','look','ask','set'].map(k=>[k,S.parts.filter(x=>state(x)===k).length]).filter(x=>x[1]).map(([k,n])=>`<p class="tag" style="margin-right:16px"><i class="dot" style="--c:var(--${k})"></i>${COL[k]}: ${n}</p>`).join('');return}
+ const c=cur(p),it=intent.parts[p.id]||{},Q=asks(p),tw=p.twins||[],st=state(p),o=pick.length===2?c.ols.find(x=>x.id===pick[0].o):null;let h='';
+ h+=`<div class="head"><div><h2>Part ${p.id}: ${esc(label(c.tool))}${c.sec?.custom?' with a profile':''}</h2><p class="soft">${sub(bounds(p).hi,bounds(p).lo).map(x=>Math.round(x*1000)).join(' × ')} mm${p.source?.id?`<br>Read from the ${esc(p.source.type)} ${esc(p.source.id)}`:''}</p></div><span class="tag"><i class="dot" style="--c:var(--${st})"></i>${COL[st]}</span></div>`;
+ if(msg)h+=`<p class="warn">${esc(msg)}</p>`;for(const l of c.lost)h+=`<p class="warn">${esc(l)}</p>`;
+ const opts=()=>(tw.length?`<label class="ck"><input type="checkbox" id="same" ${same?'checked':''}>Also part ${tw.join(', ')}, which is identical</label>`:'')+`<label class="ck"><input type="checkbox" id="mir" ${mir?'checked':''}>Mirror to the other half</label>`;
+ if(o){const s=spanVia(o),f=fitArc(s.K);h+=`<h3>Between these two corners</h3><p>${f.flat?'This stretch is straight. One arc gives it a bulge, and you set how deep.':`One arc would sit at most <strong>${mm(f.dev)}</strong> off the source corners.`}</p><div class="btns"><button class="do" id="arc">One arc</button><button class="alt" id="lin">Straight</button>${o.closed?'<button class="alt" id="way">Other way round</button>':''}</div>${opts()}`}
+ else{if(Q.length)h+=`<h3>${Q.length===1?'Is this one curve?':`Are these ${Q.length} curves?`}</h3><p>These sides are made of straight pieces now. Tell the engine if each one is meant as a single arc.</p><div class="btns"><button class="do" id="all">${Q.length===1?'Yes, one arc':`Yes, make ${Q.length===2?'both':'all '+Q.length} arcs`}</button></div>${opts()}`+Q.map((r,k)=>`<div class="row"><b>${String.fromCharCode(65+k)}</b><span>${r.facets} pieces now. One arc is at most ${mm(r.dev)} off.</span><button class="alt" data-ask="${k}">One arc</button></div>`).join('');
+  if(c.sec){const s=c.sec,k=s.custom?kin(p).map(q=>q.id):[],[w,t]=span2(s);h+=`<h3>Cross-section</h3><div class="face"><svg viewBox="0 0 96 96" aria-hidden="true">${thumb(s)}</svg><div><p>${title2(s)}, ${w} × ${t} mm.${k.length?` ${k.length>1?`Parts ${list(k)} use`:`Part ${k[0]} uses`} it too.`:''}</p><button class="${s.custom&&!Q.length?'do':'alt'}" id="edit">${s.custom?'Edit the profile face':'Draw its own profile'}</button></div></div>`}
+  if(c.ols.length)h+=pick.length?`<h3>One curve between two nodes</h3><p>Now click the second node.</p>`:`<h3>Edit it as in Archicad</h3><p>Click a node, a side or a face of this part to select it. Click it again, and the pet palette opens with the commands.</p>`+(tw.length?`<label class="ck"><input type="checkbox" id="twin" ${twin?'checked':''}>Also edit part ${tw.join(', ')}, which is identical</label>`:'');
+  else if(c.tool==='MORPH')h+=`<p class="soft" style="margin-top:14px">A Morph copies the source mesh exactly. To keep this page light it is drawn ${p.mesh?'simplified':'as its box'}.</p>`;
+  else if(c.r)h+=`<p class="soft" style="margin-top:14px">This is a plain box or round shape, so it has no nodes to edit.</p>`}
+ const G=new Map;(it.curves||[]).forEach((x,i)=>{const g=G.get(x.link||i)||[];g.push([x,c.res[i]]);G.set(x.link||i,g)});
+ if(it.shape)h+=`<h3>Your shape</h3><div class="mine"><div><span>${c.lost.includes('It was edited on another reading, so the edited shape does not apply here')?'Not used by this reading':'Edited by hand'}</span><button class="alt" id="unshape">Remove</button></div></div>`;
+ if(it.profile)h+=`<h3>Your profile</h3><div class="mine"><div><span>${c.sec?.mine?'In force on this part':'Not used by this reading'}</span><button class="alt" id="unface">Remove</button></div></div>`;
+ if(G.size)h+=`<h3>Your marks</h3>`+[...G].map(([k,g])=>{const r=g[0][1],arc=g[0][0].as==='arc';return`<div class="mine"><div><span>${arc?'One arc':'Straight'}${g.length>1?', both halves':''}<br><span class="soft" data-dev="${esc(k)}">${r?`at most ${mm(Math.max(...g.map(x=>x[1]?.dev||0)))} off the source corners`:'does not fit this reading'}</span></span><button class="alt" data-del="${esc(k)}">Remove</button></div>${arc&&r?`<label class="soft">Depth of the arc: <span data-rise="${esc(k)}">${mm(r.rise)}</span><input type="range" id="r-${esc(k)}" data-bulge="${esc(k)}" min="${(r.flat?-r.chord/2:0).toFixed(4)}" max="${Math.max(r.chord/2,r.rise*1.3).toFixed(4)}" step="0.0005" value="${r.rise.toFixed(4)}"></label>`:''}</div>`}).join('');
+ const now=Array.isArray(it.tool)?it.tool.join():it.tool||c.tool,op=(v,t,s)=>`<label class="op"><input type="radio" name="tool" value="${esc(v)}" ${v===now?'checked':''}><span>${esc(t)}</span><span class="soft">${s}</span></label>`;
+ h+=`<h3>Build it as</h3>`+p.readings.map((r,i)=>op(r.sig.join(),label(r.sig)+(r.members.length===1&&r.members[0].sec?.custom?' with a profile':''),(i||p.morph?'':'engine’s pick, ')+(r.score??0).toFixed(2))).join('')+op('MORPH','Exact body (Morph)',p.morph?'engine’s pick':'not editable')+op('SKIP','Leave it out','');
+ h+=`<h3>Note</h3><textarea id="note" placeholder="Anything the marks above cannot say">${esc(it.note)}</textarea><div class="btns"><button class="alt" id="pin">${pinning?'Click the spot on the model':it.pin?'Move the pin':'Pin it to a spot'}</button>${touched(p)||it.note||it.pin?'<button class="alt" id="clear">Clear this part</button>':''}</div>`;
+ h+=`<details><summary>How the engine read it</summary><dl><dt>Confidence</dt><dd>${Math.round(p.confidence*100)} %</dd>${p.element?`<dt>Element ID</dt><dd>${esc(p.element)}</dd>`:''}<dt>Reading</dt><dd>${esc(c.r?.how||p.why)}</dd></dl></details>`;
+ D.innerHTML=h}
+$('parts').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)choose(+b.dataset.p===sel?null:+b.dataset.p)});
+$('detail').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=part(sel);if(op)cancel();
+ if(ed)return edClick(b);
+ if(b.id==='edit')return open2();if(b.dataset.find!=null){choose(+b.dataset.find);return look('axo')}if(b.id==='unshape')return change(()=>{delete intent.parts[sel].shape});if(b.id==='unface')return change(()=>{for(const q of who())if(intent.parts[q.id])delete intent.parts[q.id].profile});
+ if(b.dataset.ask!=null)arcAsk(asks(p)[+b.dataset.ask]);
+ else if(b.dataset.del)change(()=>{for(const v of Object.values(intent.parts))if(v.curves)v.curves=v.curves.filter((x,i)=>String(x.link||i)!==b.dataset.del)});
+ else if(b.id==='all'){const h0=hist.length;for(let g=0,n;(n=asks(p).length)&&g++<40;){arcAsk(asks(p)[0]);if(asks(p).length>=n)break}hist.splice(h0+1);paint()}
+ else if(b.id==='arc'||b.id==='lin'){const o=cur(p).ols.find(x=>x.id===pick[0].o),s=spanVia(o);bend(p,o,to3(o,o.points[s.a]),to3(o,o.points[s.b]),to3(o,s.via),b.id==='arc'?'arc':'line')}
+ else if(b.id==='way'){flip=!flip;paint();ask()}
+ else if(b.id==='pin'){pinning=!pinning;cv.classList.toggle('pin',pinning);paint()}
+ else if(b.id==='clear')change(()=>{delete intent.parts[p.id]})});
+$('detail').addEventListener('change',e=>{const t=e.target,p=part(sel);if(t.id==='same'){same=t.checked;if(ed){paint();ask()}}else if(ed)edSet(t);else if(t.id==='mir')mir=t.checked;else if(t.id==='twin')twin=t.checked;
+ else if(t.name==='tool')change(()=>{for(const q of mates(p)){const first=q.morph?'MORPH':q.readings[0]?.sig.join()||'SKIP',v=t.value;if(v===first)delete of(q).tool;else if(v==='SKIP'||v==='MORPH'||q.readings.some(r=>r.sig.join()===v))of(q).tool=v==='SKIP'||v==='MORPH'?v:v.split(',')}pick=[]});
+ else if(t.dataset.bulge){hist.push(t.dataset.was);fut=[];delete t.dataset.was;after()}});
+$('detail').addEventListener('input',e=>{const t=e.target,p=part(sel);if(ed)return;
+ if(t.id==='note'){clearTimeout(t.w);const v=t.value;t.w=setTimeout(()=>{const b=JSON.stringify(intent);of(p).note=v.trim();if(!of(p).note)delete of(p).note;hist.push(b);fut=[];save();$('undo').disabled=false},350)}
+ if(t.dataset.bulge){t.dataset.was??=JSON.stringify(intent);for(const v of Object.values(intent.parts))(v.curves||[]).forEach((x,i)=>{if(String(x.link||i)===t.dataset.bulge)x.bulge=+t.value});
+  const c=cur(p),g=(intent.parts[p.id].curves||[]).map((x,i)=>[x,c.res[i]]).filter(([x],i)=>String(x.link||i)===t.dataset.bulge),q=k=>$('detail').querySelector(`[data-${k}="${t.dataset.bulge}"]`);q('rise').textContent=mm(+t.value);q('dev').textContent=`at most ${mm(Math.max(...g.map(x=>x[1]?.dev||0)))} off the source corners`;ask()}});
+const step=(a,b)=>{if(op)return cancel();if(!a.length)return;free();b.push(JSON.stringify(intent));intent=JSON.parse(a.pop());pick=[];after()};
+$('undo').onclick=()=>step(hist,fut);$('redo').onclick=()=>step(fut,hist);
+addEventListener('keyup',e=>{if(op&&e.key==='Shift')op.shift=false});
+addEventListener('keydown',e=>{if(op&&trackerKey(e)){e.preventDefault();return}if(op&&e.target.closest?.('#pet'))return;if(/^(TEXTAREA)$/.test(e.target.tagName)||e.target.type==='number')return;const z=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&z==='z'){e.preventDefault();e.shiftKey?step(fut,hist):step(hist,fut)}else if((e.ctrlKey||e.metaKey)&&z==='y'){e.preventDefault();step(fut,hist)}else if(e.key==='Escape'){if(ed){if(ed.pick||held){free();paint()}else shut()}else if(pick.length||held){pick=[];held=null;paint();ask()}else choose(null)}});
+$('views').addEventListener('click',e=>{if(e.target.dataset.v&&S&&(turned=true))look(e.target.dataset.v)});
+
+/* ---------- editing as in Archicad: click a node, a side or a face, choose the command in the pet palette, move, click.
+   Every native tool here is an outline carried along a direction, so one set of commands serves them all. */
+const toE=o=>{const A={};for(const a of o.arcs)A[a.begIndex]=a.arcAngle;return o.points.map((p,i)=>({p:[...p],s:A[i]||0}))};      // node + the arc angle of the side after it
+const intoL=(o,E)=>{o.points=E.map(e=>e.p);o.arcs=E.flatMap((e,i)=>Math.abs(e.s)>1e-4&&(o.closed||i+1<E.length)?[{begIndex:i,endIndex:(i+1)%E.length,arcAngle:e.s}]:[]);return o};
+const right=d=>[d[1],-d[0]],nb=(E,i)=>E[(i+1)%E.length],outer=o=>!o.closed||area(dense(o))>0?1:-1,cap1=(x,a,b)=>Math.max(a,Math.min(b,x));
+const way=(E,i,end)=>{const c=sub(nb(E,i).p,E[i].p),t=Math.atan2(c[1],c[0])+(end?.5:-.5)*E[i].s;return[Math.cos(t),Math.sin(t)]};
+const track=(E,i,d=0)=>{const a=E[i].p,b=nb(E,i).p;if(E[i].s){const{c,r}=centre(a,b,E[i].s);return{c,r:r+Math.sign(E[i].s)*d}}const u=unit(sub(b,a));return{p:add(a,mul(right(u),d)),d:u}};
+const turn=(c,a,b,s)=>{const T=2*Math.PI,t=((Math.atan2(b[1]-c[1],b[0]-c[0])-Math.atan2(a[1]-c[1],a[0]-c[0]))%T+T)%T;return s>0?t||T:t-T};
+function meets(A,B){if(A.d&&B.d){const c=A.d[0]*B.d[1]-A.d[1]*B.d[0];if(Math.abs(c)<1e-4)return[];const w=sub(B.p,A.p);return[add(A.p,mul(A.d,(w[0]*B.d[1]-w[1]*B.d[0])/c))]}
+ if(A.d||B.d){const L=A.d?A:B,C=A.d?B:A,f=add(L.p,mul(L.d,dot(sub(C.c,L.p),L.d))),h=C.r**2-dist(f,C.c)**2;return h<0||C.r<=0?[]:[1,-1].map(k=>add(f,mul(L.d,k*Math.sqrt(h))))}
+ const w=sub(B.c,A.c),D=len(w);if(D<1e-9)return[];const x=(D*D+A.r**2-B.r**2)/2/D,h=A.r**2-x*x,u=mul(w,1/D);return h<0?[]:[1,-1].map(k=>add(add(A.c,mul(u,x)),mul([-u[1],u[0]],k*Math.sqrt(h))))}
+const meet=(A,B,q)=>meets(A,B).sort((a,b)=>dist(a,q)-dist(b,q))[0]||null;
+/* the side nearest to q: its number, the place on it, the normal to its right, and how far left of it q lies */
+function nearEdge(o,q){const E=toE(o),n=o.closed?E.length:E.length-1;let m=null;for(let i=0;i<n;i++){const a=E[i].p,b=nb(E,i).p,T=track(E,i);let at,r;
+  if(T.d){at=add(a,mul(T.d,cap1(dot(sub(q,a),T.d),0,dist(a,b))));r=right(T.d)}
+  else{const s=E[i].s,p=add(T.c,mul(unit(sub(q,T.c)),T.r));at=Math.abs(turn(T.c,a,p,s))<=Math.abs(s)+1e-9?p:dist(q,a)<dist(q,b)?a:b;r=mul(unit(sub(at,T.c)),Math.sign(s))}
+  const d=dist(q,at);if(!m||d<m.d-1e-9)m={i,d,at,n:r,left:-dot(sub(q,at),r)}}return m}
+const inside=(D,q)=>{let c=false;D.forEach((a,i)=>{const b=D[(i+1)%D.length];if(a[1]>q[1]!==b[1]>q[1]&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])c=!c});return c};
+/* nodes that fell on each other: on the neighbour = that side is gone; on a far node = the smaller part is cut off */
+function tidy(o){const E=toE(o);for(let i=0;i<E.length&&E.length>2;){const j=(i+1)%E.length;if((o.closed||i+1<E.length)&&dist(E[i].p,E[j].p)<1e-5){E[i].s=E[j].s;E.splice(j,1);i=0}else i++}
+ if(o.closed)for(let i=0;i<E.length;i++)for(let j=i+2;j<E.length;j++)if((i||j<E.length-1)&&dist(E[i].p,E[j].p)<1e-5){const S=[E.slice(i,j),[...E.slice(j),...E.slice(0,i)]].map(e=>intoL({closed:true},e)).sort((a,b)=>Math.abs(area(dense(b)))-Math.abs(area(dense(a))));o.points=S[0].points;o.arcs=S[0].arcs;return o}
+ return intoL(o,E)}
+/* one side moved by d to its right; its neighbours stretch along their own line or circle */
+function offEdge(o,i,d){const E=toE(o),n=E.length,j=(i+1)%n,B=toE(o),N=track(B,i,d);if(N.r<=1e-5)return false;
+ const go=(k,h,end)=>{const q=add(B[k].p,mul(right(way(B,i,end)),d));let p=h==null?null:meet(track(B,h),N,q);if(p&&dist(p,q)>20*Math.abs(d)+1e-6)p=null;E[k].p=p||q;return!!p};
+ const h=o.closed||i?(i+n-1)%n:null,m=o.closed||j<n-1?j:null,a=go(i,h,false),b=go(j,m,true);
+ if(E[i].s)E[i].s=turn(N.c,E[i].p,E[j].p,B[i].s);if(a&&B[h].s)E[h].s=turn(track(B,h).c,E[h].p,E[i].p,B[h].s);if(b&&B[m].s)E[m].s=turn(track(B,m).c,E[m].p,nb(E,m).p,B[m].s);
+ intoL(o,E);return true}
+/* every side moved by d to its right */
+function offAll(o,d){const B=toE(o),E=toE(o),n=B.length,m=o.closed?n:n-1,N=B.slice(0,m).map((_,i)=>track(B,i,d));if(N.some(t=>t.r<=1e-5))return false;
+ B.forEach((e,k)=>{const h=o.closed||k?(k+n-1)%n:null,g=k<m?k:null,n1=h==null?null:right(way(B,h,true)),n2=g==null?null:right(way(B,g,false));
+  if(!n1||!n2||dot(n1,n2)>.9998){E[k].p=add(e.p,mul(n1||n2,d));return}const q=add(e.p,mul(add(n1,n2),d/Math.max(.05,1+dot(n1,n2))));E[k].p=meet(N[h],N[g],q)||q});
+ for(let i=0;i<m;i++)if(B[i].s&&n>2)E[i].s=turn(N[i].c,E[i].p,nb(E,i).p,B[i].s);intoL(o,E);return true}
+/* corners I rounded or cut at radius r; a radius that is too large stops at the nearer node */
+function fillet(o,I,r,flat){const E=toE(o);let k=0;for(const i of[...I].sort((a,b)=>b-a)){const n=E.length,h=(i+n-1)%n;if(!o.closed&&(!i||i===n-1)||E[h].s||E[i].s)continue;
+  const p=E[i].p,a=E[h].p,b=nb(E,i).p,u=unit(sub(a,p)),v=unit(sub(b,p)),w=Math.acos(cap1(dot(u,v),-1,1))/2;if(w>89.5*deg||w<.5*deg)continue;
+  const T=Math.min(r/Math.tan(w),dist(a,p),dist(b,p));E.splice(i,1,{p:add(p,mul(u,T)),s:flat?0:(u[0]*v[1]-u[1]*v[0]>0?-1:1)*(Math.PI-2*w)},{p:add(p,mul(v,T)),s:0});k++}
+ tidy(intoL(o,E));return k}
+/* a rectangle joined to the outline (plus) or taken out of it. The arcs that stay are not touched. Returns what is wrong, or '' */
+function joinBox(o,a,b,plus){const[x0,x1]=[a[0],b[0]].sort((p,q)=>p-q),[y0,y1]=[a[1],b[1]].sort((p,q)=>p-q);if(x1-x0<1e-4||y1-y0<1e-4)return'';
+ const E=toE(o),D=dense(o),R=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],K=[],on=q=>nearEdge(o,q).d<1e-6;
+ R.forEach((p,k)=>{const q=R[(k+1)%4],u=unit(sub(q,p)),L=dist(p,q),t=[0];E.forEach((e,i)=>{const w=sub(e.p,p),s=dot(w,u);if(dist(w,mul(u,s))<1e-6&&s>0&&s<L)t.push(s);
+   for(const P of meets({p,d:u},track(E,i))){const s=dot(sub(P,p),u);if(s>0&&s<L&&on(P))t.push(s)}});
+  t.sort((c,d)=>c-d).filter((s,i)=>!i||s-t[i-1]>1e-6).forEach(s=>K.push(add(p,mul(u,s))))});
+ const n=K.length,F=K.map((p,i)=>{const m=mul(add(p,K[(i+1)%n]),.5);return!on(m)&&inside(D,m)!==plus}),S=F.flatMap((f,i)=>f&&!F[(i+n-1)%n]?[i]:[]);
+ if(!F.includes(true))return plus?'That is part of the shape already.':'There is nothing to take away there.';if(S.length!==1)return F.every(Boolean)?plus?'The rectangle must touch the outline.':'A cut-out inside the part is an Opening in Archicad: draw the rectangle across a side.':'Draw the rectangle across one side only.';
+ const path=[K[S[0]]];for(let i=S[0];F[i%n]&&path.length<=n;i++)path.push(K[(i+1)%n]);
+ const node=P=>{let e=E.find(e=>dist(e.p,P)<1e-6);if(e)return e;const{i}=nearEdge(intoL({closed:true},E.map(e=>({...e}))),P),f=E[i],g={p:P,s:0,nu:1};if(f.s){const c=centre(f.p,nb(E,i).p,f.s).c,s=turn(c,f.p,P,f.s);g.s=f.s-s;f.s=s}E.splice(i+1,0,g);return g};
+ const A=node(path[0]),B=node(path.at(-1));if(A===B)return'Draw the rectangle across one side only.';
+ const walk=(p,q)=>{const W=[];for(let i=E.indexOf(p);;i=(i+1)%E.length){W.push(E[i]);if(E[i]===q)return W}},free=W=>{let f=0,t=0;for(let i=0;i+1<W.length;i++){const p=W[i].p,q=W[i+1].p,m=W[i].s?arcPts(p,q,W[i].s,2)[0]:mul(add(p,q),.5),L=dist(p,q);t+=L;if(!(m[0]>x0-1e-6&&m[0]<x1+1e-6&&m[1]>y0-1e-6&&m[1]<y1+1e-6))f+=L}return f/t};
+ const W1=walk(A,B),W2=walk(B,A),mid=path.slice(1,-1).map(p=>({p,s:0,nu:1})),W=free(W1)>free(W2)?[...W1.slice(0,-1),{...B,s:0},...mid.reverse()]:[...W2.slice(0,-1),{...A,s:0},...mid];
+ for(let i=0;i<W.length;i++){const h=W[(i+W.length-1)%W.length],e=W[i];if(e.nu&&!h.s&&!e.s){const u=unit(sub(e.p,h.p)),v=unit(sub(W[(i+1)%W.length].p,e.p));if(Math.abs(u[0]*v[1]-u[1]*v[0])<1e-6)W.splice(i--,1)}}
+ tidy(intoL(o,W));return''}
+
+/* ---------- which commands a node, a side or a face has */
+const CMD={move:['Move node',2,'M4 19 12 7l8 12M12 7V2M9.5 4.5 12 2l2.5 2.5'],insert:['Insert new node',2,'M3 18 12 8l9 10M9.8 8a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0M4 4h4M6 2v4'],
+ curve:['Curve edge',2,'M3 19C6 4 18 4 21 19M3 19h3M10 19h4M18 19h3'],offset:['Offset edge',1,'M3 20h18M3 9h18M12 17v-5M9.5 14 12 11.5l2.5 2.5'],offall:['Offset all edges',1,'M8 8h8v8H8zM3 3h18v18H3z'],
+ fillet:['Fillet/Chamfer',0,'M4 21V11a7 7 0 0 1 7-7h10M4 8V4h4'],add:['Add to polygon',2,'M3 21V9h11v12zM18 2v8M14 6h8'],sub:['Subtract from polygon',2,'M3 21V9h7v5h5v7zM14 6h8'],
+ drag:['Drag',2,'M12 2v20M2 12h20M9.5 4.5 12 2l2.5 2.5M9.5 19.5 12 22l2.5-2.5M4.5 9.5 2 12l2.5 2.5M19.5 9.5 22 12l-2.5 2.5'],height:['Stretch height',1,'M4 22h16M4 9h16v13M4 9v13M12 7V1.5M9.5 4 12 1.5 14.5 4'],
+ push:['Push/Pull',1,'M3 13l6-4 6 4-6 4zM3 13v5l6 4 6-4v-5M19 11V2M16.5 4.5 19 2l2.5 2.5'],between:['One curve between two nodes',0,'M4 18C6 5 18 5 20 18M2.5 18a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M18.5 18a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0'],
+ drop:['Remove node',0,'M3 19 12 8l9 11M9 3l6 6M15 3 9 9'],face:['Edit the profile face',0,'M5 21V11l9-8c4 0 5 2 5 5v13z']};
+/* first click = select (the spot lies dormant), second click on it = the command, placed = done */
+let op=null,twin=false,held=null;
+const free=()=>{held=null;if(ed)ed.pick=null};
+const sameSpot=(a,b)=>!!a&&a.kind===b.kind&&!a.d2===!b.d2&&a.o===b.o&&a.f===b.f&&a.end===b.end&&(a.i===b.i||a.f==='side'&&!!cur(part(sel)).ols.find(o=>o.id===a.o)?.round);
+function hold(T){held=T;msg='';if(ed)ed.pick=T.kind==='node'?['c',T.i]:T.kind==='edge'?['e',T.i]:null;paint();ask()}
+const tap=(T,at)=>sameSpot(held,T)?start(T,at,true):hold(T);
+/* what lies under a click on a part that was not selected yet: a node, a side, or the face */
+function spotAt(p,x,y,at){let m=null;const put=(d,T)=>{if(!m||d<m.d)m={d,T}};for(const o of cur(p).ols){const c=near3(o),to=q=>proj(add(to3(o,q),c));o.points.forEach((q,i)=>{const d=dist(to(q),[x,y]);if(d<11)put(d-20,{kind:'node',o:o.id,i})});
+  edges(o).forEach((e,i)=>{for(let k=0;k+1<e.length;k++){const a=to(e[k]),v=sub(to(e[k+1]),a),d=dist([x,y],add(a,mul(v,cap1(dot(sub([x,y],a),v)/(dot(v,v)||1),0,1))));if(d<8)put(d,{kind:'edge',o:o.id,i})}})}return m?m.T:faceAt(p,at)}
+const isBox=o=>o.points.length===4&&!o.arcs.length&&o.points.every((p,i)=>Math.min(...sub(o.points[(i+1)%4],p).map(Math.abs))<1e-6);
+function commands(T,o,c){const own=c.sec?.custom&&c.sec.on==='WALL',W=o.tool==='WALL',N=T.kind==='node',S=T.kind==='edge';let L;
+ if(T.d2)L=N?['move','fillet','offall','add','sub','drag','drop']:S?['offset','insert','curve','offall','add','sub','drag']:['drag','offall'];
+ else if(T.kind==='face')L=[T.f==='cap'&&(W||o.tool==='COLUMN')?'height':'push',T.f==='cap'&&!W&&'offall','drag',own&&'face'];
+ else if(W){const n=o.points.length,mid=o.closed||T.i>0&&T.i<n-1;L=N?['move',!own&&'height',mid&&'fillet','drag',n>2&&'between',mid&&n>2&&'drop']:['offset','insert','curve','drag']}
+ else if(o.tool==='COLUMN')L=N?['height','offall','drag']:[!o.round&&'offset','offall','drag'];
+ else if(o.round)L=['offall','drag'];
+ else L=N?['move','fillet','offall','add','sub','drag','between','drop']:['offset','insert','curve','offall','add','sub','drag'];
+ return L.filter(Boolean)}
+/* the face of part p at a place on its surface */
+function faceAt(p,at){const c=cur(p);let m=null;const put=(d,T)=>{if(!m||d<m.d-1e-7)m={d,T:{kind:'face',at,...T}}};
+ for(const o of c.ols){const u=unit(o.depth),L=len(o.depth),z=dot(sub(at,o.o),u),q=to2(o,at),N=nearEdge(o,q),own=o.wall&&c.sec?.custom&&c.sec.on==='WALL',id={o:o.id};
+  if(own){const M=nearEdge({...c.sec,closed:true},[N.left,z]);put(M.d,{...id,f:'sec',i:M.i,seg:N.i})}
+  else{if(z<-.001||z>L+.001)continue;const w=o.wall,[s0,s1]=w?w.outside?[0,w.t]:[-w.t/2,w.t/2]:[0,0];
+   if(o.role==='outer'&&(w?N.left>s0-.001&&N.left<s1+.001:N.d<.001||inside(dense(o),q))){put(Math.abs(z),{...id,f:'cap',end:0});put(Math.abs(z-L),{...id,f:'cap',end:1})}
+   if(w){put(Math.abs(N.left-s0),{...id,f:'ref',i:N.i});put(Math.abs(N.left-s1),{...id,f:'opp',i:N.i})}else put(N.d,{...id,f:'side',i:N.i})}
+  if(o.wall&&!o.closed){const E=toE(o),n=E.length;put(Math.abs(dot(sub(q,E[0].p),way(E,0,false)))+1e-6,{...id,f:'end',i:0});put(Math.abs(dot(sub(q,E[n-1].p),way(E,n-2,true)))+1e-6,{...id,f:'end',i:n-1})}}
+ return m&&m.d<.0015?m.T:null}
+
+/* ---------- one edit, from the click to the click */
+const axisName=e=>['X','Y','Z'][e.map(Math.abs).indexOf(Math.max(...e.map(Math.abs)))],spot=e=>{const b=(op?.T.d2||!op&&ed&&$('face2').contains(e.target)?$('face2'):cv).getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+/* a move on the screen as a move in the plane of the outline; a plane seen on edge moves only the way that shows */
+function plane(o,x,y){const a=axes(),[A,B,C2,D]=[dot(o.e1,a.r),dot(o.e2,a.r),-dot(o.e1,a.u),-dot(o.e2,a.u)],k=A*D-B*C2;x/=cam.s;y/=cam.s;if(Math.abs(k)>.12)return[(D*x-B*y)/k,(A*y-C2*x)/k];
+ const p=A*A+C2*C2,q=B*B+D*D;return p>q?[(A*x+C2*y)/p,0]:[0,(B*x+D*y)/q]}
+function along(n,x,y){const a=axes(),p=[dot(n,a.r),-dot(n,a.u)],q=dot(p,p);return q<.02?-y/cam.s:dot(p,[x,y])/q/cam.s}
+/* press and move = drag; press and let go = click, and the pet palette stays open */
+function grab(e,T){e.preventDefault();const at=spot(e),root=T.d2?$('face2'):svg,mine=sameSpot(held,T),id=e.pointerId;let go=false,was=at;try{root.setPointerCapture(id)}catch{}
+ const mv=q=>{if(q.pointerId!==id)return;const s=spot(q);if(!go&&dist(s,at)<5)return;const first=!go;go=true;
+  if(mine){if(first)start(T,at,false);follow(q)}else if(T.d2){ed.v.x+=s[0]-was[0];ed.v.y+=s[1]-was[1];was=s;paintEd()}
+  else{if(first){turned=true;P.set(id,at)}roam({pointerId:id,offsetX:s[0],offsetY:s[1],buttons:q.buttons,shiftKey:q.shiftKey})}},      // not selected yet: the drag turns the view
+ end=q=>{if(q.pointerId!==id)return;for(const n of['pointermove','pointerup','pointercancel'])removeEventListener(n,n==='pointermove'?mv:end);const ok=q.type==='pointerup';if(!go)ok&&tap(T,at);else if(mine)ok?finish():cancel();else P.delete(id)};
+ addEventListener('pointermove',mv);addEventListener('pointerup',end);addEventListener('pointercancel',end)}
+function start(T,at,pal){const p=part(sel),c=cur(p),o=T.d2?{...copy(c.sec),closed:true}:copy(c.ols.find(q=>q.id===T.o)||null);if(!o)return;msg='';pick=[];held={...T};
+ op={T,c,o,pal,was:JSON.stringify(intent),who:who(),mates:twin?[p,...(p.twins||[]).map(part)]:[p],ols:copy(c.ols),sec:c.sec?{...copy(c.sec),closed:true}:null,p:null,typed:{},guide:[]};
+ const face=T.d2||!T.at?null:T.at,cap=T.d2?null:near3(o),scr=T.d2?view2().to:q=>proj(add(to3(o,q),cap));
+ if(T.kind==='node')T.uv=[...o.points[T.i]];
+ else if(T.kind==='edge'){let m=null;const e=edges(o)[T.i];for(let k=0;k+1<e.length;k++){const a=scr(e[k]),b=scr(e[k+1]),v=sub(b,a),t=cap1(dot(sub(at,a),v)/(dot(v,v)||1),0,1),d=dist(at,add(a,mul(v,t)));if(!m||d<m.d)m={d,q:add(e[k],mul(sub(e[k+1],e[k]),t))}}T.uv=nearEdge(o,m.q).at}
+ else T.uv=T.d2?view2().from(...at):to2(o,face);
+ if(!T.d2){T.at=face||add(to3(o,T.uv),cap);if(T.end==null)T.end=len(cap)?1:0}
+ op.k=outer(o);op.sgn=T.d2?[ed.v.f,1]:[o.e1,o.e2].map(e=>Math.sign(e[e.map(Math.abs).indexOf(Math.max(...e.map(Math.abs)))])||1);op.names=T.d2?['X','Y']:[axisName(o.e1),axisName(o.e2)];
+ if(ed)ed.pick=T.kind==='node'?['c',T.i]:T.kind==='edge'?['e',T.i]:null;
+ op.list=commands(T,o,c);$('cap').hidden=!pal;const b=(T.d2?$('face2'):cv).getBoundingClientRect(),v=$('view').getBoundingClientRect();op.off=[b.left-v.left,b.top-v.top];Object.assign($('cap').style,{left:op.off[0]+'px',top:op.off[1]+'px',width:b.width+'px',height:b.height+'px',right:'auto',bottom:'auto'});
+ op.at=at;$('pet').classList.toggle('drag',!pal);command(op.list[0])}
+/* the direction of a one-way command, positive = the part grows: in 3D, or on the paper of the profile face */
+function normal(cmd){const{T,o,k}=op,N=T.d2||T.f!=='sec'?nearEdge(o,T.uv):null,up=q=>T.d2?q:add(mul(o.e1,q[0]),mul(o.e2,q[1]));
+ if(cmd==='height'||T.f==='cap'&&cmd==='push')return mul(unit(o.depth),T.end?1:-1);
+ if(T.kind==='node'){const E=toE(o),n=E.length,a=right(way(E,(T.i+n-1)%n,true)),b=right(way(E,T.i,false));return up(mul(unit(add(a,b)),k))}
+ if(T.f==='opp')return up(mul(N.n,-1));if(T.f==='ref')return up(N.n);
+ if(T.f==='end'){const E=toE(o),n=E.length;return up(T.i?way(E,n-2,true):mul(way(E,0,false),-1))}
+ if(T.f==='sec'){const E=toE(o),w=way(E,T.seg,false),e=nearEdge(op.sec,[nearEdge(o,T.uv).left,dot(sub(T.at,o.o),unit(o.depth))]),q=mul(e.n,outer(op.sec));return[-w[1]*q[0],w[0]*q[0],q[1]]}
+ return up(mul(N.n,k))}
+function command(cmd){if(cmd!==op.cmd&&op.cmd)intent=JSON.parse(op.was);Object.assign(op,{cmd,typed:{},err:'',p:null,v:null,N:null,guide:[]});const{T,o}=op;
+ if(cmd==='between'){close();held=null;pick=[{o:T.o,i:T.i,p:[...o.points[T.i]]}];paint();return ask()}
+ if(cmd==='face'){close();return open2()}
+ if(cmd==='drop'){const N=fresh(),L=T.d2?N.sec:N.ols.find(q=>q.id===T.o),n=L.points.length;if(n>(L.closed?3:2)){setSpan(L,(T.i+n-1)%n,(T.i+1)%n);if(ed)ed.pick=null;put3(op.N=N)}return finish()}
+ if(CMD[cmd][1]===1)op.n=normal(cmd);pet();calc()}
+const fresh=()=>({ols:copy(op.ols),sec:op.sec&&copy(op.sec)});
+function follow(e){if(!op||op.cmd==='fillet')return;op.p=spot(e);op.shift=e.shiftKey;op.q||=requestAnimationFrame(()=>{if(op){op.q=0;calc()}})}
+/* where the pointer and the typed numbers say it should go: a move [x, y] in the outline's plane, or one distance */
+function aim(){const{T,cmd,o,sgn}=op,two=CMD[cmd][1]===2,t=op.typed,px=T.d2?ed.v.s:cam.s,st=([.1,.5,1,5,10].find(q=>q/1000*px>=1.2)||10)/1000;let v=two?[0,0]:0;op.guide=[];
+ if(op.p){const a=T.d2?null:proj(T.at),d=T.d2?sub(view2().from(...op.p),T.uv):sub(op.p,a);v=two?T.d2?d:plane(o,...d):T.d2?dot(d,op.n):along(op.n,...d)}
+ if(!two)return t.d??Math.round(v/st)*st;
+ if(op.p){if(op.shift&&cmd!=='curve'){const L=len(v),D=[[1,0],[0,1],[1,1],[1,-1]].map(unit);if(T.kind==='node'){const E=toE(o),n=E.length;if(o.closed||T.i<n-1)D.push(way(E,T.i,false));if(o.closed||T.i)D.push(way(E,(T.i+n-1)%n,true))}
+    const d=D.sort((a,b)=>Math.abs(dot(b,v))-Math.abs(dot(a,v)))[0];v=mul(d,Math.round(dot(d,v)/st)*st)}
+  else{v=v.map(x=>Math.round(x/st)*st);if(cmd!=='drag'&&cmd!=='curve'){const g=add(T.uv,v),Q=[...o.points.filter((_,j)=>T.kind!=='node'||j!==T.i),...(T.d2?[[0,0]]:[])];
+    for(const x of[0,1]){const raw=(T.d2?view2().from(...op.p):add(T.uv,plane(o,...sub(op.p,proj(T.at)))))[x],q=Q.reduce((m,c)=>Math.abs(c[x]-raw)<(m?Math.abs(m[x]-raw):7/px)?c:m,null);if(q){v[x]=q[x]-T.uv[x];op.guide.push(q)}}}}}
+ if(cmd==='curve')return v;let w=[v[0]*sgn[0],v[1]*sgn[1]];if(t.x!=null)w[0]=t.x;if(t.y!=null)w[1]=t.y;
+ if(t.d!=null||t.a!=null){const L=t.d??len(w),a=t.a!=null?t.a*deg:Math.atan2(w[1],w[0]);w=[L*Math.cos(a),L*Math.sin(a)]}return[w[0]*sgn[0],w[1]*sgn[1]]}
+function calc(){if(!op||op.cmd==='fillet'||!CMD[op.cmd][1])return;const{T,cmd,k}=op,v=op.v=aim(),N=fresh(),L=T.d2||T.f==='sec'?N.sec:N.ols.find(q=>q.id===T.o),still=Array.isArray(v)?len(v)<1e-7:Math.abs(v)<1e-7;let ok=true;op.err='';op.arc=null;intent=JSON.parse(op.was);
+ const mates=()=>N.ols.filter(q=>q.id.split('.')[0]===L.id.split('.')[0]);
+ if(cmd==='curve'){const E=toE(L),a=E[T.i].p,b=nb(E,T.i).p,q=add(T.uv,v),u=unit(sub(a,q)),w=unit(sub(b,q)),c=dist(a,b),rise=dot(sub(q,a),right(unit(sub(b,a))));let s=still&&!op.p?E[T.i].s:Math.min(1.94*Math.PI,2*(Math.PI-Math.acos(cap1(dot(u,w),-1,1))))*(rise<0?-1:1);if(Math.abs(rise)<1e-6&&dist(a,q)+dist(b,q)<c+1e-6)s=0;
+  const g=Math.sign(s)||k,t=op.typed;if(t.r!=null){const x=2*Math.asin(Math.min(1,c/2/Math.max(t.r,c/2)));s=g*(Math.abs(s)>Math.PI?2*Math.PI-x:x)}if(t.a!=null)s=g*cap1(Math.abs(t.a),0,349)*deg;op.arc={s,r:s?c/2/Math.sin(Math.abs(s)/2):0};E[T.i].s=s;intoL(L,E)}
+ else if(!still){
+  if(cmd==='move'){L.points[T.i]=add(T.uv,v);tidy(L)}
+  else if(cmd==='insert'){const E=toE(L);E[T.i].s=0;E.splice(T.i+1,0,{p:add(T.uv,v),s:0});tidy(intoL(L,E))}
+  else if(cmd==='add'||cmd==='sub'){op.box=[T.uv,add(T.uv,v)];op.err=joinBox(L,...op.box,cmd==='add')}
+  else if(cmd==='drag'){if(T.d2)L.points=L.points.map(p=>add(p,v));else{const d=add(mul(L.e1,v[0]),mul(L.e2,v[1]));for(const o of mates())o.o=add(o.o,d)}}
+  else if(cmd==='offset')ok=offEdge(L,T.i,v*k);
+  else if(cmd==='offall')ok=offAll(L,v*k);
+  else if(cmd==='height'||T.f==='cap')for(const o of mates()){const u=unit(o.depth),l=len(o.depth);if(l+v<5e-4)ok=false;else{if(!T.end)o.o=sub(o.o,mul(u,v));o.depth=mul(u,l+v)}}
+  else if(T.f==='side')ok=L.round?offAll(L,v*k):offEdge(L,T.i,v*k);
+  else if(T.f==='sec')ok=offEdge(L,T.i,v*outer(L));
+  else if(T.f==='end'){const E=toE(L),n=E.length;L.points[T.i]=add(L.points[T.i],mul(T.i?way(E,n-2,true):way(E,0,false),T.i?v:-v))}
+  else{const w=L.wall,x=T.f==='ref'?1:-1;if(w.t+v<5e-4)ok=false;else{w.t+=v;if(!w.outside)ok=offAll(L,x*v/2);else if(x>0)ok=offAll(L,v)}}}
+ if(!ok)op.err='That is further than the part allows.';op.N=op.err?null:N;if(op.N&&!(still&&cmd!=='curve')&&!(cmd==='curve'&&still&&!Object.keys(op.typed).length))put3(N);numbers();if(T.d2){ed.live=op;paintEd()}ask()}
+const r6=a=>a.map(x=>+x.toFixed(6)),plainL=o=>({points:o.points.map(r6),arcs:[...o.arcs].map(a=>({begIndex:a.begIndex,endIndex:a.endIndex%o.points.length,arcAngle:+a.arcAngle.toFixed(6)})).sort((a,b)=>a.begIndex-b.begIndex)});
+/* an edited reading becomes marks: the profile's face for everyone who shares it, the rest as this part's own shape */
+function put3(N){const{c,mates}=op,raw=c.r.members.flatMap(m=>m.outlines),J=JSON.stringify,beam=c.sec?.on==='BEAM',O={};let face=null;
+ if(beam){const o=N.ols[0];if(op.T.d2)face=N.sec;else if(J(plainL(o))!==J(plainL(op.ols[0]))&&(c.sec.custom||!isBox(o)))face={on:'BEAM',points:o.points,arcs:o.arcs}}
+ else if(N.sec&&J(plainL(N.sec))!==J(plainL(op.sec)))face=N.sec;if(face)write2(op.who,face);if(op.T.d2)return;
+ const form=(o,pts)=>({tool:o.tool,o:r6(add(o.o,lo)),e1:o.e1,e2:o.e2,depth:r6(o.depth),...(pts?plainL(o):{}),...(o.wall?{t:+o.wall.t.toFixed(6)}:{})});
+ for(const o of N.ols){const pts=!(beam&&(c.sec.custom||face));if(beam&&pts){const m=box2(o.points).map(([a,b])=>(a+b)/2);o.points=o.points.map(p=>sub(p,m));o.o=add(o.o,add(mul(o.e1,m[0]),mul(o.e2,m[1])))}
+  const v=form(o,pts);if(J(v)!==J(form(raw.find(q=>q.id===o.id),pts)))O[o.id]=v}
+ op.miss=[];const none=!Object.keys(O).length;for(const q of mates){const d=sub(q.lo,mates[0].lo),Q=cur(q);if(none){if(q===mates[0]&&intent.parts[q.id])delete intent.parts[q.id].shape;continue}
+  if(q!==mates[0]&&!Object.keys(O).every(id=>{const a=op.ols.find(o=>o.id===id),b=Q.ols.find(o=>o.id===id);return b&&b.tool===a.tool&&b.points.length===a.points.length&&dist(b.depth,a.depth)<.002&&Math.abs((b.wall?.t||0)-(a.wall?.t||0))<.002&&dist(sub(b.o,d),a.o)<.002&&dist(b.e1,a.e1)+dist(b.e2,a.e2)<1e-4&&b.points.every((p,i)=>dist(p,a.points[i])<.002)})){op.miss.push(q.id);continue}
+  const it=of(q);it.shape=Object.fromEntries(Object.entries(O).map(([id,v])=>[id,{...v,o:r6(add(v.o,d))}]));if(!beam||!c.sec.custom)delete it.curves}}
+/* one curve over many nodes, on a part that has an edited shape already */
+function bendShape(p,o,F,T,V,as){const c=cur(p);op={T:{o:o.id},c,ols:copy(c.ols),sec:null,who:[p],mates:same?[p,...(p.twins||[]).map(part)]:[p]};const N=fresh(),L=N.ols.find(q=>q.id===o.id),was=JSON.stringify(intent),i=near(o,to2(o,F),1e-3),j=near(o,to2(o,T),1e-3),m=mir&&i!=null&&j!=null?mirrored(o,i,j,to2(o,V)):null;
+ for(const q of[{from:F,to:T,via:V},...(m?[{from:to3(o,m.from),to:to3(o,m.to),via:to3(o,m.via),mirror:true}]:[])])mark([L],{...Object.fromEntries(['from','to','via'].map(k=>[k,add(q[k],lo)])),mirror:q.mirror,as,...(as==='arc'&&dist(q.from,q.to)&&fitArc(span(o,...forward(o,near(o,to2(o,q.from),1e-3),near(o,to2(o,q.to),1e-3),to2(o,q.via)))).flat?{bulge:dist(q.from,q.to)*.15}:{})},lo);
+ put3(N);if(op.miss.length)msg=`Part ${list(op.miss)} is no longer identical, so it was left as it is.`;op=null;pick=[];if(JSON.stringify(intent)!==was){hist.push(was);fut=[];save()}paint();ask()}
+function fault(){const{N,T,o}=op;if(op.err)return op.err;if(!N)return'';const now=T.d2||T.f==='sec'?{...N.sec,closed:true}:N.ols.find(q=>q.id===T.o),D=dense(now).filter((p,i,A)=>!i||dist(p,A[i-1])>1e-7);
+ if(!now.closed)return D.length>1&&toE(now).every((e,i,E)=>i+1===E.length||dist(e.p,E[i+1].p)>5e-4)?'':'That would leave a side with no length, so it went back.';
+ return D.length>2&&Math.abs(area(D))>1e-7&&area(D)*area(dense(T.f==='sec'?op.sec:o))>0&&!crosses(D)?'':'That would make the outline cross itself, so it went back.'}
+function close(){if(op?.q)cancelAnimationFrame(op.q);op=null;$('cap').hidden=$('pet').hidden=true;if(ed)ed.live=null;hint()}
+function finish(){if(!op)return;if(op.q){cancelAnimationFrame(op.q);op.q=0;calc()}const was=op.was,bad=fault(),miss=op.miss||[];close();
+ if(bad){intent=JSON.parse(was);msg=bad}else{free();if(JSON.stringify(intent)!==was){hist.push(was);fut=[];save()}if(miss.length)msg=`Part ${list(miss)} is no longer identical, so it was left as it is.`}paint();ask()}
+function cancel(){if(!op)return;intent=JSON.parse(op.was);close();paint();ask()}
+
+/* ---------- the pet palette and its tracker */
+const touch=()=>matchMedia('(pointer:coarse)').matches,FIELDS=()=>{const c=op.cmd,F=(k,t)=>({k,t});return c==='fillet'?[]:c==='curve'?[F('r','R'),F('a','A')]:CMD[c][1]===2?[F('x',op.names[0]),F('y',op.names[1]),F('d','D'),F('a','A')]:[F('d','D')]};
+function pet(){const e=$('pet'),c=op.cmd;e.innerHTML=`${op.pal?`<div class="ic">${op.list.map(k=>`<button data-cmd="${k}" title="${CMD[k][0]}" aria-label="${CMD[k][0]}" aria-pressed="${k===c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CMD[k][2]}"/></svg></button>`).join('')}</div>`:''}<div class="nm">${CMD[c][0]}</div>`+
+  (c==='fillet'?`<div class="tk"><label><input type="radio" name="fc" value="" checked>Fillet</label><label><input type="radio" name="fc" value="1">Chamfer</label><label>Radius<input inputmode="decimal" id="frad" value="${op.rad||5}">mm</label>${op.o.closed||op.o.points.length>3?'<label><input type="checkbox" id="fall">Apply to all corners</label>':''}</div><div class="btns"><button class="do" data-ok>OK</button><button class="alt" data-no>Cancel</button></div>`
+  :`<div class="tk">${FIELDS().map(f=>`<label>${f.t}<input inputmode="decimal" data-f="${f.k}" aria-label="${{X:'X',Y:'Y',Z:'Z',D:'Distance',R:'Radius',A:'Angle'}[f.t]}">${f.k==='a'?'°':'mm'}</label>`).join('')}</div>`)+'<div class="info" role="status"></div>'+(c!=='fillet'&&op.pal&&touch()?'<div class="btns"><button class="do" data-ok>OK</button><button class="alt" data-no>Cancel</button></div>':'');
+ e.hidden=false;const v=$('view'),w=e.offsetWidth,h=e.offsetHeight,x=op.off[0]+op.at[0],y=op.off[1]+op.at[1];const low=Math.max(8,v.clientHeight-h-40),beside=x+26+w<v.clientWidth||x-w-26>0;e.style.transform=`translate(${Math.round(cap1(x+26+w<v.clientWidth?x+26:x-w-26,8,Math.max(8,v.clientWidth-w-8)))}px,${Math.round(beside?y+26>low&&y-h-26>=8?y-h-26:cap1(y+26,8,low):y>v.clientHeight/2?8:low)}px)`;hint();if(c==='fillet'&&op.pal){const r=$('frad');r.focus();r.select()}}
+function numbers(){const v=op.v,two=Array.isArray(v),w=two?[v[0]*op.sgn[0],v[1]*op.sgn[1]]:null,A=op.arc,V=A?{r:A.r*1000,a:Math.abs(A.s)/deg}:two?{x:w[0]*1000,y:w[1]*1000,d:len(w)*1000,a:len(w)>1e-9?Math.atan2(w[1],w[0])/deg:0}:{d:v*1000};op.V=V;
+ for(const i of $('pet').querySelectorAll('[data-f]')){const k=i.dataset.f;if(i!==document.activeElement)i.value=+V[k].toFixed(k==='a'?1:2)+0;i.classList.toggle('on',op.typed[k]!=null)}
+ const{T,cmd,N}=op,o=N?.ols.find(q=>q.id===T.o),e=$('pet').querySelector('.info');let t=op.err;if(!t&&o&&!T.d2){if(cmd==='height'||T.f==='cap'&&cmd==='push')t=`${{BEAM:'Length',SLAB:'Thickness',SHELL:'Thickness'}[o.tool]||'Height'} now ${mm(len(o.depth))}`;else if(T.f==='ref'||T.f==='opp')t=`Thickness now ${mm(o.wall.t)}`;else if(T.f==='end'){const D=dense(o);t=`Length now ${mm(D.slice(1).reduce((l,p,i)=>l+dist(p,D[i]),0))}`}}
+ if(!t&&(cmd==='offset'||cmd==='offall'||cmd==='push'&&!t)&&N){const L=T.d2||T.f==='sec'?N.sec:o;if(L)t=`Now ${box2(dense({...L,closed:L.closed??true})).map(([a,b])=>+((b-a)*1000).toFixed(1)).join(' × ')} mm`}e.textContent=t||''}
+function hint(){const h=$('hint'),w=touch()?'Tap':'Click';h.textContent=!op&&held?`${{node:'Node',edge:'Side',face:'Face'}[held.kind]} selected. ${w} it again to edit it. Esc lets go.`:op?op.cmd==='fillet'?'Enter the radius, then OK.':op.pal?touch()?'Tap where it should go, or type a number and press OK.':'Move and click to place it, or type a number and press Enter. Esc cancels, Shift keeps it straight.':'Let go to place it.':touch()?'Drag to turn, two fingers to move and zoom.':'Drag or Shift + middle button to turn, middle button to move, scroll to zoom.'}
+function applyFillet(){const r=parseFloat($('frad').value.replace(',','.'))/1000;if(!(r>0))return $('frad').focus();const{T}=op,N=fresh(),L=T.d2?N.sec:N.ols.find(q=>q.id===T.o),flat=!!$('pet').querySelector('[name=fc]:checked').value,all=$('fall')?.checked;
+ const n=fillet(L,all?L.points.map((_,i)=>i):[T.i],r,flat);if(!n){$('pet').querySelector('.info').textContent='Fillet/Chamfer needs two straight sides at the corner.';return}if(ed)ed.pick=null;put3(op.N=N);finish()}
+{const e=$('pet'),c=$('cap'),num=t=>{const m=/^\s*([-+]?(?:\d+[.,]?\d*|[.,]\d+))\s*([-+*/])?\s*$/.exec(t);return m?[parseFloat(m[1].replace(',','.')),m[2]]:null};
+ e.addEventListener('click',x=>{const b=x.target.closest('button');if(!b||!op)return;if(b.dataset.cmd)command(b.dataset.cmd);else if(b.dataset.ok!=null)op.cmd==='fillet'?applyFillet():finish();else cancel()});
+ e.addEventListener('focusin',x=>{const k=x.target.dataset?.f;if(k){x.target.select();op.base=op.V?.[k]??0}});
+ e.addEventListener('input',x=>{const k=x.target.dataset?.f;if(!k)return;const n=num(x.target.value);if(!n)delete op.typed[k];else{const[a,s]=n,b=op.base||0,q=s==='+'?b+a:s==='-'?b-a:s==='*'?b*a:s==='/'?b/(a||1):a;op.typed[k]=k==='a'?q:q/1000;
+   if(k==='x'||k==='y'){delete op.typed.d;delete op.typed.a}else if(k==='d'||op.names&&k==='a'){delete op.typed.x;delete op.typed.y}if(op.cmd==='curve')for(const j of['r','a'])if(j!==k)delete op.typed[j]}calc()});
+ c.addEventListener('pointerdown',x=>{if(x.button){if(!op.T.d2)down(x);return}x.preventDefault();op.press=true;follow(x)});
+ c.addEventListener('pointermove',x=>P.has(x.pointerId)?roam(x):follow(x));
+ c.addEventListener('pointerup',x=>{if(P.has(x.pointerId))return up(x);if(op?.press){if(op.cmd==='fillet'){op.press=false;return}follow(x);finish()}});
+ c.addEventListener('wheel',x=>{x.preventDefault();if(op?.T.d2)zoom2(...spot(x),Math.exp(-x.deltaY*.0015));else{turned=true;zoom(Math.exp(-x.deltaY*.0012),x.offsetX,x.offsetY)}},{passive:false});
+ c.addEventListener('contextmenu',x=>x.preventDefault());c.addEventListener('mousedown',x=>{if(x.button===1)x.preventDefault()})}
+/* the keys of Archicad's tracker: X, Y, Z, D, R, A go to their field, a number goes to the distance */
+function trackerKey(e){const k=e.key.toLowerCase(),I=[...$('pet').querySelectorAll('[data-f]')],inp=e.target.dataset?.f;if(e.ctrlKey||e.metaKey)return false;
+ if(k==='escape')return cancel(),true;if(k==='enter')return op.cmd==='fillet'?applyFillet():finish(),true;if(k==='shift'){op.shift=true;return false}if(op.cmd==='fillet')return false;
+ const F=FIELDS(),f=F.find(f=>f.t.toLowerCase()===k||f.k===k&&k!=='y'&&k!=='x')||(k==='d'||k==='r'?F.find(f=>f.k==='r'||f.k==='d'):null);if(f&&k.length===1){I.find(i=>i.dataset.f===f.k).focus();return true}
+ if(!inp&&/^[-\d.,]$/.test(e.key)){const i=I.find(i=>i.dataset.f==='d')||I[0];i.focus();i.value=e.key;i.dispatchEvent(new Event('input',{bubbles:true}));return true}return false}
+/* the edit on the drawing: the face in hand, the nodes it lines up with, the rectangle */
+function deco(c){const{T,o}=op,to=T.d2?view2().to:q=>proj(add(to3(o,q),near3(o)));let h='';const ln=(P,s)=>`<path d="M${P.map(p=>p.map(v=>v.toFixed(1)).join(' ')).join('L')}" ${s}/>`;
+ if(T.kind==='face'&&!T.d2){const n=c.ols.find(q=>q.id===T.o)||o,F=faceLine(n,T,c);if(F)h+=F.map(R=>ln(R.map(proj),'fill="var(--mark)" fill-opacity=".28" stroke="var(--mark)" stroke-width="2" fill-rule="evenodd"')).join('')}
+ const v=op.v;if(Array.isArray(v)){const g=add(T.uv,v);for(const q of op.guide)h+=ln([to(q),to(g)],'fill="none" stroke="var(--mark)" stroke-width="1.2" stroke-dasharray="3 4"');
+  if(op.box&&(op.cmd==='add'||op.cmd==='sub')){const[a,b]=[T.uv,g];h+=ln([a,[b[0],a[1]],b,[a[0],b[1]],a].map(to),'fill="none" stroke="var(--mark)" stroke-width="1.8" stroke-dasharray="6 4"')}
+  if(op.cmd==='move'||op.cmd==='drag')h+=ln([to(T.uv),to(g)],'fill="none" stroke="var(--mark)" stroke-width="1.2"')}return h}
+function faceLine(o,T,c){const u=o.depth,E=edges(o),w=o.wall,s=w?w.outside?[0,w.t]:[-w.t/2,w.t/2]:null,at=(P,z)=>P.map(p=>add(to3(o,p),mul(u,z))),strip=P=>P?[[...at(P,0),...at(P,1).reverse()]]:null;
+ const beside=x=>{const L=copy(o);return!x||offAll(L,-x)?L:null};
+ if(T.f==='cap'){const[a,h]=w?band(o):[dense(o),[]];return[a,...h].map(R=>at(R,T.end))}
+ if(T.f==='side')return o.round?E.flatMap(strip):strip(E[Math.min(T.i,E.length-1)]);
+ if(T.f==='ref'||T.f==='opp'){const L=beside(T.f==='ref'?s[0]:s[1]);return L&&strip(edges(L)[T.i])}
+ if(T.f==='end'){const e=toE(o),n=e.length,p=e[T.i].p,m=right(way(e,T.i?n-2:0,!!T.i)),S=c.sec?.custom?dense({...c.sec,closed:true}):null;return S?[S.map(q=>{const r=to3(o,add(p,mul(m,-q[0])));return[r[0],r[1],r[2]+q[1]]})]:strip([add(p,mul(m,-s[0])),add(p,mul(m,-s[1]))])}
+ const e=edges({...c.sec,closed:true})[T.i],A=e&&[e[0],e.at(-1)].map(q=>{const L=beside(q[0]);return L&&dense(L).map(p=>{const r=to3(o,p);return[r[0],r[1],r[2]+q[1]]})});return A&&A[0]&&A[1]?[[...A[0],...A[1].reverse()]]:null}
+
+/* ---------- the profile face: one flat drawing in millimetres, used by every part that shares it */
+/* every shaped profile of the object, to find it on the model */
+function faces(){const G=new Map;if(S.read)for(const p of S.parts){const s=cur(p).sec;if(s?.custom&&cur(p).tool!=='SKIP'){const k=shape(s);G.has(k)?G.get(k).push(p.id):G.set(k,[p.id])}}
+ return G.size?`<h3>Profile${G.size>1?'s':''} on this object</h3>`+[...G.values()].map(I=>{const s=cur(part(I[0])).sec,[w,t]=span2(s);return`<div class="face"><svg viewBox="0 0 96 96" aria-hidden="true">${thumb(s)}</svg><div><p>${title2(s)}, ${w} × ${t} mm, on part${I.length>1?'s':''} ${list(I)}.</p><button class="do" data-find="${I[0]}">Show it on the model</button></div></div>`}).join(''):''}
+const title2=s=>s.mine?'Drawn by you':s.name?`“${esc(s.name)}”, the profile it has in Archicad`:s.custom?'A shaped profile':'A plain rectangle';
+const secNow=()=>cur(part(sel)).sec,box2=P=>[0,1].map(k=>[Math.min(...P.map(p=>p[k])),Math.max(...P.map(p=>p[k]))]),span2=s=>box2(dense(loopOf(s))).map(([a,b])=>+((b-a)*1000).toFixed(1));
+const side=s=>s.on==='WALL'?-1:1;                                                       // a Wall's face as Archicad's Profile Manager shows it: reference line on the right
+const line2=(P,f)=>'M'+P.map(p=>f(p).map(v=>v.toFixed(1)).join(' ')).join('L');
+function thumb(s){const D=dense(loopOf(s)),[x,y]=box2(D),k=72/Math.max(x[1]-x[0],y[1]-y[0]);return`<path d="${line2(D,p=>[48+side(s)*(p[0]-(x[0]+x[1])/2)*k,48-(p[1]-(y[0]+y[1])/2)*k])}Z" fill="var(--sure)" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/>`}
+function open2(){held=null;ed={pick:null};pick=[];msg='';$('view').classList.add('split');$('ed').hidden=false;look('end');paint()}
+function shut(){close();held=ed=null;msg='';$('view').classList.remove('split');$('ed').hidden=true;look('axo');paint()}
+$('done').onclick=shut;$('fit').onclick=()=>{ed.v=null;paint()};
+/* zoom round a point of the drawing; the buttons go for the corner or side that is picked */
+function zoom2(x,y,k){const v=ed.v;k=Math.max(20,Math.min(4e5,v.s*k))/v.s;v.s*=k;v.x=x+(v.x-x)*k;v.y=y+(v.y-y)*k;paintEd()}
+const zoomBy=k=>{const s=secNow(),e=$('face2'),w=e.clientWidth,h=e.clientHeight,i=ed.pick?.[1],v=ed.v;if(ed.pick){const p=ed.pick[0]==='c'?s.points[i]:mul(add(s.points[i],s.points[nxt(s,i)]),.5),q=view2().to(p);v.x+=w/2-q[0];v.y+=h/2-q[1]}zoom2(w/2,h/2,k)};
+$('zin').onclick=()=>zoomBy(2);$('zout').onclick=()=>zoomBy(.5);
+function crosses(P){const n=P.length,o=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){if(!i&&j===n-1)continue;const a=P[i],b=P[i+1],c=P[j],d=P[(j+1)%n];if(o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0)return true}return false}
+const sound=s=>{const D=dense(loopOf(s)).filter((p,i,A)=>dist(p,A[(i+A.length-1)%A.length])>1e-7);return D.length>2&&area(D)>1e-7&&!crosses(D)};
+function write2(Q,s){for(const q of Q){const i=of(q);i.profile={on:s.on,points:s.points.map(p=>p.map(v=>+v.toFixed(6))),arcs:s.arcs.map(a=>({begIndex:a.begIndex,endIndex:a.endIndex,arcAngle:+a.arcAngle.toFixed(6)}))};if(s.on==='BEAM')delete i.curves}}
+function commit(was){if(!sound(secNow())){intent=JSON.parse(was);msg='That would make the outline cross itself, so it went back.'}else if(JSON.stringify(intent)!==was){hist.push(was);fut=[];save()}paint();ask()}
+function edit2(f){const s=copy(secNow()),was=JSON.stringify(intent),Q=who();msg='';s.closed=true;f(s);write2(Q,s);commit(was)}
+const arcAt=(s,i)=>s.arcs.find(a=>a.begIndex===i),nxt=(s,i)=>(i+1)%s.points.length,rise=(s,i)=>{const a=arcAt(s,i);return a?dist(s.points[i],s.points[nxt(s,i)])/2*Math.tan(a.arcAngle/4):0};
+const view2=()=>{const v=ed.v;return{to:p=>[v.x+v.f*p[0]*v.s,v.y-p[1]*v.s],from:(x,y)=>[(x-v.x)*v.f/v.s,(v.y-y)/v.s]}};
+function paintEd(){const s=secNow();if(!s)return shut();const p=part(sel),sv=$('face2'),w=sv.clientWidth,h=sv.clientHeight,D=dense(loopOf(s)),raw=cur(p).r.members[0].sec,D0=dense(loopOf(raw)),n=s.points.length;if(ed.pick&&ed.pick[1]>=n)free();
+ if(!ed.v){const[x,y]=box2([...D,...D0,[0,0]]),k=Math.min((w-130)/(x[1]-x[0]),(h-110)/(y[1]-y[0])),f=side(s);ed.v={s:Math.max(k,1),f,x:w/2-f*(x[0]+x[1])/2*k,y:(h-16)/2+(y[0]+y[1])/2*k}}
+ const{to,from}=view2(),st=[1,2,5,10,20,50,100,200,500].find(q=>q/1000*ed.v.s>=9)||1000,[ax,ay]=from(0,h),[bx,by]=from(w,0);let g='';
+ for(let q=Math.ceil(Math.min(ax,bx)*1000/st)*st;q<=Math.max(ax,bx)*1000;q+=st){const X=to([q/1000,0])[0];g+=`<path d="M${X} 0V${h}" stroke="var(--line)" stroke-width="${q%(st*5)?.5:1.2}"/>`}
+ for(let q=Math.ceil(ay*1000/st)*st;q<=by*1000;q+=st){const Y=to([0,q/1000])[1];g+=`<path d="M0 ${Y}H${w}" stroke="var(--line)" stroke-width="${q%(st*5)?.5:1.2}"/>`}
+ const R=to([0,0])[0],[bw,bh]=box2(D),A=to([bw[0],bh[0]]),B=to([bw[1],bh[1]]),lx=Math.min(A[0],B[0]),rx=Math.max(A[0],B[0]);
+ g+=`<path d="M${R} 26V${h}" stroke="var(--mark)" stroke-width="1.2" stroke-dasharray="8 5"/><text x="${Math.max(60,Math.min(w-60,R))}" y="18" style="fill:var(--mark)">${s.on==='WALL'?'Reference line':'Middle of the beam'}</text>`;
+ g+=`<path d="${line2(D,to)}Z" fill="var(--${s.mine?'set':'sure'})" fill-opacity=".75"/>`;if(s.mine&&raw)g+=`<path d="${line2(D0,to)}Z" fill="none" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+ edges(loopOf(s)).forEach((e,i)=>{const d=line2(e,to),on=ed.pick?.[0]==='e'&&ed.pick[1]===i;g+=`<path d="${d}" fill="none" stroke="var(--${on?'mark':'ink'})" stroke-width="${on?4:2}"/>${op?'':`<path d="${d}" data-e="${i}" fill="none" stroke="transparent" stroke-width="18"/>`}`});
+ s.points.forEach((q,i)=>{const[X,Y]=to(q),on=ed.pick?.[0]==='c'&&ed.pick[1]===i;g+=`<circle cx="${X}" cy="${Y}" r="${on?8:6}" fill="var(--${on?'mark':'bg'})" stroke="var(--${on?'mark':'ink'})" stroke-width="2"/>${op?'':`<circle cx="${X}" cy="${Y}" r="15" data-c="${i}" fill="transparent"/>`}`});if(op?.T.d2)g+=deco(cur(p));else if(held?.d2&&held.kind==='face')g+=`<path d="${line2(D,to)}Z" fill="var(--mark)" fill-opacity=".2" pointer-events="none"/>`;
+ const[bx1,by1]=span2(s),yb=Math.max(A[1],B[1])+30;g+=`<text x="${(lx+rx)/2}" y="${Math.min(h-8,yb+4)}">${bx1} mm</text><text x="${Math.max(30,lx-36)}" y="${(A[1]+B[1])/2+4}">${by1} mm</text>`;sv.innerHTML=g;
+ const K=kin(p).map(q=>q.id);$('edname').textContent=`Profile face, part${same&&K.length?'s':''} ${list([p.id,...(same?K:[])].sort((a,b)=>a-b))}`;if(ed.live)return;
+ const k=ed.pick,i=k?.[1],a=k?.[0]==='e'?arcAt(s,i):null;let t=`<div class="head"><h2>Profile face</h2></div>`;if(msg)t+=`<p class="warn">${esc(msg)}</p>`;
+ t+=`<p>Click a node, a side or the face itself to select it. Click it again, and the pet palette opens with the commands.</p><p class="soft">Drag the empty paper to move it, scroll to zoom.</p>`;
+ if(k?.[0]==='c')t+=`<h3>Node</h3><div class="xy"><label>${s.on==='WALL'?'From the reference line':'From the middle'}, mm<input id="cx" type="number" step="0.5" data-x="0" value="${+(s.points[i][0]*1000).toFixed(2)}"></label><label>${s.on==='WALL'?'Height':'Above the middle'}, mm<input id="cy" type="number" step="0.5" data-x="1" value="${+(s.points[i][1]*1000).toFixed(2)}"></label></div>`;
+ else if(k)t+=`<h3>${a?'Arc':'Straight side'}</h3><p>${arcInfo(s,i)}</p>`;
+ if(K.length||!same)t+=`<label class="ck"><input type="checkbox" id="same" ${same?'checked':''}>Change every part with this profile</label>`;
+ t+=`<div class="btns" style="margin-top:20px">${s.mine?'<button class="alt" data-do="back">Back to what the engine read</button>':''}</div><p class="soft">${s.name&&!s.mine?'This is your own profile, used as it is. Change it, and Archicad gets a new one: yours stays.':s.custom?'Archicad gets one new profile for all the parts that share this face.':'It is a plain rectangle now. Change it, and Archicad gets a new profile for it.'}</p>`;$('detail').innerHTML=t}
+function arcInfo(s,i){const a=arcAt(s,i),p=s.points[i],q=s.points[nxt(s,i)];return a?`Radius ${mm(centre(p,q,a.arcAngle).r)}, ${Math.round(Math.abs(a.arcAngle)/deg)}°, ${mm(Math.abs(rise(s,i)))} ${a.arcAngle<0?'into the shape':'deep'}.`:`${mm(dist(p,q))} long.`}
+function edClick(b){if(b.dataset.do==='back')change(()=>{for(const q of who())if(intent.parts[q.id])delete intent.parts[q.id].profile;ed.pick=null;ed.v=null})}
+function edSet(t){if(t.dataset.x!=null&&Number.isFinite(t.valueAsNumber))edit2(s=>{s.points[ed.pick[1]][+t.dataset.x]=t.valueAsNumber/1000})}
+{const sv=$('face2');let pan=null;const at=e=>{const b=sv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+ sv.addEventListener('pointerdown',e=>{if(e.button===1)e.preventDefault();const d=e.target.dataset;msg='';if(!e.button&&(d.c!=null||d.e!=null))return grab(e,d.c!=null?{d2:1,kind:'node',i:+d.c}:{d2:1,kind:'edge',i:+d.e});
+  if(!op){pan={p:at(e),x:ed.v.x,y:ed.v.y,go:false};sv.setPointerCapture(e.pointerId)}});
+ sv.addEventListener('pointermove',e=>{if(!pan||op)return;const q=at(e);if(pan.go||dist(q,pan.p)>3){pan.go=true;ed.v.x=pan.x+q[0]-pan.p[0];ed.v.y=pan.y+q[1]-pan.p[1];paintEd()}});
+ sv.addEventListener('wheel',e=>{e.preventDefault();zoom2(...at(e),Math.exp(-e.deltaY*.0015))},{passive:false});sv.addEventListener('contextmenu',e=>e.preventDefault());
+ const end=e=>{if(!pan)return;const go=pan.go;pan=null;if(go||!ed||op)return;if(e.type==='pointerup'&&!e.button&&inside(dense(loopOf(secNow())),view2().from(...at(e))))tap({d2:1,kind:'face'},at(e));else{free();paint()}};sv.addEventListener('pointerup',end);sv.addEventListener('pointercancel',end)}
+
+/* ---------- keeping the marks: the local preview server, or this page's own database */
+const local=/^(127\.0\.0\.1|localhost)$/.test(location.hostname),KEY=()=>'n3dr-intent-'+S.name;let doc=null,ready=false,wait=0,busy=false,again=false;
+const say=t=>$('saved').textContent=t;
+function save(){if(!ready){again=true;return}clearTimeout(wait);say('Saving…');wait=setTimeout(put,400)}
+async function put(){if(busy){again=true;return}busy=true;again=false;const body=copy({...intent,object:S.name});try{
+  if(local){const r=await fetch('intent',{method:'PUT',body:JSON.stringify(body)}),j=await r.json();if(!r.ok)throw Error(j.error);const bad=j.notes.filter(n=>!n.ok);say(bad.length?`Saved, but part ${bad[0].part}: ${bad[0].what}`:'Saved. The next build uses these marks.')}
+  else if(doc){await doc.set(body);say('Saved. Claude can read these marks.')}
+  else{localStorage.setItem(KEY(),JSON.stringify(body));say('Saved in this browser only.')}}catch(e){say('Not saved: '+(e.message||e))}busy=false;if(again)put()}
+const known=x=>{for(const[k,v]of Object.entries(x.parts))if(!part(+k)||v.key&&v.key!==part(+k).key)delete x.parts[k];return x};      // marks of a part that changed since
+async function restore(){let old=null;const start=copy(intent);if(local)old=await(await fetch('intent')).json();
+ else{try{const db=await Promise.race([window.claude?.use?.('db')??null,new Promise(r=>setTimeout(r,10000,null))]);if(db){doc=db.doc('intent/'+S.name);const s=await doc.get();if(s.exists)old=copy(s.data());else if(s.metadata?.fromCache)doc=null}}catch(e){doc=null}
+  if(!doc)try{old=JSON.parse(localStorage.getItem(KEY()))}catch{}}
+ if(old?.parts){const same=(x,k)=>JSON.stringify(x.parts[k])===JSON.stringify(start.parts[k]),fold=x=>{const parts={};   // what was marked while this was loading wins, the rest is as saved
+   for(const k of new Set([...Object.keys(old.parts),...Object.keys(x.parts)])){const v=same(x,k)?old.parts[k]:x.parts[k];if(v)parts[k]=copy(v)}return known({...old,...x,parts})};
+  const refold=a=>a.map(h=>JSON.stringify(fold(JSON.parse(h))));intent=fold(intent);hist=refold(hist);fut=refold(fut);paint();ask()}
+ ready=true;if(again||hist.length)put();else say(doc||local?'':'Marks stay in this browser.')}
+
+/* ---------- start */
+function take(o,first){S=o;lo=o.lo;for(const p of S.parts){p.readings??=[];p.G=upload(box(p))}cache.clear();
+ if(first){sel=S.read?S.select??null:null;colours();paint();look('axo')}else{if(sel==null)sel=S.select??null;paint();if(turned)ask();else look('axo')}}
+async function go(){if(!gl){$('name').textContent='This browser cannot draw 3D';$('sum').textContent='The preview needs WebGL 2.';return}
+ const get=async()=>{const r=await fetch('scene.json');if(!r.ok)throw Error('scene.json: '+r.status);return r.json()};
+ try{take(await get(),true);if(!S.read){for(;;){const g=await(await fetch('progress')).json();if(g.error)throw Error(g.error);for(const[k,a]of g.done)part(k).done={build:'sure',flag:'look',ask:'ask'}[a]||'soft';$('sum').textContent=g.done.length?`Reading the parts: ${g.done.length} of ${S.parts.length}`:'Reading the parts';paint();ask();if(g.ready)break;await new Promise(r=>setTimeout(r,500))}take(await get(),false)}
+  if(S.intent?.parts){intent=known(copy(S.intent));paint();ask()}                         // the marks that came with the page, at once
+  await restore()}catch(e){$('sum').textContent='Could not load the object: '+(e.message||e)}}
+new ResizeObserver(()=>{ask();if(op)cancel();if(ed){ed.v=null;paint()}}).observe($('view'));matchMedia('(prefers-color-scheme: dark)').addEventListener('change',colours);hint();const mo=new MutationObserver(colours);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+window.N3DR={get S(){return S},get intent(){return intent},get op(){return op},cur,part,choose,look,proj};
+go();
+}
+</script></body></html>

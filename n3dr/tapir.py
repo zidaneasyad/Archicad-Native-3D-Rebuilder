@@ -81,3 +81,12 @@ class Tapir:
 
     def details(self, element_ids: list[dict]) -> list[dict]:
         return self.call("GetDetailsOfElements", {"elements": element_ids})["detailsOfElements"]
+
+    def profiles_of(self, details: list[dict]) -> dict:
+        """{guid: profile} of the profiles that Profile Walls among these elements use: the section as it was drawn, not as
+        the 3D body shows it after a neighbour has cut into it."""
+        ids = sorted({d["details"]["profileId"]["guid"] for d in details if (d.get("details") or {}).get("profileId")})
+        if not ids:
+            return {}
+        r = self.call("GetProfiles", {"attributeIds": [{"attributeId": {"guid": g}} for g in ids]})["profiles"]
+        return {g: {"name": p["name"], "skins": p["skins"]} for g, p in zip(ids, r) if p.get("skins")}
