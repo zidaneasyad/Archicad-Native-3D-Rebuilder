@@ -561,6 +561,46 @@ def _dense_read(v, polys, gc):
     return (subs, "silhouette") if subs else (plate(v, polys, np.array(gc)), "plate + residual")
 
 
+PLAIN_FILL = 0.95                                             # a dense mesh filling this share of its outline x length is simple
+
+
+def _plain_dense(v, polys):
+    """A30: a closed fine mesh that is one outline pushed straight along an axis is a simple shape, not decor."""
+    from .dense import plan_silhouette
+    if not _is_closed(polys):
+        return False
+    vol = _mesh_volume(v, polys)
+    if vol >= 0.85 * float(np.prod(_obb(v)[0])):
+        return True                                          # (a small section is too coarse for the outline below)
+    F = v[np.array([(q[0], a, b) for q in (p["vertexIds"] for p in polys) for a, b in zip(q[1:], q[2:])])]
+    for ax in ((0, 1, 2), (1, 2, 0), (2, 0, 1)):
+        g = plan_silhouette(F[:, :, ax])
+        if g is not None and not g.is_empty and vol >= PLAIN_FILL * g.area * float(np.ptp(v[:, ax[2]])):
+            return True
+    return False
+
+
+def _covered(k, box, solid):
+    """A30: thickness of the thickest board on top of a big block that also stands on a board, else None."""
+    lo, hi = box[k]
+    if (hi - lo).min() < 0.25:
+        return None
+    area = float(np.prod((hi - lo)[:2]))
+    up, down = [], []
+    for j, (a, b) in enumerate(box):
+        t = float(b[2] - a[2])
+        if j == k or not 0.002 < t <= RULES["panel_max"] or \
+                float(np.prod(np.maximum(np.minimum(b, hi) - np.maximum(a, lo), 0)[:2])) < 0.9 * area:
+            continue
+        if -0.010 <= a[2] - hi[2] <= RULES["panel_max"]:      # on it, or on the board that is on it
+            up.append((float(a[2] - hi[2]), t))
+        if abs(b[2] - lo[2]) <= 0.010:
+            down.append(t)
+    if not (up and down) or min(g for g, _ in up) > 0.010 or not solid(k):
+        return None
+    return round(max(t for _, t in up), 4)
+
+
 def classify(data: dict, pmap=None) -> list[Part]:
     """pmap: map(fn, *lists) used for the per-part work (default: the built-in map; judge() passes its worker pool)."""
     pmap = pmap or map
@@ -694,7 +734,15 @@ def classify(data: dict, pmap=None) -> list[Part]:
             cl.append(q)
             todo += [r for r in hw if r not in seen and np.all(box[r][0] <= box[q][1] + 0.002)
                      and np.all(box[q][0] <= box[r][1] + 0.002)]
-        bar = max(cl, key=lambda q: float((box[q][1] - box[q][0]).max()))
+        long_ = {q: float((box[q][1] - box[q][0]).max()) for q in cl}
+        bar = max(cl, key=long_.get)
+        if len(cl) > 1 and (long_[bar] < 2 * np.sort(box[bar][1] - box[bar][0])[1]
+                            or any(long_[q] > 0.6 * long_[bar] for q in cl if q != bar)):
+            for q in cl:                                     # no bar with standoffs: a castor, a tap, the reeds of a leg.
+                if parts[q].tool == "OBJECT":                # Each piece is a part of its own, however fine its mesh is
+                    parts[q] = Part(tool="MORPH", reason="small part, fine mesh", params={},
+                                    **{f: getattr(parts[q], f) for f in keep})
+            continue
         env = np.vstack([box[q][0] for q in cl] + [box[q][1] for q in cl])
         gc = np.array(bodies[bar].get("meta", {}).get("group_center") or ((allv.min(0) + allv.max(0)) / 2).tolist())
         sub = _bd(box[bar][0].copy(), box[bar][1].copy(), gc, "handle bar (A19: one bar, standoffs / ends dropped)")
@@ -707,6 +755,18 @@ def classify(data: dict, pmap=None) -> list[Part]:
             else:
                 parts[q] = Part(tool="SKIP", reason=f"handle part, in bar #{bar} (A19)", params={},
                                 **{f: getattr(p, f) for f in keep if f != "volume"}, volume=0.0)
+    fine = [i for i, p in enumerate(parts) if p.tool == "OBJECT" and p.reason.startswith("dense mesh")]
+    for i, ok in zip(fine, pmap(_plain_dense, [V[i] for i in fine], [bodies[i].get("polygons", []) for i in fine]) if fine else []):
+        if ok:                                               # A30: the judge reads it like any other part
+            parts[i] = Part(tool="MORPH", reason="simple shape, fine mesh (A30)", params={}, **{f: getattr(parts[i], f) for f in keep})
+
+    def solid(i):
+        q = bodies[i].get("polygons", [])
+        return parts[i].tool not in ("OBJECT", "SKIP") and _plain_dense(V[i], q)
+    for i in range(len(V)):
+        t = _covered(i, box, solid)
+        if t:
+            bodies[i].setdefault("meta", {})["covers"] = t
     for k, h in cuts:                                        # A14: host board gets an Opening
         lo, hi = box[k]
         c = (lo + hi) / 2

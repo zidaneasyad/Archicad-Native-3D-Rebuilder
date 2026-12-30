@@ -1,0 +1,16 @@
+{
+ "object": "modern_chair",
+ "by": "picked from sheets",
+ "parts": {
+  "0": [
+   "SHELL"
+  ]
+ },
+ "picks": {
+  "0": {
+   "pick": "B",
+   "tools": "3 x Shell",
+   "note": ""
+  }
+ }
+}

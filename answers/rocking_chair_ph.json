@@ -1,0 +1,138 @@
+{
+ "object": "rocking_chair_ph",
+ "by": "picked from sheets",
+ "parts": {
+  "1": [
+   "SLAB"
+  ],
+  "5": [
+   "BEAM"
+  ],
+  "8": [
+   "BEAM"
+  ],
+  "0": [
+   "SHELL",
+   "SLAB",
+   "WALL"
+  ],
+  "2": [
+   "SLAB"
+  ],
+  "3": [
+   "BEAM"
+  ],
+  "4": [
+   "BEAM"
+  ],
+  "6": [
+   "BEAM"
+  ],
+  "7": [
+   "BEAM"
+  ],
+  "9": [
+   "COLUMN"
+  ],
+  "10": [
+   "COLUMN"
+  ],
+  "13": [
+   "COLUMN"
+  ],
+  "14": [
+   "COLUMN"
+  ],
+  "15": [
+   "COLUMN"
+  ],
+  "16": [
+   "COLUMN"
+  ],
+  "17": [
+   "COLUMN"
+  ]
+ },
+ "picks": {
+  "0": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "the main plate as slab, the rim itslef is custom profiled walls, the backrest is shell"
+  },
+  "1": {
+   "pick": "C",
+   "tools": "1 x Slab",
+   "note": ""
+  },
+  "2": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "its just question 2 mirrored"
+  },
+  "3": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "1x curved beam"
+  },
+  "4": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "mirrored q4"
+  },
+  "5": {
+   "pick": "C",
+   "tools": "1 x Beam",
+   "note": "1x circle beam"
+  },
+  "6": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "1x segemented beam but circle"
+  },
+  "7": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "same as before"
+  },
+  "8": {
+   "pick": "B",
+   "tools": "1 x Beam",
+   "note": "1x circle beam"
+  },
+  "9": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "simplified 1x segemented + slanted column"
+  },
+  "10": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "same as before"
+  },
+  "13": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "same as before"
+  },
+  "14": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "same as before"
+  },
+  "15": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "same as before"
+  },
+  "16": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "same as before"
+  },
+  "17": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "same as before"
+  }
+ }
+}

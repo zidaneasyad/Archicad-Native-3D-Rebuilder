@@ -1,0 +1,41 @@
+{
+ "object": "parametric_furniture",
+ "by": "picked from sheets",
+ "parts": {
+  "0": [
+   "SHELL"
+  ],
+  "6": [
+   "SHELL"
+  ],
+  "8": [
+   "SHELL"
+  ],
+  "9": [
+   "MORPH"
+  ]
+ },
+ "picks": {
+  "0": {
+   "pick": "B",
+   "tools": "1 x Shell",
+   "note": ""
+  },
+  "6": {
+   "pick": "A",
+   "tools": "1 x Shell",
+   "note": ""
+  },
+  "8": {
+   "pick": "C",
+   "tools": "1 x Shell",
+   "note": ""
+  },
+  "9": {
+   "pick": "B",
+   "tools": "1 x Morph",
+   "note": ""
+  }
+ },
+ "object_note": "all rectangle Wall array with 2-3 Shells (or Morphs) as SE subtractive operators; replaces the per-rib picks"
+}

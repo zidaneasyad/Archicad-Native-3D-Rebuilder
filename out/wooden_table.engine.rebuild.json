@@ -1,0 +1,131 @@
+{
+ "created": 8,
+ "failed": [],
+ "revised": [
+  {
+   "part": 3,
+   "op": "profile",
+   "ok": true
+  },
+  {
+   "part": 5,
+   "op": "shell_surface",
+   "ok": true
+  },
+  {
+   "part": 5,
+   "op": "shell_contour",
+   "ok": true
+  },
+  {
+   "part": 6,
+   "op": "shell_surface",
+   "ok": true
+  },
+  {
+   "part": 6,
+   "op": "shell_contour",
+   "ok": true
+  },
+  {
+   "part": 8,
+   "op": "shell_surface",
+   "ok": true
+  },
+  {
+   "part": 8,
+   "op": "shell_contour",
+   "ok": true
+  },
+  {
+   "part": 9,
+   "op": "shell_surface",
+   "ok": true
+  },
+  {
+   "part": 9,
+   "op": "shell_contour",
+   "ok": true
+  }
+ ],
+ "source": {
+  "0": 0,
+  "1": 4,
+  "2": 7,
+  "3": 3,
+  "5": 5,
+  "6": 6,
+  "8": 8,
+  "9": 9
+ },
+ "filed": {
+  "layer": "Interior - Furniture ",
+  "operator_layer": null,
+  "layer_ok": true,
+  "classification": "Archicad Classification: Furniture",
+  "classification_ok": true
+ },
+ "groups": [
+  {
+   "object": 0,
+   "elements": 8,
+   "result": {
+    "groupGuids": [
+     {
+      "groupId": {
+       "guid": "9297081F-C5A4-48B1-A511-ED3782A51817"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "shift": [
+  13.807990513371392,
+  1.9999999607908805,
+  80.98427561610596
+ ],
+ "seo": [],
+ "items": {
+  "SLAB": 3,
+  "WALL": 0,
+  "COLUMN": 0,
+  "BEAM": 1,
+  "SHELL": 4,
+  "MORPH": 0
+ },
+ "log": [
+  {
+   "surfaces_created": [],
+   "building_materials": {
+    "01_-_Default": "GENERIC - INTERNAL CLADDING"
+   }
+  }
+ ],
+ "guids": {
+  "0": [
+   "A0A68C5D-0015-41B8-B28D-9A92A0696330"
+  ],
+  "1": [
+   "742489C7-C626-4A55-8165-467C0687F5AC"
+  ],
+  "2": [
+   "CABEE0D6-3E5D-4F74-96EB-DC8B216048B9"
+  ],
+  "3": [
+   "BD7C6582-92F4-42B8-B679-3DD5598522B5"
+  ],
+  "5": [
+   "4CB294BC-EA82-432C-B10B-533B0F88887F"
+  ],
+  "6": [
+   "44D7BF4D-540D-4B84-99FF-2CF4BBE057AF"
+  ],
+  "8": [
+   "1C46B20E-0F43-4451-912C-9452326CBB0E"
+  ],
+  "9": [
+   "4035DDA8-A2F6-440F-9538-57BB00A8AFCA"
+  ]
+ }
+}

@@ -1,0 +1,7918 @@
+{
+ "source": "rocking_chair_ph.json",
+ "prefix": "ROCK",
+ "seconds": {
+  "look": 0.0,
+  "judge": 40.7,
+  "judge_classify": 7.3,
+  "judge_total": 39.1,
+  "total": 79.1
+ },
+ "readings_kept": false,
+ "totals": {
+  "decisions_by_action": {
+   "flag": 20,
+   "ask": 3
+  },
+  "winners_by_tool": {
+   "MORPH": 3,
+   "SLAB": 2,
+   "BEAM": 4,
+   "COLUMN": 14
+  },
+  "winners_by_source": {
+   "rules": 3,
+   "geon": 2,
+   "habit": 18
+  },
+  "lowered": {
+   "by_action": {
+    "flag": 20,
+    "ask": 4,
+    "build": 3
+   },
+   "by_tool": {
+    "SLAB": 2,
+    "SKIP": 4,
+    "COLUMN": 14,
+    "BEAM": 4,
+    "MORPH": 3
+   },
+   "native": 20,
+   "built": 23,
+   "native_share": 0.8696
+  },
+  "payload_items": {
+   "SLAB": 2,
+   "WALL": 0,
+   "COLUMN": 14,
+   "BEAM": 4,
+   "SHELL": 0,
+   "MORPH": 3
+  }
+ },
+ "decisions": [
+  {
+   "part": 0,
+   "winner": {
+    "tool": "MORPH",
+    "source": "rules",
+    "geon": "not a box or Z-prism (notches, chamfers, curves)",
+    "members": [
+     "MORPH"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": 1.0,
+     "segments": 253,
+     "segments_eff": 253.0,
+     "simple": 0.0743,
+     "fit": 0.8149,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.6149,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 3,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "ASSEMBLY",
+    "source": "split",
+    "geon": "split in front (main member whole) at 6 concave crease cut(s) -> 7 members: BOARDS, BEAM, BEAM, SLAB, SLAB, SHELL, SHELL",
+    "score": {
+     "iou": {
+      "PLAN": 0.9691,
+      "FRONT": 0.8411,
+      "SIDE": 0.9171
+     },
+     "iou_min": 0.8411,
+     "edge_mm": {
+      "PLAN": 2.84,
+      "FRONT": 7.37,
+      "SIDE": 1.07
+     },
+     "edge": 0.2477,
+     "slices": 0.9724,
+     "segments": 105,
+     "segments_eff": 27.1,
+     "simple": 0.4638,
+     "fit": 0.558,
+     "critics": {
+      "_vol_ratio": 1.223,
+      "DRAWING": -0.05,
+      "EDIT": -0.03
+     },
+     "total": 0.478,
+     "arcs": 7,
+     "arcs_ok": 2,
+     "fillets_real": 3,
+     "fillets_dropped": 0,
+     "arc_ok": 0.2857
+    }
+   },
+   "confidence": 0.8087,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.962,
+   "why": [
+    "rules: MORPH x1 - not a box or Z-prism (notches, chamfers, curves)",
+    "fit 0.81 (iou 1.00, edge 1.00, simple 0.07); critics DRAWING -0.05, EDIT -0.15",
+    "runner-up split: ASSEMBLY 0.48 vs 0.61 (margin 1.00)",
+    "visibility 0.96",
+    "arcs 0/0 close their corner, real fillets 3 (dropped 0) -> arc consistency 1.00",
+    "MORPH winner: no native hypothesis explains the three views well enough"
+   ],
+   "candidates": [
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "not a box or Z-prism (notches, chamfers, curves)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": 1.0,
+      "segments": 253,
+      "segments_eff": 253.0,
+      "simple": 0.0743,
+      "fit": 0.8149,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6149,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "ASSEMBLY",
+     "members": [
+      "BEAM",
+      "BEAM",
+      "SHELL",
+      "SHELL",
+      "SHELL",
+      "SHELL",
+      "SLAB",
+      "SLAB"
+     ],
+     "geon": "split in front (main member whole) at 6 concave crease cut(s) -> 7 members: BOARDS, BEAM, BEAM, SLAB, SLAB, SHELL, SHELL",
+     "score": {
+      "iou": {
+       "PLAN": 0.9691,
+       "FRONT": 0.8411,
+       "SIDE": 0.9171
+      },
+      "iou_min": 0.8411,
+      "edge_mm": {
+       "PLAN": 2.84,
+       "FRONT": 7.37,
+       "SIDE": 1.07
+      },
+      "edge": 0.2477,
+      "slices": 0.9724,
+      "segments": 105,
+      "segments_eff": 27.1,
+      "simple": 0.4638,
+      "fit": 0.558,
+      "critics": {
+       "_vol_ratio": 1.223,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.478,
+      "arcs": 7,
+      "arcs_ok": 2,
+      "fillets_real": 3,
+      "fillets_dropped": 0,
+      "arc_ok": 0.2857
+     }
+    },
+    {
+     "source": "split",
+     "tool": "ASSEMBLY",
+     "members": [
+      "SHELL",
+      "SLAB",
+      "WALL"
+     ],
+     "geon": "split in side (main member whole) at 2 concave crease cut(s) -> 3 members: SLAB, SHELL, WALL",
+     "score": {
+      "iou": {
+       "PLAN": 0.9189,
+       "FRONT": 0.5438,
+       "SIDE": 0.9254
+      },
+      "iou_min": 0.5438,
+      "edge_mm": {
+       "PLAN": 7.53,
+       "FRONT": 31.0,
+       "SIDE": 0.94
+      },
+      "edge": 0.0,
+      "slices": 0.9631,
+      "segments": 43,
+      "segments_eff": 18.3,
+      "simple": 0.5825,
+      "fit": 0.3612,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": 1.216,
+       "SLICE": -0.0035,
+       "DRAWING": -0.1,
+       "EDIT": -0.03
+      },
+      "total": 0.2777,
+      "arcs": 7,
+      "arcs_ok": 3,
+      "fillets_real": 3,
+      "fillets_dropped": 1,
+      "arc_ok": 0.375
+     }
+    },
+    {
+     "source": "split",
+     "tool": "ASSEMBLY",
+     "members": [
+      "SHELL",
+      "SHELL",
+      "SLAB",
+      "WALL",
+      "WALL",
+      "WALL",
+      "WALL"
+     ],
+     "geon": "split in plan (main member whole) at 6 concave crease cut(s) -> 7 members: SLAB, SHELL, WALL, WALL, WALL, SHELL, WALL",
+     "score": {
+      "iou": {
+       "PLAN": 0.9585,
+       "FRONT": 0.7129,
+       "SIDE": 0.2951
+      },
+      "iou_min": 0.2951,
+      "edge_mm": {
+       "PLAN": 3.52,
+       "FRONT": 11.76,
+       "SIDE": 21.63
+      },
+      "edge": 0.0,
+      "slices": 0.9438,
+      "segments": 72,
+      "segments_eff": 22.3,
+      "simple": 0.5224,
+      "fit": 0.2373,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 3.443,
+       "SLICE": -0.0131,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.0442,
+      "arcs": 11,
+      "arcs_ok": 7,
+      "fillets_real": 3,
+      "fillets_dropped": 1,
+      "arc_ok": 0.5833
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "SLAB",
+     "members": [
+      "SLAB"
+     ],
+     "geon": "plan profile swept up -> SLAB",
+     "score": {
+      "iou": {
+       "PLAN": 0.9847,
+       "FRONT": 0.3394,
+       "SIDE": 0.0804
+      },
+      "iou_min": 0.0804,
+      "edge_mm": {
+       "PLAN": 1.36,
+       "FRONT": 61.6,
+       "SIDE": 91.51
+      },
+      "edge": 0.0,
+      "slices": 0.9756,
+      "segments": 41,
+      "segments_eff": 41.0,
+      "simple": 0.3509,
+      "fit": 0.1064,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 16.369,
+       "DOUBT": 0.02,
+       "EDIT": -0.0
+      },
+      "total": 0.0264,
+      "arcs": 12,
+      "arcs_ok": 4,
+      "fillets_real": 3,
+      "fillets_dropped": 0,
+      "arc_ok": 0.3333
+     }
+    },
+    {
+     "source": "split",
+     "tool": "SLAB",
+     "members": [
+      "SLAB"
+     ],
+     "geon": "dominant member only (SLAB; attached members dropped)",
+     "score": {
+      "iou": {
+       "PLAN": 0.8858,
+       "FRONT": 0.1919,
+       "SIDE": 0.268
+      },
+      "iou_min": 0.1919,
+      "edge_mm": {
+       "PLAN": 21.32,
+       "FRONT": 116.17,
+       "SIDE": 78.1
+      },
+      "edge": 0.0,
+      "slices": 0.845,
+      "segments": 23,
+      "segments_eff": 23.0,
+      "simple": 0.5128,
+      "fit": 0.1889,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 3.0,
+       "SLICE": -0.0625,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": -0.0236,
+      "arcs": 7,
+      "arcs_ok": 6,
+      "fillets_real": 3,
+      "fillets_dropped": 1,
+      "arc_ok": 0.75
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "BEAM",
+     "members": [
+      "BEAM"
+     ],
+     "geon": "front profile swept horizontally: shaped section -> BEAM + Profile",
+     "score": {
+      "iou": {
+       "PLAN": 0.7667,
+       "FRONT": 0.9855,
+       "SIDE": 0.0804
+      },
+      "iou_min": 0.0804,
+      "edge_mm": {
+       "PLAN": 26.83,
+       "FRONT": 0.54,
+       "SIDE": 91.73
+      },
+      "edge": 0.0,
+      "slices": 0.8481,
+      "segments": 28,
+      "segments_eff": 28.0,
+      "simple": 0.4545,
+      "fit": 0.1271,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 7.213,
+       "SLICE": -0.061,
+       "DRAWING": -0.1,
+       "DOUBT": 0.02,
+       "EDIT": -0.05
+      },
+      "total": -0.1639,
+      "arcs": 6,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 3,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 1,
+   "winner": {
+    "tool": "SLAB",
+    "source": "geon",
+    "geon": "plan profile swept up -> SLAB",
+    "members": [
+     "SLAB"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.9721,
+      "FRONT": 0.9744,
+      "SIDE": 0.9942
+     },
+     "iou_min": 0.9721,
+     "edge_mm": {
+      "PLAN": 0.75,
+      "FRONT": 0.24,
+      "SIDE": 0.06
+     },
+     "edge": 0.9295,
+     "slices": 0.9601,
+     "segments": 23,
+     "segments_eff": 23.0,
+     "simple": 0.5128,
+     "fit": 0.8653,
+     "critics": {
+      "MAKER": 0.05,
+      "_vol_ratio": 1.038,
+      "SLICE": -0.0049,
+      "DOUBT": 0.02,
+      "EDIT": -0.0
+     },
+     "total": 0.9304,
+     "arcs": 11,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 0.0
+    }
+   },
+   "runner_up": {
+    "tool": "ASSEMBLY",
+    "source": "split",
+    "geon": "split in plan (main member whole) at 5 concave crease cut(s) -> 5 members: SLAB, WALL, BEAM, WALL, SLAB",
+    "score": {
+     "iou": {
+      "PLAN": 0.9274,
+      "FRONT": 0.964,
+      "SIDE": 0.9849
+     },
+     "iou_min": 0.9274,
+     "edge_mm": {
+      "PLAN": 2.53,
+      "FRONT": 0.35,
+      "SIDE": 0.18
+     },
+     "edge": 0.7966,
+     "slices": 0.9153,
+     "segments": 40,
+     "segments_eff": 16.0,
+     "simple": 0.625,
+     "fit": 0.8211,
+     "critics": {
+      "_vol_ratio": 1.032,
+      "SLICE": -0.0274,
+      "DRAWING": -0.05,
+      "DOUBT": 0.02,
+      "EDIT": -0.0
+     },
+     "total": 0.7637,
+     "arcs": 5,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 0.0
+    }
+   },
+   "confidence": 0.586,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.9356,
+   "why": [
+    "geon: SLAB x1 - plan profile swept up -> SLAB",
+    "fit 0.87 (iou 0.97, edge 0.93, simple 0.51); critics MAKER +0.05, SLICE -0.00, DOUBT +0.02, EDIT -0.00",
+    "runner-up split: ASSEMBLY 0.76 vs 0.93 (margin 1.00)",
+    "visibility 0.94",
+    "arcs 0/11 close their corner, real fillets 0 (dropped 0) -> arc consistency 0.00",
+    "overlaps part 18: also in the source"
+   ],
+   "candidates": [
+    {
+     "source": "geon",
+     "tool": "SLAB",
+     "members": [
+      "SLAB"
+     ],
+     "geon": "plan profile swept up -> SLAB",
+     "score": {
+      "iou": {
+       "PLAN": 0.9721,
+       "FRONT": 0.9744,
+       "SIDE": 0.9942
+      },
+      "iou_min": 0.9721,
+      "edge_mm": {
+       "PLAN": 0.75,
+       "FRONT": 0.24,
+       "SIDE": 0.06
+      },
+      "edge": 0.9295,
+      "slices": 0.9601,
+      "segments": 23,
+      "segments_eff": 23.0,
+      "simple": 0.5128,
+      "fit": 0.8653,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": 1.038,
+       "SLICE": -0.0049,
+       "DOUBT": 0.02,
+       "EDIT": -0.0
+      },
+      "total": 0.9304,
+      "arcs": 11,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "ASSEMBLY",
+     "members": [
+      "BEAM",
+      "SLAB",
+      "SLAB",
+      "WALL",
+      "WALL"
+     ],
+     "geon": "split in plan (main member whole) at 5 concave crease cut(s) -> 5 members: SLAB, WALL, BEAM, WALL, SLAB",
+     "score": {
+      "iou": {
+       "PLAN": 0.9274,
+       "FRONT": 0.964,
+       "SIDE": 0.9849
+      },
+      "iou_min": 0.9274,
+      "edge_mm": {
+       "PLAN": 2.53,
+       "FRONT": 0.35,
+       "SIDE": 0.18
+      },
+      "edge": 0.7966,
+      "slices": 0.9153,
+      "segments": 40,
+      "segments_eff": 16.0,
+      "simple": 0.625,
+      "fit": 0.8211,
+      "critics": {
+       "_vol_ratio": 1.032,
+       "SLICE": -0.0274,
+       "DRAWING": -0.05,
+       "DOUBT": 0.02,
+       "EDIT": -0.0
+      },
+      "total": 0.7637,
+      "arcs": 5,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "SLAB",
+     "members": [
+      "SLAB"
+     ],
+     "geon": "dominant member only (SLAB; attached members dropped)",
+     "score": {
+      "iou": {
+       "PLAN": 0.8061,
+       "FRONT": 0.9819,
+       "SIDE": 0.9631
+      },
+      "iou_min": 0.8061,
+      "edge_mm": {
+       "PLAN": 4.66,
+       "FRONT": 0.16,
+       "SIDE": 0.42
+      },
+      "edge": 0.6507,
+      "slices": 0.8023,
+      "segments": 16,
+      "segments_eff": 16.0,
+      "simple": 0.625,
+      "fit": 0.7155,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": 0.853,
+       "SLICE": -0.0839,
+       "DOUBT": 0.02,
+       "EDIT": -0.0
+      },
+      "total": 0.7016,
+      "arcs": 4,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "not a box or Z-prism (notches, chamfers, curves)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": 1.0,
+      "segments": 248,
+      "segments_eff": 248.0,
+      "simple": 0.0758,
+      "fit": 0.8152,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6152,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 2,
+   "winner": {
+    "tool": "SLAB",
+    "source": "geon",
+    "geon": "plan profile swept up -> SLAB",
+    "members": [
+     "SLAB"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.7336,
+      "FRONT": 0.9518,
+      "SIDE": 0.9801
+     },
+     "iou_min": 0.7336,
+     "edge_mm": {
+      "PLAN": 5.7,
+      "FRONT": 0.47,
+      "SIDE": 0.23
+     },
+     "edge": 0.5735,
+     "slices": 0.7842,
+     "segments": 25,
+     "segments_eff": 25.0,
+     "simple": 0.4878,
+     "fit": 0.6284,
+     "critics": {
+      "MAKER": -0.05,
+      "_vol_ratio": 64.348,
+      "SLICE": -0.0929,
+      "DOUBT": 0.02,
+      "EDIT": -0.0,
+      "ONE_FIRST": 0.1098
+     },
+     "total": 0.6153,
+     "arcs": 9,
+     "arcs_ok": 1,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 0.1111
+    }
+   },
+   "runner_up": null,
+   "confidence": 0.405,
+   "action": "ask",
+   "margin": 1.0,
+   "visibility": 0.9262,
+   "why": [
+    "geon: SLAB x1 - plan profile swept up -> SLAB",
+    "fit 0.63 (iou 0.73, edge 0.57, simple 0.49); critics MAKER -0.05, SLICE -0.09, DOUBT +0.02, EDIT -0.00, ONE_FIRST +0.11",
+    "no rival tool signature",
+    "visibility 0.93",
+    "arcs 1/9 close their corner, real fillets 0 (dropped 0) -> arc consistency 0.11",
+    "one SLAB 5.7 mm off instead of MORPH x1 (A27)",
+    "one spot is 37 mm wide where the part and this reading differ",
+    "overlaps part 17: also in the source"
+   ],
+   "candidates": [
+    {
+     "source": "geon",
+     "tool": "SLAB",
+     "members": [
+      "SLAB"
+     ],
+     "geon": "plan profile swept up -> SLAB",
+     "score": {
+      "iou": {
+       "PLAN": 0.7336,
+       "FRONT": 0.9518,
+       "SIDE": 0.9801
+      },
+      "iou_min": 0.7336,
+      "edge_mm": {
+       "PLAN": 5.7,
+       "FRONT": 0.47,
+       "SIDE": 0.23
+      },
+      "edge": 0.5735,
+      "slices": 0.7842,
+      "segments": 25,
+      "segments_eff": 25.0,
+      "simple": 0.4878,
+      "fit": 0.6284,
+      "critics": {
+       "MAKER": -0.05,
+       "_vol_ratio": 64.348,
+       "SLICE": -0.0929,
+       "DOUBT": 0.02,
+       "EDIT": -0.0,
+       "ONE_FIRST": 0.1098
+      },
+      "total": 0.6153,
+      "arcs": 9,
+      "arcs_ok": 1,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 0.1111
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "not a box or Z-prism (notches, chamfers, curves)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": 1.0,
+      "segments": 248,
+      "segments_eff": 248.0,
+      "simple": 0.0758,
+      "fit": 0.8152,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6152,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "ASSEMBLY",
+     "members": [
+      "SLAB",
+      "SLAB",
+      "SLAB"
+     ],
+     "geon": "split in plan (main member whole) at 5 concave crease cut(s) -> 3 members: SLAB, SLAB, SLAB",
+     "score": {
+      "iou": {
+       "PLAN": 0.7194,
+       "FRONT": 0.9568,
+       "SIDE": 0.9801
+      },
+      "iou_min": 0.7194,
+      "edge_mm": {
+       "PLAN": 6.02,
+       "FRONT": 0.42,
+       "SIDE": 0.23
+      },
+      "edge": 0.5555,
+      "slices": 0.771,
+      "segments": 37,
+      "segments_eff": 16.3,
+      "simple": 0.6186,
+      "fit": 0.6419,
+      "critics": {
+       "MAKER": -0.05,
+       "_vol_ratio": 66.089,
+       "SLICE": -0.0995,
+       "DRAWING": -0.05,
+       "DOUBT": 0.02,
+       "EDIT": -0.0
+      },
+      "total": 0.4624,
+      "arcs": 11,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "SLAB",
+     "members": [
+      "SLAB"
+     ],
+     "geon": "dominant member only (SLAB; attached members dropped)",
+     "score": {
+      "iou": {
+       "PLAN": 0.3447,
+       "FRONT": 0.9568,
+       "SIDE": 0.9801
+      },
+      "iou_min": 0.3447,
+      "edge_mm": {
+       "PLAN": 20.04,
+       "FRONT": 0.42,
+       "SIDE": 0.23
+      },
+      "edge": 0.0,
+      "slices": 0.396,
+      "segments": 19,
+      "segments_eff": 19.0,
+      "simple": 0.5714,
+      "fit": 0.2694,
+      "critics": {
+       "MAKER": -0.05,
+       "_vol_ratio": 65.591,
+       "SLICE": -0.25,
+       "DRAWING": -0.05,
+       "DOUBT": 0.02,
+       "EDIT": -0.0
+      },
+      "total": -0.0606,
+      "arcs": 7,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 3,
+   "winner": {
+    "tool": "MORPH",
+    "source": "rules",
+    "geon": "not a box or Z-prism (notches, chamfers, curves)",
+    "members": [
+     "MORPH"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": 1.0,
+     "segments": 123,
+     "segments_eff": 123.0,
+     "simple": 0.1439,
+     "fit": 0.8288,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.6288,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "SHELL",
+    "source": "shaped",
+    "geon": "side profile extruded 51 mm -> flat SHELL (7 points, 5 arcs, 0 hole(s))",
+    "score": {
+     "iou": {
+      "PLAN": 0.6866,
+      "FRONT": 0.7089,
+      "SIDE": 0.9376
+     },
+     "iou_min": 0.6866,
+     "edge_mm": {
+      "PLAN": 7.61,
+      "FRONT": 6.27,
+      "SIDE": 1.16
+     },
+     "edge": 0.0,
+     "slices": 0.7744,
+     "segments": 7,
+     "segments_eff": 7.0,
+     "simple": 0.8696,
+     "fit": 0.4829,
+     "critics": {
+      "MAKER": 0.05,
+      "_vol_ratio": 1.493,
+      "SLICE": -0.0978,
+      "DRAWING": -0.05,
+      "EDIT": -0.03
+     },
+     "total": 0.3551,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 1,
+     "arc_ok": 0.0
+    }
+   },
+   "confidence": 0.8167,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.9271,
+   "why": [
+    "rules: MORPH x1 - not a box or Z-prism (notches, chamfers, curves)",
+    "fit 0.83 (iou 1.00, edge 1.00, simple 0.14); critics DRAWING -0.05, EDIT -0.15",
+    "runner-up shaped: SHELL 0.36 vs 0.63 (margin 1.00)",
+    "visibility 0.93",
+    "arcs 0/0 close their corner, real fillets 1 (dropped 0) -> arc consistency 1.00",
+    "MORPH winner: no native hypothesis explains the three views well enough"
+   ],
+   "candidates": [
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "not a box or Z-prism (notches, chamfers, curves)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": 1.0,
+      "segments": 123,
+      "segments_eff": 123.0,
+      "simple": 0.1439,
+      "fit": 0.8288,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6288,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 51 mm -> flat SHELL (7 points, 5 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.6866,
+       "FRONT": 0.7089,
+       "SIDE": 0.9376
+      },
+      "iou_min": 0.6866,
+      "edge_mm": {
+       "PLAN": 7.61,
+       "FRONT": 6.27,
+       "SIDE": 1.16
+      },
+      "edge": 0.0,
+      "slices": 0.7744,
+      "segments": 7,
+      "segments_eff": 7.0,
+      "simple": 0.8696,
+      "fit": 0.4829,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": 1.493,
+       "SLICE": -0.0978,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.3551,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 51 mm -> flat SHELL (30 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.6816,
+       "FRONT": 0.7177,
+       "SIDE": 0.9711
+      },
+      "iou_min": 0.6816,
+      "edge_mm": {
+       "PLAN": 7.83,
+       "FRONT": 6.1,
+       "SIDE": 0.55
+      },
+      "edge": 0.0347,
+      "slices": 0.7835,
+      "segments": 30,
+      "segments_eff": 30.0,
+      "simple": 0.4348,
+      "fit": 0.4058,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": 1.559,
+       "SLICE": -0.0932,
+       "EDIT": -0.03
+      },
+      "total": 0.3326,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "ASSEMBLY",
+     "members": [
+      "BEAM",
+      "BEAM",
+      "WALL"
+     ],
+     "geon": "split in side (main member whole) at 2 concave crease cut(s) -> 3 members: WALL, BEAM, BEAM",
+     "score": {
+      "iou": {
+       "PLAN": 0.8199,
+       "FRONT": 0.6724,
+       "SIDE": 0.2397
+      },
+      "iou_min": 0.2397,
+      "edge_mm": {
+       "PLAN": 3.58,
+       "FRONT": 7.53,
+       "SIDE": 46.65
+      },
+      "edge": 0.0,
+      "slices": 0.582,
+      "segments": 14,
+      "segments_eff": 8.7,
+      "simple": 0.8108,
+      "fit": 0.27,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 4.485,
+       "SLICE": -0.194,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": -0.074,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.8483,
+       "FRONT": 0.675,
+       "SIDE": 0.175
+      },
+      "iou_min": 0.175,
+      "edge_mm": {
+       "PLAN": 2.63,
+       "FRONT": 7.45,
+       "SIDE": 60.48
+      },
+      "edge": 0.0,
+      "slices": 0.5882,
+      "segments": 10,
+      "segments_eff": 10.0,
+      "simple": 0.7692,
+      "fit": 0.2326,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 5.472,
+       "SLICE": -0.1909,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": -0.1083,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "ASSEMBLY",
+     "members": [
+      "WALL",
+      "WALL"
+     ],
+     "geon": "split in front (main member whole) at 1 concave crease cut(s) -> 2 members: WALL, WALL",
+     "score": {
+      "iou": {
+       "PLAN": 0.645,
+       "FRONT": 0.7343,
+       "SIDE": 0.1746
+      },
+      "iou_min": 0.1746,
+      "edge_mm": {
+       "PLAN": 5.67,
+       "FRONT": 5.47,
+       "SIDE": 60.62
+      },
+      "edge": 0.0,
+      "slices": 0.4792,
+      "segments": 12,
+      "segments_eff": 8.0,
+      "simple": 0.8333,
+      "fit": 0.2452,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 3.782,
+       "SLICE": -0.2454,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": -0.1502,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "dominant member only (WALL; attached members dropped)",
+     "score": {
+      "iou": {
+       "PLAN": 0.4756,
+       "FRONT": 0.675,
+       "SIDE": 0.1466
+      },
+      "iou_min": 0.1466,
+      "edge_mm": {
+       "PLAN": 40.78,
+       "FRONT": 7.45,
+       "SIDE": 92.21
+      },
+      "edge": 0.0,
+      "slices": 0.3716,
+      "segments": 6,
+      "segments_eff": 6.0,
+      "simple": 0.9091,
+      "fit": 0.2478,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 3.019,
+       "SLICE": -0.25,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": -0.1522,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "BEAM",
+     "members": [
+      "BEAM"
+     ],
+     "geon": "front profile swept as a rod -> BEAM + Profile (9 points, 1 arcs)",
+     "score": {
+      "iou": {
+       "PLAN": 0.6655,
+       "FRONT": 0.9778,
+       "SIDE": 0.1743
+      },
+      "iou_min": 0.1743,
+      "edge_mm": {
+       "PLAN": 8.43,
+       "FRONT": 0.36,
+       "SIDE": 60.76
+      },
+      "edge": 0.0,
+      "slices": 0.4918,
+      "segments": 9,
+      "segments_eff": 9.0,
+      "simple": 0.8,
+      "fit": 0.2384,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 6.521,
+       "SLICE": -0.2391,
+       "DRAWING": -0.05,
+       "EDIT": -0.05
+      },
+      "total": -0.2007,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "BEAM",
+     "members": [
+      "BEAM"
+     ],
+     "geon": "front profile swept as a rod -> BEAM + Profile (11 points, 0 arcs)",
+     "score": {
+      "iou": {
+       "PLAN": 0.6783,
+       "FRONT": 0.975,
+       "SIDE": 0.1743
+      },
+      "iou_min": 0.1743,
+      "edge_mm": {
+       "PLAN": 7.95,
+       "FRONT": 0.4,
+       "SIDE": 60.76
+      },
+      "edge": 0.0,
+      "slices": 0.492,
+      "segments": 11,
+      "segments_eff": 11.0,
+      "simple": 0.7407,
+      "fit": 0.2266,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 6.479,
+       "SLICE": -0.239,
+       "DRAWING": -0.05,
+       "EDIT": -0.05
+      },
+      "total": -0.2124,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 4,
+   "winner": {
+    "tool": "MORPH",
+    "source": "rules",
+    "geon": "not a box or Z-prism (notches, chamfers, curves)",
+    "members": [
+     "MORPH"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": 1.0,
+     "segments": 122,
+     "segments_eff": 122.0,
+     "simple": 0.1449,
+     "fit": 0.829,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.629,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "SHELL",
+    "source": "shaped",
+    "geon": "side profile extruded 51 mm -> flat SHELL (7 points, 5 arcs, 0 hole(s))",
+    "score": {
+     "iou": {
+      "PLAN": 0.6945,
+      "FRONT": 0.7185,
+      "SIDE": 0.9376
+     },
+     "iou_min": 0.6945,
+     "edge_mm": {
+      "PLAN": 7.39,
+      "FRONT": 6.03,
+      "SIDE": 1.16
+     },
+     "edge": 0.0281,
+     "slices": 0.7717,
+     "segments": 7,
+     "segments_eff": 7.0,
+     "simple": 0.8696,
+     "fit": 0.4963,
+     "critics": {
+      "MAKER": 0.05,
+      "_vol_ratio": 1.493,
+      "SLICE": -0.0992,
+      "DRAWING": -0.05,
+      "EDIT": -0.03
+     },
+     "total": 0.3671,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 1,
+     "arc_ok": 0.0
+    }
+   },
+   "confidence": 0.8159,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.9211,
+   "why": [
+    "rules: MORPH x1 - not a box or Z-prism (notches, chamfers, curves)",
+    "fit 0.83 (iou 1.00, edge 1.00, simple 0.14); critics DRAWING -0.05, EDIT -0.15",
+    "runner-up shaped: SHELL 0.37 vs 0.63 (margin 1.00)",
+    "visibility 0.92",
+    "arcs 0/0 close their corner, real fillets 1 (dropped 0) -> arc consistency 1.00",
+    "MORPH winner: no native hypothesis explains the three views well enough"
+   ],
+   "candidates": [
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "not a box or Z-prism (notches, chamfers, curves)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": 1.0,
+      "segments": 122,
+      "segments_eff": 122.0,
+      "simple": 0.1449,
+      "fit": 0.829,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.629,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 51 mm -> flat SHELL (7 points, 5 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.6945,
+       "FRONT": 0.7185,
+       "SIDE": 0.9376
+      },
+      "iou_min": 0.6945,
+      "edge_mm": {
+       "PLAN": 7.39,
+       "FRONT": 6.03,
+       "SIDE": 1.16
+      },
+      "edge": 0.0281,
+      "slices": 0.7717,
+      "segments": 7,
+      "segments_eff": 7.0,
+      "simple": 0.8696,
+      "fit": 0.4963,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": 1.493,
+       "SLICE": -0.0992,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.3671,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 51 mm -> flat SHELL (30 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.6929,
+       "FRONT": 0.7271,
+       "SIDE": 0.9711
+      },
+      "iou_min": 0.6929,
+      "edge_mm": {
+       "PLAN": 7.45,
+       "FRONT": 5.82,
+       "SIDE": 0.55
+      },
+      "edge": 0.0792,
+      "slices": 0.7825,
+      "segments": 30,
+      "segments_eff": 30.0,
+      "simple": 0.4348,
+      "fit": 0.4265,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": 1.559,
+       "SLICE": -0.0937,
+       "EDIT": -0.03
+      },
+      "total": 0.3528,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "dominant member only (WALL; attached members dropped)",
+     "score": {
+      "iou": {
+       "PLAN": 0.1016,
+       "FRONT": 0.746,
+       "SIDE": 0.1017
+      },
+      "iou_min": 0.1016,
+      "edge_mm": {
+       "PLAN": 156.32,
+       "FRONT": 4.57,
+       "SIDE": 181.23
+      },
+      "edge": 0.0,
+      "slices": 0.1222,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.2457,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": 0.624,
+       "SLICE": -0.25,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": -0.0043,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "ASSEMBLY",
+     "members": [
+      "WALL",
+      "WALL",
+      "WALL"
+     ],
+     "geon": "split in plan (main member whole) at 2 concave crease cut(s) -> 3 members: WALL, WALL, WALL",
+     "score": {
+      "iou": {
+       "PLAN": 0.2903,
+       "FRONT": 0.8449,
+       "SIDE": 0.2232
+      },
+      "iou_min": 0.2232,
+      "edge_mm": {
+       "PLAN": 45.01,
+       "FRONT": 2.73,
+       "SIDE": 65.14
+      },
+      "edge": 0.0,
+      "slices": 0.3249,
+      "segments": 12,
+      "segments_eff": 8.0,
+      "simple": 0.8333,
+      "fit": 0.2671,
+      "critics": {
+       "_vol_ratio": 1.096,
+       "SLICE": -0.25,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": -0.0329,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "ASSEMBLY",
+     "members": [
+      "BEAM",
+      "BEAM",
+      "WALL"
+     ],
+     "geon": "split in side (main member whole) at 2 concave crease cut(s) -> 3 members: WALL, BEAM, BEAM",
+     "score": {
+      "iou": {
+       "PLAN": 0.7939,
+       "FRONT": 0.6946,
+       "SIDE": 0.2394
+      },
+      "iou_min": 0.2394,
+      "edge_mm": {
+       "PLAN": 4.19,
+       "FRONT": 6.79,
+       "SIDE": 46.71
+      },
+      "edge": 0.0,
+      "slices": 0.5621,
+      "segments": 16,
+      "segments_eff": 9.3,
+      "simple": 0.7895,
+      "fit": 0.2656,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 4.528,
+       "SLICE": -0.204,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": -0.0884,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.7499,
+       "FRONT": 0.6986,
+       "SIDE": 0.175
+      },
+      "iou_min": 0.175,
+      "edge_mm": {
+       "PLAN": 4.73,
+       "FRONT": 6.67,
+       "SIDE": 60.48
+      },
+      "edge": 0.0,
+      "slices": 0.5224,
+      "segments": 8,
+      "segments_eff": 8.0,
+      "simple": 0.8333,
+      "fit": 0.2454,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 5.813,
+       "SLICE": -0.2238,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": -0.1284,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "split",
+     "tool": "ASSEMBLY",
+     "members": [
+      "SHELL",
+      "WALL"
+     ],
+     "geon": "split in front (main member whole) at 1 concave crease cut(s) -> 2 members: SHELL, WALL",
+     "score": {
+      "iou": {
+       "PLAN": 0.7001,
+       "FRONT": 0.9452,
+       "SIDE": 0.175
+      },
+      "iou_min": 0.175,
+      "edge_mm": {
+       "PLAN": 7.16,
+       "FRONT": 0.87,
+       "SIDE": 60.54
+      },
+      "edge": 0.0,
+      "slices": 0.5544,
+      "segments": 20,
+      "segments_eff": 12.0,
+      "simple": 0.7143,
+      "fit": 0.2216,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 5.93,
+       "SLICE": -0.2078,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": -0.1662,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "BEAM",
+     "members": [
+      "BEAM"
+     ],
+     "geon": "front profile swept as a rod -> BEAM + Profile (9 points, 1 arcs)",
+     "score": {
+      "iou": {
+       "PLAN": 0.6872,
+       "FRONT": 0.9706,
+       "SIDE": 0.1752
+      },
+      "iou_min": 0.1752,
+      "edge_mm": {
+       "PLAN": 7.61,
+       "FRONT": 0.47,
+       "SIDE": 60.48
+      },
+      "edge": 0.0,
+      "slices": 0.499,
+      "segments": 9,
+      "segments_eff": 9.0,
+      "simple": 0.8,
+      "fit": 0.2388,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 6.433,
+       "SLICE": -0.2355,
+       "DRAWING": -0.05,
+       "EDIT": -0.05
+      },
+      "total": -0.1967,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "BEAM",
+     "members": [
+      "BEAM"
+     ],
+     "geon": "front profile swept as a rod -> BEAM + Profile (11 points, 0 arcs)",
+     "score": {
+      "iou": {
+       "PLAN": 0.6927,
+       "FRONT": 0.9765,
+       "SIDE": 0.1744
+      },
+      "iou_min": 0.1744,
+      "edge_mm": {
+       "PLAN": 7.45,
+       "FRONT": 0.38,
+       "SIDE": 60.73
+      },
+      "edge": 0.0,
+      "slices": 0.4905,
+      "segments": 11,
+      "segments_eff": 11.0,
+      "simple": 0.7407,
+      "fit": 0.2266,
+      "critics": {
+       "MAKER": -0.1,
+       "_vol_ratio": 6.453,
+       "SLICE": -0.2397,
+       "DRAWING": -0.05,
+       "EDIT": -0.05
+      },
+      "total": -0.2131,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 5,
+   "winner": {
+    "tool": "BEAM",
+    "source": "habit",
+    "geon": "lying rod, 428 long -> BEAM",
+    "members": [
+     "BEAM"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.9785,
+      "FRONT": 0.1198,
+      "SIDE": 0.9988
+     },
+     "iou_min": 0.1198,
+     "edge_mm": {
+      "PLAN": 0.13,
+      "FRONT": 0.72,
+      "SIDE": 0.01
+     },
+     "edge": 0.9429,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.7897,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0,
+      "HABIT": 0.0477
+     },
+     "total": 0.8374,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": null,
+   "confidence": 0.7808,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.9439,
+   "why": [
+    "habit: BEAM x1 - lying rod, 428 long -> BEAM",
+    "fit 0.79 (iou 0.12, edge 0.94, simple 1.00, thin-part weights); critics EDIT -0.00, HABIT +0.05",
+    "no rival tool signature",
+    "visibility 0.94",
+    "arcs 0/0 close their corner, real fillets 0 (dropped 0) -> arc consistency 1.00",
+    "a lying rod is a Beam, 1.7 mm off (A28)",
+    "overlaps part 9: also in the source",
+    "overlaps part 10: also in the source"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "BEAM",
+     "members": [
+      "BEAM"
+     ],
+     "geon": "lying rod, 428 long -> BEAM",
+     "score": {
+      "iou": {
+       "PLAN": 0.9785,
+       "FRONT": 0.1198,
+       "SIDE": 0.9988
+      },
+      "iou_min": 0.1198,
+      "edge_mm": {
+       "PLAN": 0.13,
+       "FRONT": 0.72,
+       "SIDE": 0.01
+      },
+      "edge": 0.9429,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.7897,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0,
+       "HABIT": 0.0477
+      },
+      "total": 0.8374,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.9572,
+       "FRONT": 0.1169,
+       "SIDE": 0.9988
+      },
+      "iou_min": 0.1169,
+      "edge_mm": {
+       "PLAN": 0.25,
+       "FRONT": 0.65,
+       "SIDE": 0.01
+      },
+      "edge": 0.9399,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.7873,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8373,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "slice",
+     "tool": "BEAM",
+     "members": [
+      "BEAM"
+     ],
+     "geon": "4 cuts across y: 1 runs -> BEAM",
+     "score": {
+      "iou": {
+       "PLAN": 0.9988,
+       "FRONT": 0.1459,
+       "SIDE": 0.9589
+      },
+      "iou_min": 0.1459,
+      "edge_mm": {
+       "PLAN": 0.01,
+       "FRONT": 0.21,
+       "SIDE": 0.25
+      },
+      "edge": 0.9687,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.8104,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8104,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "dense mesh -> silhouette, 1 elements: board",
+     "score": {
+      "iou": {
+       "PLAN": 0.8606,
+       "FRONT": 0.0902,
+       "SIDE": 0.9427
+      },
+      "iou_min": 0.0902,
+      "edge_mm": {
+       "PLAN": 0.9,
+       "FRONT": 1.12,
+       "SIDE": 0.33
+      },
+      "edge": 0.8429,
+      "slices": null,
+      "segments": 6,
+      "segments_eff": 6.0,
+      "simple": 0.9091,
+      "fit": 0.7056,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.7556,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "morph",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "exact body (always valid)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 12,
+      "segments_eff": 12.0,
+      "simple": 0.7143,
+      "fit": 0.9429,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.7429,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "slice",
+     "tool": "ASSEMBLY",
+     "members": [
+      "WALL",
+      "WALL"
+     ],
+     "geon": "32 cuts across x: 2 runs -> WALL, WALL",
+     "score": {
+      "iou": {
+       "PLAN": 0.89,
+       "FRONT": 0.0847,
+       "SIDE": 0.8484
+      },
+      "iou_min": 0.0847,
+      "edge_mm": {
+       "PLAN": 0.69,
+       "FRONT": 0.82,
+       "SIDE": 0.91
+      },
+      "edge": 0.8388,
+      "slices": null,
+      "segments": 12,
+      "segments_eff": 8.0,
+      "simple": 0.8333,
+      "fit": 0.6869,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.7369,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 6,
+   "winner": {
+    "tool": "BEAM",
+    "source": "habit",
+    "geon": "lying rod, 444 long -> BEAM",
+    "members": [
+     "BEAM"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.7457,
+      "FRONT": 0.7708,
+      "SIDE": 0.5947
+     },
+     "iou_min": 0.5947,
+     "edge_mm": {
+      "PLAN": 2.79,
+      "FRONT": 2.46,
+      "SIDE": 2.39
+     },
+     "edge": 0.4908,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.6134,
+     "critics": {
+      "_vol_ratio": null,
+      "DRAWING": -0.05,
+      "EDIT": -0.0,
+      "HABIT": 0.176
+     },
+     "total": 0.7394,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 1,
+     "arc_ok": 0.0
+    }
+   },
+   "runner_up": null,
+   "confidence": 0.4105,
+   "action": "ask",
+   "margin": 1.0,
+   "visibility": 0.7796,
+   "why": [
+    "habit: BEAM x1 - lying rod, 444 long -> BEAM",
+    "fit 0.61 (iou 0.59, edge 0.49, simple 1.00, thin-part weights); critics DRAWING -0.05, EDIT -0.00, HABIT +0.18",
+    "no rival tool signature",
+    "visibility 0.78",
+    "arcs 0/0 close their corner, real fillets 1 (dropped 1) -> arc consistency 0.00",
+    "a lying rod is a Beam, 5.8 mm off (A28)",
+    "overlaps part 9: slot in N3DR-ROCK-G00-003-01: cut by N3DR-ROCK-G00-006",
+    "overlaps part 12: slot in N3DR-ROCK-G00-003-01: cut by N3DR-ROCK-G00-009"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "BEAM",
+     "members": [
+      "BEAM"
+     ],
+     "geon": "lying rod, 444 long -> BEAM",
+     "score": {
+      "iou": {
+       "PLAN": 0.7457,
+       "FRONT": 0.7708,
+       "SIDE": 0.5947
+      },
+      "iou_min": 0.5947,
+      "edge_mm": {
+       "PLAN": 2.79,
+       "FRONT": 2.46,
+       "SIDE": 2.39
+      },
+      "edge": 0.4908,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.6134,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0,
+       "HABIT": 0.176
+      },
+      "total": 0.7394,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile swept horizontally: ring band -> SHELL",
+     "score": {
+      "iou": {
+       "PLAN": 0.7787,
+       "FRONT": 0.7881,
+       "SIDE": 0.9125
+      },
+      "iou_min": 0.7787,
+      "edge_mm": {
+       "PLAN": 2.32,
+       "FRONT": 2.22,
+       "SIDE": 0.3
+      },
+      "edge": 0.6772,
+      "slices": null,
+      "segments": 8,
+      "segments_eff": 8.0,
+      "simple": 0.8333,
+      "fit": 0.7287,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03,
+       "ONE_FIRST": 0.0406
+      },
+      "total": 0.7393,
+      "arcs": 4,
+      "arcs_ok": 4,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.8
+     }
+    },
+    {
+     "source": "slice",
+     "tool": "ASSEMBLY",
+     "members": [
+      "BEAM",
+      "BEAM",
+      "BEAM",
+      "SLAB"
+     ],
+     "geon": "78 cuts across x: 4 runs -> BEAM, SLAB, BEAM, BEAM",
+     "score": {
+      "iou": {
+       "PLAN": 0.892,
+       "FRONT": 0.8865,
+       "SIDE": 0.6418
+      },
+      "iou_min": 0.6418,
+      "edge_mm": {
+       "PLAN": 0.95,
+       "FRONT": 1.0,
+       "SIDE": 1.62
+      },
+      "edge": 0.7616,
+      "slices": null,
+      "segments": 16,
+      "segments_eff": 10.0,
+      "simple": 0.7692,
+      "fit": 0.7392,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.7392,
+      "arcs": 2,
+      "arcs_ok": 2,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "open surface (not a solid)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 408,
+      "segments_eff": 408.0,
+      "simple": 0.0472,
+      "fit": 0.8094,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6094,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "subtract",
+     "tool": "ASSEMBLY",
+     "members": [
+      "BEAM",
+      "SHELL"
+     ],
+     "geon": "lying rod, 444 long -> BEAM minus 1 side through-hole operator(s) (SEO)",
+     "score": {
+      "iou": {
+       "PLAN": 0.7457,
+       "FRONT": 0.7708,
+       "SIDE": 0.6833
+      },
+      "iou_min": 0.6833,
+      "edge_mm": {
+       "PLAN": 2.79,
+       "FRONT": 2.46,
+       "SIDE": 1.21
+      },
+      "edge": 0.5694,
+      "slices": null,
+      "segments": 8,
+      "segments_eff": 6.0,
+      "simple": 0.9091,
+      "fit": 0.6601,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.05
+      },
+      "total": 0.5601,
+      "arcs": 4,
+      "arcs_ok": 4,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.8
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.3979,
+       "FRONT": 0.7609,
+       "SIDE": 0.5073
+      },
+      "iou_min": 0.3979,
+      "edge_mm": {
+       "PLAN": 4.69,
+       "FRONT": 2.71,
+       "SIDE": 2.49
+      },
+      "edge": 0.341,
+      "slices": null,
+      "segments": 16,
+      "segments_eff": 16.0,
+      "simple": 0.625,
+      "fit": 0.4092,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.4092,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 7,
+   "winner": {
+    "tool": "BEAM",
+    "source": "habit",
+    "geon": "lying rod, 359 long -> BEAM",
+    "members": [
+     "BEAM"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.754,
+      "FRONT": 0.7748,
+      "SIDE": 0.5897
+     },
+     "iou_min": 0.5897,
+     "edge_mm": {
+      "PLAN": 2.72,
+      "FRONT": 2.44,
+      "SIDE": 2.45
+     },
+     "edge": 0.4925,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.6135,
+     "critics": {
+      "_vol_ratio": null,
+      "DRAWING": -0.05,
+      "EDIT": -0.0,
+      "HABIT": 0.182
+     },
+     "total": 0.7455,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 2,
+     "fillets_dropped": 2,
+     "arc_ok": 0.0
+    }
+   },
+   "runner_up": null,
+   "confidence": 0.4116,
+   "action": "ask",
+   "margin": 1.0,
+   "visibility": 0.7918,
+   "why": [
+    "habit: BEAM x1 - lying rod, 359 long -> BEAM",
+    "fit 0.61 (iou 0.59, edge 0.49, simple 1.00, thin-part weights); critics DRAWING -0.05, EDIT -0.00, HABIT +0.18",
+    "no rival tool signature",
+    "visibility 0.79",
+    "arcs 0/0 close their corner, real fillets 2 (dropped 2) -> arc consistency 0.00",
+    "a lying rod is a Beam, 5.8 mm off (A28)",
+    "overlaps part 10: slot in N3DR-ROCK-G00-004-01: cut by N3DR-ROCK-G00-007",
+    "overlaps part 11: slot in N3DR-ROCK-G00-004-01: cut by N3DR-ROCK-G00-008"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "BEAM",
+     "members": [
+      "BEAM"
+     ],
+     "geon": "lying rod, 359 long -> BEAM",
+     "score": {
+      "iou": {
+       "PLAN": 0.754,
+       "FRONT": 0.7748,
+       "SIDE": 0.5897
+      },
+      "iou_min": 0.5897,
+      "edge_mm": {
+       "PLAN": 2.72,
+       "FRONT": 2.44,
+       "SIDE": 2.45
+      },
+      "edge": 0.4925,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.6135,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0,
+       "HABIT": 0.182
+      },
+      "total": 0.7455,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 2,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile swept horizontally: ring band -> SHELL",
+     "score": {
+      "iou": {
+       "PLAN": 0.787,
+       "FRONT": 0.7917,
+       "SIDE": 0.9147
+      },
+      "iou_min": 0.787,
+      "edge_mm": {
+       "PLAN": 2.26,
+       "FRONT": 2.21,
+       "SIDE": 0.3
+      },
+      "edge": 0.6826,
+      "slices": null,
+      "segments": 8,
+      "segments_eff": 8.0,
+      "simple": 0.8333,
+      "fit": 0.7336,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03,
+       "ONE_FIRST": 0.0418
+      },
+      "total": 0.7454,
+      "arcs": 4,
+      "arcs_ok": 4,
+      "fillets_real": 2,
+      "fillets_dropped": 2,
+      "arc_ok": 0.6667
+     }
+    },
+    {
+     "source": "slice",
+     "tool": "ASSEMBLY",
+     "members": [
+      "BEAM",
+      "BEAM",
+      "BEAM",
+      "SLAB",
+      "SLAB"
+     ],
+     "geon": "84 cuts across x: 5 runs -> SLAB, SLAB, BEAM, BEAM, BEAM",
+     "score": {
+      "iou": {
+       "PLAN": 0.9142,
+       "FRONT": 0.915,
+       "SIDE": 0.6313
+      },
+      "iou_min": 0.6313,
+      "edge_mm": {
+       "PLAN": 0.75,
+       "FRONT": 0.74,
+       "SIDE": 1.6
+      },
+      "edge": 0.7937,
+      "slices": null,
+      "segments": 20,
+      "segments_eff": 12.0,
+      "simple": 0.7143,
+      "fit": 0.7453,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.7453,
+      "arcs": 2,
+      "arcs_ok": 2,
+      "fillets_real": 2,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "open surface (not a solid)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 415,
+      "segments_eff": 415.0,
+      "simple": 0.0464,
+      "fit": 0.8093,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6093,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "subtract",
+     "tool": "ASSEMBLY",
+     "members": [
+      "BEAM",
+      "SHELL"
+     ],
+     "geon": "lying rod, 359 long -> BEAM minus 1 side through-hole operator(s) (SEO)",
+     "score": {
+      "iou": {
+       "PLAN": 0.754,
+       "FRONT": 0.7748,
+       "SIDE": 0.6828
+      },
+      "iou_min": 0.6828,
+      "edge_mm": {
+       "PLAN": 2.72,
+       "FRONT": 2.44,
+       "SIDE": 1.24
+      },
+      "edge": 0.5734,
+      "slices": null,
+      "segments": 8,
+      "segments_eff": 6.0,
+      "simple": 0.9091,
+      "fit": 0.6624,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.05
+      },
+      "total": 0.5624,
+      "arcs": 4,
+      "arcs_ok": 4,
+      "fillets_real": 2,
+      "fillets_dropped": 2,
+      "arc_ok": 0.6667
+     }
+    },
+    {
+     "source": "subtract",
+     "tool": "ASSEMBLY",
+     "members": [
+      "SHELL",
+      "SHELL"
+     ],
+     "geon": "front profile swept horizontally: open band (one face + thickness) -> SHELL minus 1 side through-hole operator(s) (SEO)",
+     "score": {
+      "iou": {
+       "PLAN": 0.7539,
+       "FRONT": 0.9192,
+       "SIDE": 0.666
+      },
+      "iou_min": 0.666,
+      "edge_mm": {
+       "PLAN": 2.72,
+       "FRONT": 0.69,
+       "SIDE": 1.34
+      },
+      "edge": 0.6834,
+      "slices": null,
+      "segments": 22,
+      "segments_eff": 13.0,
+      "simple": 0.6897,
+      "fit": 0.6812,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.08
+      },
+      "total": 0.5512,
+      "arcs": 5,
+      "arcs_ok": 5,
+      "fillets_real": 2,
+      "fillets_dropped": 1,
+      "arc_ok": 0.8333
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile swept horizontally: open band (one face + thickness) -> SHELL",
+     "score": {
+      "iou": {
+       "PLAN": 0.7539,
+       "FRONT": 0.9192,
+       "SIDE": 0.5772
+      },
+      "iou_min": 0.5772,
+      "edge_mm": {
+       "PLAN": 2.72,
+       "FRONT": 0.69,
+       "SIDE": 2.59
+      },
+      "edge": 0.6001,
+      "slices": null,
+      "segments": 18,
+      "segments_eff": 18.0,
+      "simple": 0.5882,
+      "fit": 0.5932,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.5132,
+      "arcs": 1,
+      "arcs_ok": 1,
+      "fillets_real": 2,
+      "fillets_dropped": 1,
+      "arc_ok": 0.5
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.6091,
+       "FRONT": 0.7747,
+       "SIDE": 0.494
+      },
+      "iou_min": 0.494,
+      "edge_mm": {
+       "PLAN": 3.33,
+       "FRONT": 2.44,
+       "SIDE": 2.17
+      },
+      "edge": 0.4706,
+      "slices": null,
+      "segments": 26,
+      "segments_eff": 26.0,
+      "simple": 0.4762,
+      "fit": 0.4764,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.4264,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 2,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 8,
+   "winner": {
+    "tool": "BEAM",
+    "source": "habit",
+    "geon": "lying rod, 428 long -> BEAM",
+    "members": [
+     "BEAM"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 0.1181,
+      "SIDE": 1.0
+     },
+     "iou_min": 0.1181,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.7,
+      "SIDE": 0.0
+     },
+     "edge": 0.9534,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.7957,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0,
+      "HABIT": 0.0418
+     },
+     "total": 0.8375,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": null,
+   "confidence": 0.7868,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.9439,
+   "why": [
+    "habit: BEAM x1 - lying rod, 428 long -> BEAM",
+    "fit 0.80 (iou 0.12, edge 0.95, simple 1.00, thin-part weights); critics EDIT -0.00, HABIT +0.04",
+    "no rival tool signature",
+    "visibility 0.94",
+    "arcs 0/0 close their corner, real fillets 0 (dropped 0) -> arc consistency 1.00",
+    "a lying rod is a Beam, 1.7 mm off (A28)",
+    "overlaps part 11: also in the source",
+    "overlaps part 12: also in the source"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "BEAM",
+     "members": [
+      "BEAM"
+     ],
+     "geon": "lying rod, 428 long -> BEAM",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 0.1181,
+       "SIDE": 1.0
+      },
+      "iou_min": 0.1181,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.7,
+       "SIDE": 0.0
+      },
+      "edge": 0.9534,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.7957,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0,
+       "HABIT": 0.0418
+      },
+      "total": 0.8375,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.9572,
+       "FRONT": 0.1151,
+       "SIDE": 0.9988
+      },
+      "iou_min": 0.1151,
+      "edge_mm": {
+       "PLAN": 0.25,
+       "FRONT": 0.63,
+       "SIDE": 0.01
+      },
+      "edge": 0.9407,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.7874,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8374,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "slice",
+     "tool": "BEAM",
+     "members": [
+      "BEAM"
+     ],
+     "geon": "4 cuts across y: 1 runs -> BEAM",
+     "score": {
+      "iou": {
+       "PLAN": 0.9989,
+       "FRONT": 0.1413,
+       "SIDE": 0.9589
+      },
+      "iou_min": 0.1413,
+      "edge_mm": {
+       "PLAN": 0.01,
+       "FRONT": 0.22,
+       "SIDE": 0.25
+      },
+      "edge": 0.9686,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.8094,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8094,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "open surface (not a solid)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 12,
+      "segments_eff": 12.0,
+      "simple": 0.7143,
+      "fit": 0.9429,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.7429,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 9,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.8612,
+      "FRONT": 0.8921,
+      "SIDE": 0.8708
+     },
+     "iou_min": 0.8612,
+     "edge_mm": {
+      "PLAN": 1.75,
+      "FRONT": 1.5,
+      "SIDE": 1.7
+     },
+     "edge": 0.6703,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.8221,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.8221,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "SHELL",
+    "source": "shaped",
+    "geon": "side profile extruded 35 mm -> flat SHELL (15 points, 1 arcs, 0 hole(s))",
+    "score": {
+     "iou": {
+      "PLAN": 0.801,
+      "FRONT": 0.7933,
+      "SIDE": 0.9251
+     },
+     "iou_min": 0.7933,
+     "edge_mm": {
+      "PLAN": 2.8,
+      "FRONT": 3.38,
+      "SIDE": 1.03
+     },
+     "edge": 0.519,
+     "slices": null,
+     "segments": 15,
+     "segments_eff": 15.0,
+     "simple": 0.6452,
+     "fit": 0.6676,
+     "critics": {
+      "MAKER": 0.05,
+      "_vol_ratio": null,
+      "EDIT": -0.03
+     },
+     "total": 0.6876,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.7994,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.8621,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+    "fit 0.82 (iou 0.86, edge 0.67, simple 1.00); critics EDIT -0.00",
+    "runner-up shaped: SHELL 0.69 vs 0.82 (margin 1.00)",
+    "visibility 0.86",
+    "arcs 0/0 close their corner, real fillets 1 (dropped 0) -> arc consistency 1.00",
+    "overlaps part 5: also in the source",
+    "overlaps part 6: slot in N3DR-ROCK-G00-003-01: cut by N3DR-ROCK-G00-006"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+     "score": {
+      "iou": {
+       "PLAN": 0.8612,
+       "FRONT": 0.8921,
+       "SIDE": 0.8708
+      },
+      "iou_min": 0.8612,
+      "edge_mm": {
+       "PLAN": 1.75,
+       "FRONT": 1.5,
+       "SIDE": 1.7
+      },
+      "edge": 0.6703,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.8221,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8221,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 35 mm -> flat SHELL (15 points, 1 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.801,
+       "FRONT": 0.7933,
+       "SIDE": 0.9251
+      },
+      "iou_min": 0.7933,
+      "edge_mm": {
+       "PLAN": 2.8,
+       "FRONT": 3.38,
+       "SIDE": 1.03
+      },
+      "edge": 0.519,
+      "slices": null,
+      "segments": 15,
+      "segments_eff": 15.0,
+      "simple": 0.6452,
+      "fit": 0.6676,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.6876,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 35 mm -> flat SHELL (17 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8033,
+       "FRONT": 0.7941,
+       "SIDE": 0.9535
+      },
+      "iou_min": 0.7941,
+      "edge_mm": {
+       "PLAN": 2.77,
+       "FRONT": 3.37,
+       "SIDE": 0.63
+      },
+      "edge": 0.5488,
+      "slices": null,
+      "segments": 17,
+      "segments_eff": 17.0,
+      "simple": 0.6061,
+      "fit": 0.6706,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.6406,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "round prism, tilted axis",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 350,
+      "segments_eff": 350.0,
+      "simple": 0.0546,
+      "fit": 0.8109,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6109,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.4826,
+       "FRONT": 0.8392,
+       "SIDE": 0.2618
+      },
+      "iou_min": 0.2618,
+      "edge_mm": {
+       "PLAN": 8.86,
+       "FRONT": 2.48,
+       "SIDE": 20.33
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 10,
+      "segments_eff": 10.0,
+      "simple": 0.7692,
+      "fit": 0.2717,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.2717,
+      "arcs": 2,
+      "arcs_ok": 1,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.3333
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 107 mm -> flat SHELL (17 points, 2 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8125,
+       "FRONT": 0.9266,
+       "SIDE": 0.2738
+      },
+      "iou_min": 0.2738,
+      "edge_mm": {
+       "PLAN": 2.62,
+       "FRONT": 0.99,
+       "SIDE": 31.23
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 17,
+      "segments_eff": 17.0,
+      "simple": 0.6061,
+      "fit": 0.2444,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.1644,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 107 mm -> flat SHELL (20 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8128,
+       "FRONT": 0.9682,
+       "SIDE": 0.2738
+      },
+      "iou_min": 0.2738,
+      "edge_mm": {
+       "PLAN": 2.62,
+       "FRONT": 0.43,
+       "SIDE": 31.23
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 20,
+      "segments_eff": 20.0,
+      "simple": 0.5556,
+      "fit": 0.2343,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.1543,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 10,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.8644,
+      "FRONT": 0.8844,
+      "SIDE": 0.8684
+     },
+     "iou_min": 0.8644,
+     "edge_mm": {
+      "PLAN": 1.71,
+      "FRONT": 1.6,
+      "SIDE": 1.71
+     },
+     "edge": 0.6646,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.8216,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.8216,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "SHELL",
+    "source": "shaped",
+    "geon": "side profile extruded 35 mm -> flat SHELL (16 points, 0 arcs, 0 hole(s))",
+    "score": {
+     "iou": {
+      "PLAN": 0.8007,
+      "FRONT": 0.7765,
+      "SIDE": 0.9345
+     },
+     "iou_min": 0.7765,
+     "edge_mm": {
+      "PLAN": 2.83,
+      "FRONT": 3.72,
+      "SIDE": 0.88
+     },
+     "edge": 0.5047,
+     "slices": null,
+     "segments": 16,
+     "segments_eff": 16.0,
+     "simple": 0.625,
+     "fit": 0.6511,
+     "critics": {
+      "MAKER": 0.05,
+      "_vol_ratio": null,
+      "EDIT": -0.03
+     },
+     "total": 0.6711,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.801,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.8744,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+    "fit 0.82 (iou 0.86, edge 0.66, simple 1.00); critics EDIT -0.00",
+    "runner-up shaped: SHELL 0.67 vs 0.82 (margin 1.00)",
+    "visibility 0.87",
+    "arcs 0/0 close their corner, real fillets 0 (dropped 0) -> arc consistency 1.00",
+    "overlaps part 5: also in the source",
+    "overlaps part 7: slot in N3DR-ROCK-G00-004-01: cut by N3DR-ROCK-G00-007"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+     "score": {
+      "iou": {
+       "PLAN": 0.8644,
+       "FRONT": 0.8844,
+       "SIDE": 0.8684
+      },
+      "iou_min": 0.8644,
+      "edge_mm": {
+       "PLAN": 1.71,
+       "FRONT": 1.6,
+       "SIDE": 1.71
+      },
+      "edge": 0.6646,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.8216,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8216,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 35 mm -> flat SHELL (16 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8007,
+       "FRONT": 0.7765,
+       "SIDE": 0.9345
+      },
+      "iou_min": 0.7765,
+      "edge_mm": {
+       "PLAN": 2.83,
+       "FRONT": 3.72,
+       "SIDE": 0.88
+      },
+      "edge": 0.5047,
+      "slices": null,
+      "segments": 16,
+      "segments_eff": 16.0,
+      "simple": 0.625,
+      "fit": 0.6511,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.6711,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "round prism, tilted axis",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 359,
+      "segments_eff": 359.0,
+      "simple": 0.0533,
+      "fit": 0.8107,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6107,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.4792,
+       "FRONT": 0.8327,
+       "SIDE": 0.2483
+      },
+      "iou_min": 0.2483,
+      "edge_mm": {
+       "PLAN": 9.15,
+       "FRONT": 2.59,
+       "SIDE": 21.55
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 10,
+      "segments_eff": 10.0,
+      "simple": 0.7692,
+      "fit": 0.2656,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.3156,
+      "arcs": 2,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 108 mm -> flat SHELL (17 points, 3 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.7489,
+       "FRONT": 0.8817,
+       "SIDE": 0.2692
+      },
+      "iou_min": 0.2692,
+      "edge_mm": {
+       "PLAN": 3.81,
+       "FRONT": 1.71,
+       "SIDE": 31.75
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 17,
+      "segments_eff": 17.0,
+      "simple": 0.6061,
+      "fit": 0.2423,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.2123,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 108 mm -> flat SHELL (23 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8145,
+       "FRONT": 0.9638,
+       "SIDE": 0.2705
+      },
+      "iou_min": 0.2705,
+      "edge_mm": {
+       "PLAN": 2.6,
+       "FRONT": 0.48,
+       "SIDE": 31.63
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 23,
+      "segments_eff": 23.0,
+      "simple": 0.5128,
+      "fit": 0.2243,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.1943,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 11,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.8597,
+      "FRONT": 0.8792,
+      "SIDE": 0.8684
+     },
+     "iou_min": 0.8597,
+     "edge_mm": {
+      "PLAN": 1.78,
+      "FRONT": 1.69,
+      "SIDE": 1.71
+     },
+     "edge": 0.6551,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.8161,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.8161,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "SHELL",
+    "source": "shaped",
+    "geon": "side profile extruded 35 mm -> flat SHELL (16 points, 0 arcs, 0 hole(s))",
+    "score": {
+     "iou": {
+      "PLAN": 0.8044,
+      "FRONT": 0.7846,
+      "SIDE": 0.9345
+     },
+     "iou_min": 0.7846,
+     "edge_mm": {
+      "PLAN": 2.76,
+      "FRONT": 3.55,
+      "SIDE": 0.88
+     },
+     "edge": 0.5212,
+     "slices": null,
+     "segments": 16,
+     "segments_eff": 16.0,
+     "simple": 0.625,
+     "fit": 0.6605,
+     "critics": {
+      "MAKER": 0.05,
+      "_vol_ratio": null,
+      "EDIT": -0.03
+     },
+     "total": 0.6805,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.7938,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.8632,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+    "fit 0.82 (iou 0.86, edge 0.66, simple 1.00); critics EDIT -0.00",
+    "runner-up shaped: SHELL 0.68 vs 0.82 (margin 1.00)",
+    "visibility 0.86",
+    "arcs 0/0 close their corner, real fillets 0 (dropped 0) -> arc consistency 1.00",
+    "overlaps part 7: slot in N3DR-ROCK-G00-004-01: cut by N3DR-ROCK-G00-008",
+    "overlaps part 8: also in the source"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+     "score": {
+      "iou": {
+       "PLAN": 0.8597,
+       "FRONT": 0.8792,
+       "SIDE": 0.8684
+      },
+      "iou_min": 0.8597,
+      "edge_mm": {
+       "PLAN": 1.78,
+       "FRONT": 1.69,
+       "SIDE": 1.71
+      },
+      "edge": 0.6551,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.8161,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8161,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 35 mm -> flat SHELL (16 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8044,
+       "FRONT": 0.7846,
+       "SIDE": 0.9345
+      },
+      "iou_min": 0.7846,
+      "edge_mm": {
+       "PLAN": 2.76,
+       "FRONT": 3.55,
+       "SIDE": 0.88
+      },
+      "edge": 0.5212,
+      "slices": null,
+      "segments": 16,
+      "segments_eff": 16.0,
+      "simple": 0.625,
+      "fit": 0.6605,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.6805,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "round prism, tilted axis",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 346,
+      "segments_eff": 346.0,
+      "simple": 0.0552,
+      "fit": 0.811,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.611,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.4784,
+       "FRONT": 0.832,
+       "SIDE": 0.2586
+      },
+      "iou_min": 0.2586,
+      "edge_mm": {
+       "PLAN": 8.1,
+       "FRONT": 2.61,
+       "SIDE": 21.18
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 10,
+      "segments_eff": 10.0,
+      "simple": 0.7692,
+      "fit": 0.2702,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.3202,
+      "arcs": 2,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 108 mm -> flat SHELL (13 points, 4 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.7273,
+       "FRONT": 0.8734,
+       "SIDE": 0.2679
+      },
+      "iou_min": 0.2679,
+      "edge_mm": {
+       "PLAN": 4.25,
+       "FRONT": 1.86,
+       "SIDE": 31.87
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 13,
+      "segments_eff": 13.0,
+      "simple": 0.6897,
+      "fit": 0.2585,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.2285,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 108 mm -> flat SHELL (22 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8061,
+       "FRONT": 0.9479,
+       "SIDE": 0.268
+      },
+      "iou_min": 0.268,
+      "edge_mm": {
+       "PLAN": 2.73,
+       "FRONT": 0.7,
+       "SIDE": 32.01
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 22,
+      "segments_eff": 22.0,
+      "simple": 0.5263,
+      "fit": 0.2259,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.1959,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 12,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.8577,
+      "FRONT": 0.886,
+      "SIDE": 0.8708
+     },
+     "iou_min": 0.8577,
+     "edge_mm": {
+      "PLAN": 1.8,
+      "FRONT": 1.59,
+      "SIDE": 1.7
+     },
+     "edge": 0.6609,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.8173,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.8173,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "SHELL",
+    "source": "shaped",
+    "geon": "side profile extruded 35 mm -> flat SHELL (17 points, 0 arcs, 0 hole(s))",
+    "score": {
+     "iou": {
+      "PLAN": 0.8063,
+      "FRONT": 0.7979,
+      "SIDE": 0.9535
+     },
+     "iou_min": 0.7979,
+     "edge_mm": {
+      "PLAN": 2.73,
+      "FRONT": 3.31,
+      "SIDE": 0.63
+     },
+     "edge": 0.5556,
+     "slices": null,
+     "segments": 17,
+     "segments_eff": 17.0,
+     "simple": 0.6061,
+     "fit": 0.6747,
+     "critics": {
+      "MAKER": 0.05,
+      "_vol_ratio": null,
+      "EDIT": -0.03
+     },
+     "total": 0.6947,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.7953,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.8656,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+    "fit 0.82 (iou 0.86, edge 0.66, simple 1.00); critics EDIT -0.00",
+    "runner-up shaped: SHELL 0.69 vs 0.82 (margin 1.00)",
+    "visibility 0.87",
+    "arcs 0/0 close their corner, real fillets 0 (dropped 0) -> arc consistency 1.00",
+    "overlaps part 6: slot in N3DR-ROCK-G00-003-01: cut by N3DR-ROCK-G00-009",
+    "overlaps part 8: also in the source"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 15 deg -> slanted COLUMN d 25 to 31",
+     "score": {
+      "iou": {
+       "PLAN": 0.8577,
+       "FRONT": 0.886,
+       "SIDE": 0.8708
+      },
+      "iou_min": 0.8577,
+      "edge_mm": {
+       "PLAN": 1.8,
+       "FRONT": 1.59,
+       "SIDE": 1.7
+      },
+      "edge": 0.6609,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.8173,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8173,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 35 mm -> flat SHELL (17 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8063,
+       "FRONT": 0.7979,
+       "SIDE": 0.9535
+      },
+      "iou_min": 0.7979,
+      "edge_mm": {
+       "PLAN": 2.73,
+       "FRONT": 3.31,
+       "SIDE": 0.63
+      },
+      "edge": 0.5556,
+      "slices": null,
+      "segments": 17,
+      "segments_eff": 17.0,
+      "simple": 0.6061,
+      "fit": 0.6747,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.6947,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 35 mm -> flat SHELL (15 points, 1 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8045,
+       "FRONT": 0.7971,
+       "SIDE": 0.9251
+      },
+      "iou_min": 0.7971,
+      "edge_mm": {
+       "PLAN": 2.75,
+       "FRONT": 3.32,
+       "SIDE": 1.03
+      },
+      "edge": 0.5273,
+      "slices": null,
+      "segments": 15,
+      "segments_eff": 15.0,
+      "simple": 0.6452,
+      "fit": 0.6723,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.6923,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "round prism, tilted axis",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 361,
+      "segments_eff": 361.0,
+      "simple": 0.0531,
+      "fit": 0.8106,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6106,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.3954,
+       "FRONT": 0.8159,
+       "SIDE": 0.1806
+      },
+      "iou_min": 0.1806,
+      "edge_mm": {
+       "PLAN": 11.27,
+       "FRONT": 2.94,
+       "SIDE": 23.19
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 8,
+      "segments_eff": 8.0,
+      "simple": 0.8333,
+      "fit": 0.2479,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.2479,
+      "arcs": 1,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 107 mm -> flat SHELL (18 points, 3 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.7457,
+       "FRONT": 0.8792,
+       "SIDE": 0.2711
+      },
+      "iou_min": 0.2711,
+      "edge_mm": {
+       "PLAN": 3.87,
+       "FRONT": 1.78,
+       "SIDE": 31.5
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 18,
+      "segments_eff": 18.0,
+      "simple": 0.5882,
+      "fit": 0.2397,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.2097,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 107 mm -> flat SHELL (26 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8073,
+       "FRONT": 0.9667,
+       "SIDE": 0.272
+      },
+      "iou_min": 0.272,
+      "edge_mm": {
+       "PLAN": 2.72,
+       "FRONT": 0.44,
+       "SIDE": 31.47
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 26,
+      "segments_eff": 26.0,
+      "simple": 0.4762,
+      "fit": 0.2177,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.1377,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 13,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 11 deg -> slanted COLUMN d 25 to 19",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.777,
+      "FRONT": 0.8355,
+      "SIDE": 0.835
+     },
+     "iou_min": 0.777,
+     "edge_mm": {
+      "PLAN": 2.28,
+      "FRONT": 1.77,
+      "SIDE": 1.88
+     },
+     "edge": 0.605,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.7614,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.7614,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "MORPH",
+    "source": "rules",
+    "geon": "round prism, tilted axis",
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": null,
+     "segments": 357,
+     "segments_eff": 357.0,
+     "simple": 0.0536,
+     "fit": 0.8107,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.6107,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 0,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.7382,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.8476,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 11 deg -> slanted COLUMN d 25 to 19",
+    "fit 0.76 (iou 0.78, edge 0.60, simple 1.00); critics EDIT -0.00",
+    "runner-up rules: MORPH 0.61 vs 0.76 (margin 1.00)",
+    "visibility 0.85",
+    "arcs 0/0 close their corner, real fillets 0 (dropped 0) -> arc consistency 1.00"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 11 deg -> slanted COLUMN d 25 to 19",
+     "score": {
+      "iou": {
+       "PLAN": 0.777,
+       "FRONT": 0.8355,
+       "SIDE": 0.835
+      },
+      "iou_min": 0.777,
+      "edge_mm": {
+       "PLAN": 2.28,
+       "FRONT": 1.77,
+       "SIDE": 1.88
+      },
+      "edge": 0.605,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.7614,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.7614,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "round prism, tilted axis",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 357,
+      "segments_eff": 357.0,
+      "simple": 0.0536,
+      "fit": 0.8107,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6107,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "small rectangle swept up -> COLUMN",
+     "score": {
+      "iou": {
+       "PLAN": 0.7545,
+       "FRONT": 0.3265,
+       "SIDE": 0.6367
+      },
+      "iou_min": 0.3265,
+      "edge_mm": {
+       "PLAN": 2.88,
+       "FRONT": 19.29,
+       "SIDE": 5.82
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.3469,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.3469,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 62 mm -> flat SHELL (19 points, 4 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.741,
+       "FRONT": 0.352,
+       "SIDE": 0.8936
+      },
+      "iou_min": 0.352,
+      "edge_mm": {
+       "PLAN": 3.02,
+       "FRONT": 17.21,
+       "SIDE": 1.18
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 19,
+      "segments_eff": 19.0,
+      "simple": 0.5714,
+      "fit": 0.2727,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.1927,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 62 mm -> flat SHELL (27 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8151,
+       "FRONT": 0.352,
+       "SIDE": 0.9059
+      },
+      "iou_min": 0.352,
+      "edge_mm": {
+       "PLAN": 1.96,
+       "FRONT": 17.23,
+       "SIDE": 1.03
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 27,
+      "segments_eff": 27.0,
+      "simple": 0.4651,
+      "fit": 0.2514,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.1714,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 0,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 14,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 10 deg -> slanted COLUMN d 17 to 13",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.8063,
+      "FRONT": 0.8259,
+      "SIDE": 0.8232
+     },
+     "iou_min": 0.8063,
+     "edge_mm": {
+      "PLAN": 1.35,
+      "FRONT": 1.28,
+      "SIDE": 1.4
+     },
+     "edge": 0.7313,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.8,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.8,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 3,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "MORPH",
+    "source": "rules",
+    "geon": "round prism, tilted axis",
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": null,
+     "segments": 341,
+     "segments_eff": 341.0,
+     "simple": 0.056,
+     "fit": 0.8112,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.6112,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 3,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.7697,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.8105,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 10 deg -> slanted COLUMN d 17 to 13",
+    "fit 0.80 (iou 0.81, edge 0.73, simple 1.00, thin-part weights); critics EDIT -0.00",
+    "runner-up rules: MORPH 0.61 vs 0.80 (margin 1.00)",
+    "visibility 0.81",
+    "arcs 0/0 close their corner, real fillets 3 (dropped 0) -> arc consistency 1.00"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 10 deg -> slanted COLUMN d 17 to 13",
+     "score": {
+      "iou": {
+       "PLAN": 0.8063,
+       "FRONT": 0.8259,
+       "SIDE": 0.8232
+      },
+      "iou_min": 0.8063,
+      "edge_mm": {
+       "PLAN": 1.35,
+       "FRONT": 1.28,
+       "SIDE": 1.4
+      },
+      "edge": 0.7313,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.8,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "round prism, tilted axis",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 341,
+      "segments_eff": 341.0,
+      "simple": 0.056,
+      "fit": 0.8112,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6112,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 54 mm -> flat SHELL (17 points, 2 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.6672,
+       "FRONT": 0.2725,
+       "SIDE": 0.8605
+      },
+      "iou_min": 0.2725,
+      "edge_mm": {
+       "PLAN": 3.02,
+       "FRONT": 16.46,
+       "SIDE": 1.13
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 17,
+      "segments_eff": 17.0,
+      "simple": 0.6061,
+      "fit": 0.1757,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.1457,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.1646,
+       "FRONT": 0.1555,
+       "SIDE": 0.7724
+      },
+      "iou_min": 0.1555,
+      "edge_mm": {
+       "PLAN": 7.56,
+       "FRONT": 10.46,
+       "SIDE": 1.78
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.2311,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.1,
+       "EDIT": -0.0
+      },
+      "total": 0.1311,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 3,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 54 mm -> flat SHELL (21 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.7408,
+       "FRONT": 0.2725,
+       "SIDE": 0.9563
+      },
+      "iou_min": 0.2725,
+      "edge_mm": {
+       "PLAN": 2.13,
+       "FRONT": 16.46,
+       "SIDE": 0.32
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 21,
+      "segments_eff": 21.0,
+      "simple": 0.5405,
+      "fit": 0.1626,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.1,
+       "EDIT": -0.03
+      },
+      "total": 0.0326,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 2,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 15,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 9 deg -> slanted COLUMN d 17 to 12",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.7954,
+      "FRONT": 0.8194,
+      "SIDE": 0.8188
+     },
+     "iou_min": 0.7954,
+     "edge_mm": {
+      "PLAN": 1.41,
+      "FRONT": 1.33,
+      "SIDE": 1.41
+     },
+     "edge": 0.7235,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.7932,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.7932,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "MORPH",
+    "source": "morph",
+    "geon": "exact body (always valid)",
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": null,
+     "segments": 341,
+     "segments_eff": 341.0,
+     "simple": 0.056,
+     "fit": 0.8112,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.6112,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.757,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.7718,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 9 deg -> slanted COLUMN d 17 to 12",
+    "fit 0.79 (iou 0.80, edge 0.72, simple 1.00, thin-part weights); critics EDIT -0.00",
+    "runner-up morph: MORPH 0.61 vs 0.79 (margin 1.00)",
+    "visibility 0.77",
+    "arcs 0/0 close their corner, real fillets 1 (dropped 0) -> arc consistency 1.00"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 9 deg -> slanted COLUMN d 17 to 12",
+     "score": {
+      "iou": {
+       "PLAN": 0.7954,
+       "FRONT": 0.8194,
+       "SIDE": 0.8188
+      },
+      "iou_min": 0.7954,
+      "edge_mm": {
+       "PLAN": 1.41,
+       "FRONT": 1.33,
+       "SIDE": 1.41
+      },
+      "edge": 0.7235,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.7932,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.7932,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "morph",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "exact body (always valid)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 341,
+      "segments_eff": 341.0,
+      "simple": 0.056,
+      "fit": 0.8112,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6112,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "round prism, vertical axis",
+     "score": {
+      "iou": {
+       "PLAN": 0.3405,
+       "FRONT": 0.2885,
+       "SIDE": 0.7326
+      },
+      "iou_min": 0.2885,
+      "edge_mm": {
+       "PLAN": 5.14,
+       "FRONT": 7.48,
+       "SIDE": 2.54
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.2577,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.2077,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "small rectangle swept up -> COLUMN",
+     "score": {
+      "iou": {
+       "PLAN": 0.7624,
+       "FRONT": 0.2782,
+       "SIDE": 0.6391
+      },
+      "iou_min": 0.2782,
+      "edge_mm": {
+       "PLAN": 2.04,
+       "FRONT": 16.11,
+       "SIDE": 3.93
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.2556,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.2056,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.2511,
+       "FRONT": 0.199,
+       "SIDE": 0.7225
+      },
+      "iou_min": 0.199,
+      "edge_mm": {
+       "PLAN": 6.38,
+       "FRONT": 9.75,
+       "SIDE": 2.21
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.2398,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.1898,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 50 mm -> flat SHELL (22 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.7439,
+       "FRONT": 0.2937,
+       "SIDE": 0.9353
+      },
+      "iou_min": 0.2937,
+      "edge_mm": {
+       "PLAN": 2.08,
+       "FRONT": 14.84,
+       "SIDE": 0.47
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 22,
+      "segments_eff": 22.0,
+      "simple": 0.5263,
+      "fit": 0.164,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.084,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 16,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 12 deg -> slanted COLUMN d 17 to 12",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.8186,
+      "FRONT": 0.8275,
+      "SIDE": 0.8213
+     },
+     "iou_min": 0.8186,
+     "edge_mm": {
+      "PLAN": 1.27,
+      "FRONT": 1.34,
+      "SIDE": 1.31
+     },
+     "edge": 0.7384,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.8067,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.8067,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 2,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "MORPH",
+    "source": "rules",
+    "geon": "round prism, tilted axis",
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": null,
+     "segments": 341,
+     "segments_eff": 341.0,
+     "simple": 0.056,
+     "fit": 0.8112,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.6112,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 2,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.7682,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.7611,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 12 deg -> slanted COLUMN d 17 to 12",
+    "fit 0.81 (iou 0.82, edge 0.74, simple 1.00, thin-part weights); critics EDIT -0.00",
+    "runner-up rules: MORPH 0.61 vs 0.81 (margin 1.00)",
+    "visibility 0.76",
+    "arcs 0/0 close their corner, real fillets 2 (dropped 0) -> arc consistency 1.00"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 12 deg -> slanted COLUMN d 17 to 12",
+     "score": {
+      "iou": {
+       "PLAN": 0.8186,
+       "FRONT": 0.8275,
+       "SIDE": 0.8213
+      },
+      "iou_min": 0.8186,
+      "edge_mm": {
+       "PLAN": 1.27,
+       "FRONT": 1.34,
+       "SIDE": 1.31
+      },
+      "edge": 0.7384,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.8067,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8067,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "round prism, tilted axis",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 341,
+      "segments_eff": 341.0,
+      "simple": 0.056,
+      "fit": 0.8112,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6112,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.1641,
+       "FRONT": 0.7977,
+       "SIDE": 0.1424
+      },
+      "iou_min": 0.1424,
+      "edge_mm": {
+       "PLAN": 8.53,
+       "FRONT": 1.61,
+       "SIDE": 13.09
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.2285,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.1785,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 2,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 63 mm -> flat SHELL (18 points, 1 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.7408,
+       "FRONT": 0.9141,
+       "SIDE": 0.2429
+      },
+      "iou_min": 0.2429,
+      "edge_mm": {
+       "PLAN": 2.17,
+       "FRONT": 0.64,
+       "SIDE": 19.34
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 18,
+      "segments_eff": 18.0,
+      "simple": 0.5882,
+      "fit": 0.1662,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.0862,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 63 mm -> flat SHELL (21 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.7837,
+       "FRONT": 0.91,
+       "SIDE": 0.2438
+      },
+      "iou_min": 0.2438,
+      "edge_mm": {
+       "PLAN": 1.72,
+       "FRONT": 0.65,
+       "SIDE": 19.31
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 21,
+      "segments_eff": 21.0,
+      "simple": 0.5405,
+      "fit": 0.1569,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.1,
+       "EDIT": -0.03
+      },
+      "total": 0.0269,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 2,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 17,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 13 deg -> slanted COLUMN d 26 to 20",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.8909,
+      "FRONT": 0.9118,
+      "SIDE": 0.887
+     },
+     "iou_min": 0.887,
+     "edge_mm": {
+      "PLAN": 1.15,
+      "FRONT": 1.03,
+      "SIDE": 1.22
+     },
+     "edge": 0.7736,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.8699,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.8699,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 3,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "MORPH",
+    "source": "rules",
+    "geon": "open surface (not a solid)",
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": null,
+     "segments": 482,
+     "segments_eff": 482.0,
+     "simple": 0.0402,
+     "fit": 0.808,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.608,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 3,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.84,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.828,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 13 deg -> slanted COLUMN d 26 to 20",
+    "fit 0.87 (iou 0.89, edge 0.77, simple 1.00); critics EDIT -0.00",
+    "runner-up rules: MORPH 0.61 vs 0.87 (margin 1.00)",
+    "visibility 0.83",
+    "arcs 0/0 close their corner, real fillets 3 (dropped 0) -> arc consistency 1.00",
+    "overlaps part 2: also in the source"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 13 deg -> slanted COLUMN d 26 to 20",
+     "score": {
+      "iou": {
+       "PLAN": 0.8909,
+       "FRONT": 0.9118,
+       "SIDE": 0.887
+      },
+      "iou_min": 0.887,
+      "edge_mm": {
+       "PLAN": 1.15,
+       "FRONT": 1.03,
+       "SIDE": 1.22
+      },
+      "edge": 0.7736,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.8699,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8699,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "open surface (not a solid)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 482,
+      "segments_eff": 482.0,
+      "simple": 0.0402,
+      "fit": 0.808,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.608,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.7445,
+       "FRONT": 0.867,
+       "SIDE": 0.2091
+      },
+      "iou_min": 0.2091,
+      "edge_mm": {
+       "PLAN": 2.72,
+       "FRONT": 1.67,
+       "SIDE": 33.52
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 14,
+      "segments_eff": 14.0,
+      "simple": 0.6667,
+      "fit": 0.2274,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.2274,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 2,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 124 mm -> flat SHELL (15 points, 3 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.7963,
+       "FRONT": 0.94,
+       "SIDE": 0.1883
+      },
+      "iou_min": 0.1883,
+      "edge_mm": {
+       "PLAN": 2.5,
+       "FRONT": 0.69,
+       "SIDE": 40.55
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 15,
+      "segments_eff": 15.0,
+      "simple": 0.6452,
+      "fit": 0.2138,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.1,
+       "EDIT": -0.03
+      },
+      "total": 0.0838,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 124 mm -> flat SHELL (21 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8193,
+       "FRONT": 0.9598,
+       "SIDE": 0.1891
+      },
+      "iou_min": 0.1891,
+      "edge_mm": {
+       "PLAN": 2.16,
+       "FRONT": 0.45,
+       "SIDE": 40.46
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 21,
+      "segments_eff": 21.0,
+      "simple": 0.5405,
+      "fit": 0.1932,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.1,
+       "EDIT": -0.03
+      },
+      "total": 0.0632,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 18,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 13 deg -> slanted COLUMN d 26 to 20",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.8852,
+      "FRONT": 0.9095,
+      "SIDE": 0.887
+     },
+     "iou_min": 0.8852,
+     "edge_mm": {
+      "PLAN": 1.21,
+      "FRONT": 1.05,
+      "SIDE": 1.22
+     },
+     "edge": 0.7679,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.8671,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.8671,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 3,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "MORPH",
+    "source": "rules",
+    "geon": "open surface (not a solid)",
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": null,
+     "segments": 476,
+     "segments_eff": 476.0,
+     "simple": 0.0407,
+     "fit": 0.8081,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.6081,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 3,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.8414,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.8516,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 13 deg -> slanted COLUMN d 26 to 20",
+    "fit 0.87 (iou 0.89, edge 0.77, simple 1.00); critics EDIT -0.00",
+    "runner-up rules: MORPH 0.61 vs 0.87 (margin 1.00)",
+    "visibility 0.85",
+    "arcs 0/0 close their corner, real fillets 3 (dropped 0) -> arc consistency 1.00",
+    "overlaps part 1: also in the source"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 13 deg -> slanted COLUMN d 26 to 20",
+     "score": {
+      "iou": {
+       "PLAN": 0.8852,
+       "FRONT": 0.9095,
+       "SIDE": 0.887
+      },
+      "iou_min": 0.8852,
+      "edge_mm": {
+       "PLAN": 1.21,
+       "FRONT": 1.05,
+       "SIDE": 1.22
+      },
+      "edge": 0.7679,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.8671,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8671,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "open surface (not a solid)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 476,
+      "segments_eff": 476.0,
+      "simple": 0.0407,
+      "fit": 0.8081,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6081,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.7505,
+       "FRONT": 0.8553,
+       "SIDE": 0.21
+      },
+      "iou_min": 0.21,
+      "edge_mm": {
+       "PLAN": 2.56,
+       "FRONT": 1.86,
+       "SIDE": 33.15
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 22,
+      "segments_eff": 22.0,
+      "simple": 0.5263,
+      "fit": 0.1997,
+      "critics": {
+       "MAKER": 0.05,
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.1997,
+      "arcs": 3,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 2,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 124 mm -> flat SHELL (21 points, 3 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.7809,
+       "FRONT": 0.9328,
+       "SIDE": 0.1894
+      },
+      "iou_min": 0.1894,
+      "edge_mm": {
+       "PLAN": 2.75,
+       "FRONT": 0.78,
+       "SIDE": 40.26
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 21,
+      "segments_eff": 21.0,
+      "simple": 0.5405,
+      "fit": 0.1933,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.1,
+       "EDIT": -0.03
+      },
+      "total": 0.0633,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 124 mm -> flat SHELL (27 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8048,
+       "FRONT": 0.9593,
+       "SIDE": 0.1898
+      },
+      "iou_min": 0.1898,
+      "edge_mm": {
+       "PLAN": 2.37,
+       "FRONT": 0.46,
+       "SIDE": 40.26
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 27,
+      "segments_eff": 27.0,
+      "simple": 0.4651,
+      "fit": 0.1784,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.1,
+       "EDIT": -0.03
+      },
+      "total": 0.0484,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 3,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 19,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 12 deg -> slanted COLUMN d 17 to 12",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.8089,
+      "FRONT": 0.8199,
+      "SIDE": 0.8213
+     },
+     "iou_min": 0.8089,
+     "edge_mm": {
+      "PLAN": 1.35,
+      "FRONT": 1.41,
+      "SIDE": 1.31
+     },
+     "edge": 0.7282,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.7987,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.7987,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 2,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "MORPH",
+    "source": "rules",
+    "geon": "round prism, tilted axis",
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": null,
+     "segments": 343,
+     "segments_eff": 343.0,
+     "simple": 0.0557,
+     "fit": 0.8111,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.6111,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 2,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.7602,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.7591,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 12 deg -> slanted COLUMN d 17 to 12",
+    "fit 0.80 (iou 0.81, edge 0.73, simple 1.00, thin-part weights); critics EDIT -0.00",
+    "runner-up rules: MORPH 0.61 vs 0.80 (margin 1.00)",
+    "visibility 0.76",
+    "arcs 0/0 close their corner, real fillets 2 (dropped 0) -> arc consistency 1.00"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 12 deg -> slanted COLUMN d 17 to 12",
+     "score": {
+      "iou": {
+       "PLAN": 0.8089,
+       "FRONT": 0.8199,
+       "SIDE": 0.8213
+      },
+      "iou_min": 0.8089,
+      "edge_mm": {
+       "PLAN": 1.35,
+       "FRONT": 1.41,
+       "SIDE": 1.31
+      },
+      "edge": 0.7282,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.7987,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.7987,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "round prism, tilted axis",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 343,
+      "segments_eff": 343.0,
+      "simple": 0.0557,
+      "fit": 0.8111,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6111,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.1778,
+       "FRONT": 0.6985,
+       "SIDE": 0.1442
+      },
+      "iou_min": 0.1442,
+      "edge_mm": {
+       "PLAN": 8.66,
+       "FRONT": 3.01,
+       "SIDE": 13.43
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.2288,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.1788,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "front profile extruded 63 mm -> flat SHELL (25 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.7693,
+       "FRONT": 0.9101,
+       "SIDE": 0.2438
+      },
+      "iou_min": 0.2438,
+      "edge_mm": {
+       "PLAN": 1.87,
+       "FRONT": 0.66,
+       "SIDE": 19.31
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 25,
+      "segments_eff": 25.0,
+      "simple": 0.4878,
+      "fit": 0.1463,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.1,
+       "EDIT": -0.03
+      },
+      "total": 0.0163,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 2,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 20,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 9 deg -> slanted COLUMN d 17 to 12",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.8051,
+      "FRONT": 0.823,
+      "SIDE": 0.8188
+     },
+     "iou_min": 0.8051,
+     "edge_mm": {
+      "PLAN": 1.34,
+      "FRONT": 1.29,
+      "SIDE": 1.41
+     },
+     "edge": 0.7304,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.7992,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.7992,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "MORPH",
+    "source": "morph",
+    "geon": "exact body (always valid)",
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": null,
+     "segments": 343,
+     "segments_eff": 343.0,
+     "simple": 0.0557,
+     "fit": 0.8111,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.6111,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.7757,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.8529,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 9 deg -> slanted COLUMN d 17 to 12",
+    "fit 0.80 (iou 0.81, edge 0.73, simple 1.00, thin-part weights); critics EDIT -0.00",
+    "runner-up morph: MORPH 0.61 vs 0.80 (margin 1.00)",
+    "visibility 0.85",
+    "arcs 0/0 close their corner, real fillets 1 (dropped 0) -> arc consistency 1.00"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 9 deg -> slanted COLUMN d 17 to 12",
+     "score": {
+      "iou": {
+       "PLAN": 0.8051,
+       "FRONT": 0.823,
+       "SIDE": 0.8188
+      },
+      "iou_min": 0.8051,
+      "edge_mm": {
+       "PLAN": 1.34,
+       "FRONT": 1.29,
+       "SIDE": 1.41
+      },
+      "edge": 0.7304,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.7992,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.7992,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "morph",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "exact body (always valid)",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 343,
+      "segments_eff": 343.0,
+      "simple": 0.0557,
+      "fit": 0.8111,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6111,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "round prism, vertical axis",
+     "score": {
+      "iou": {
+       "PLAN": 0.3407,
+       "FRONT": 0.2888,
+       "SIDE": 0.7326
+      },
+      "iou_min": 0.2888,
+      "edge_mm": {
+       "PLAN": 5.14,
+       "FRONT": 7.48,
+       "SIDE": 2.54
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.2578,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.2078,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.3452,
+       "FRONT": 0.2353,
+       "SIDE": 0.7246
+      },
+      "iou_min": 0.2353,
+      "edge_mm": {
+       "PLAN": 6.43,
+       "FRONT": 10.6,
+       "SIDE": 2.63
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 6,
+      "segments_eff": 6.0,
+      "simple": 0.9091,
+      "fit": 0.2289,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.1789,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 50 mm -> flat SHELL (22 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.748,
+       "FRONT": 0.2958,
+       "SIDE": 0.9353
+      },
+      "iou_min": 0.2958,
+      "edge_mm": {
+       "PLAN": 2.04,
+       "FRONT": 14.67,
+       "SIDE": 0.47
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 22,
+      "segments_eff": 22.0,
+      "simple": 0.5263,
+      "fit": 0.1644,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.03
+      },
+      "total": 0.0844,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 21,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 10 deg -> slanted COLUMN d 17 to 13",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.812,
+      "FRONT": 0.8292,
+      "SIDE": 0.8232
+     },
+     "iou_min": 0.812,
+     "edge_mm": {
+      "PLAN": 1.31,
+      "FRONT": 1.26,
+      "SIDE": 1.4
+     },
+     "edge": 0.7354,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.8036,
+     "critics": {
+      "_vol_ratio": null,
+      "EDIT": -0.0
+     },
+     "total": 0.8036,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 2,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "runner_up": {
+    "tool": "MORPH",
+    "source": "rules",
+    "geon": "round prism, tilted axis",
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": null,
+     "segments": 343,
+     "segments_eff": 343.0,
+     "simple": 0.0557,
+     "fit": 0.8111,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.6111,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 2,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.7621,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.7417,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 10 deg -> slanted COLUMN d 17 to 13",
+    "fit 0.80 (iou 0.81, edge 0.74, simple 1.00, thin-part weights); critics EDIT -0.00",
+    "runner-up rules: MORPH 0.61 vs 0.80 (margin 1.00)",
+    "visibility 0.74",
+    "arcs 0/0 close their corner, real fillets 2 (dropped 0) -> arc consistency 1.00"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 10 deg -> slanted COLUMN d 17 to 13",
+     "score": {
+      "iou": {
+       "PLAN": 0.812,
+       "FRONT": 0.8292,
+       "SIDE": 0.8232
+      },
+      "iou_min": 0.812,
+      "edge_mm": {
+       "PLAN": 1.31,
+       "FRONT": 1.26,
+       "SIDE": 1.4
+      },
+      "edge": 0.7354,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.8036,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.0
+      },
+      "total": 0.8036,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "round prism, tilted axis",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 343,
+      "segments_eff": 343.0,
+      "simple": 0.0557,
+      "fit": 0.8111,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6111,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "geon",
+     "tool": "WALL",
+     "members": [
+      "WALL"
+     ],
+     "geon": "plan band swept up -> WALL path",
+     "score": {
+      "iou": {
+       "PLAN": 0.191,
+       "FRONT": 0.1684,
+       "SIDE": 0.7685
+      },
+      "iou_min": 0.1684,
+      "edge_mm": {
+       "PLAN": 7.29,
+       "FRONT": 10.47,
+       "SIDE": 1.95
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.2337,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.1837,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 2,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 54 mm -> flat SHELL (17 points, 2 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.6721,
+       "FRONT": 0.2773,
+       "SIDE": 0.8605
+      },
+      "iou_min": 0.2773,
+      "edge_mm": {
+       "PLAN": 2.95,
+       "FRONT": 16.24,
+       "SIDE": 1.13
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 17,
+      "segments_eff": 17.0,
+      "simple": 0.6061,
+      "fit": 0.1767,
+      "critics": {
+       "_vol_ratio": null,
+       "EDIT": -0.03
+      },
+      "total": 0.1467,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 54 mm -> flat SHELL (21 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.747,
+       "FRONT": 0.2775,
+       "SIDE": 0.9563
+      },
+      "iou_min": 0.2775,
+      "edge_mm": {
+       "PLAN": 2.06,
+       "FRONT": 16.25,
+       "SIDE": 0.32
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 21,
+      "segments_eff": 21.0,
+      "simple": 0.5405,
+      "fit": 0.1636,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.1,
+       "EDIT": -0.03
+      },
+      "total": 0.0336,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 2,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "part": 22,
+   "winner": {
+    "tool": "COLUMN",
+    "source": "habit",
+    "geon": "turned leg that leans, 11 deg -> slanted COLUMN d 25 to 19",
+    "members": [
+     "COLUMN"
+    ],
+    "score": {
+     "iou": {
+      "PLAN": 0.7885,
+      "FRONT": 0.8345,
+      "SIDE": 0.835
+     },
+     "iou_min": 0.7885,
+     "edge_mm": {
+      "PLAN": 2.15,
+      "FRONT": 1.79,
+      "SIDE": 1.88
+     },
+     "edge": 0.6123,
+     "slices": null,
+     "segments": 4,
+     "segments_eff": 4.0,
+     "simple": 1.0,
+     "fit": 0.7691,
+     "critics": {
+      "_vol_ratio": null,
+      "DRAWING": -0.05,
+      "EDIT": -0.0
+     },
+     "total": 0.7191,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 1,
+     "arc_ok": 0.0
+    }
+   },
+   "runner_up": {
+    "tool": "MORPH",
+    "source": "rules",
+    "geon": "round prism, tilted axis",
+    "score": {
+     "iou": {
+      "PLAN": 1.0,
+      "FRONT": 1.0,
+      "SIDE": 1.0
+     },
+     "iou_min": 1.0,
+     "edge_mm": {
+      "PLAN": 0.0,
+      "FRONT": 0.0,
+      "SIDE": 0.0
+     },
+     "edge": 1.0,
+     "slices": null,
+     "segments": 369,
+     "segments_eff": 369.0,
+     "simple": 0.0519,
+     "fit": 0.8104,
+     "critics": {
+      "DRAWING": -0.05,
+      "EDIT": -0.15
+     },
+     "total": 0.6104,
+     "arcs": 0,
+     "arcs_ok": 0,
+     "fillets_real": 1,
+     "fillets_dropped": 0,
+     "arc_ok": 1.0
+    }
+   },
+   "confidence": 0.5216,
+   "action": "flag",
+   "margin": 1.0,
+   "visibility": 0.844,
+   "why": [
+    "habit: COLUMN x1 - turned leg that leans, 11 deg -> slanted COLUMN d 25 to 19",
+    "fit 0.77 (iou 0.79, edge 0.61, simple 1.00); critics DRAWING -0.05, EDIT -0.00",
+    "runner-up rules: MORPH 0.61 vs 0.72 (margin 1.00)",
+    "visibility 0.84",
+    "arcs 0/0 close their corner, real fillets 1 (dropped 1) -> arc consistency 0.00"
+   ],
+   "candidates": [
+    {
+     "source": "habit",
+     "tool": "COLUMN",
+     "members": [
+      "COLUMN"
+     ],
+     "geon": "turned leg that leans, 11 deg -> slanted COLUMN d 25 to 19",
+     "score": {
+      "iou": {
+       "PLAN": 0.7885,
+       "FRONT": 0.8345,
+       "SIDE": 0.835
+      },
+      "iou_min": 0.7885,
+      "edge_mm": {
+       "PLAN": 2.15,
+       "FRONT": 1.79,
+       "SIDE": 1.88
+      },
+      "edge": 0.6123,
+      "slices": null,
+      "segments": 4,
+      "segments_eff": 4.0,
+      "simple": 1.0,
+      "fit": 0.7691,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.05,
+       "EDIT": -0.0
+      },
+      "total": 0.7191,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "rules",
+     "tool": "MORPH",
+     "members": [
+      "MORPH"
+     ],
+     "geon": "round prism, tilted axis",
+     "score": {
+      "iou": {
+       "PLAN": 1.0,
+       "FRONT": 1.0,
+       "SIDE": 1.0
+      },
+      "iou_min": 1.0,
+      "edge_mm": {
+       "PLAN": 0.0,
+       "FRONT": 0.0,
+       "SIDE": 0.0
+      },
+      "edge": 1.0,
+      "slices": null,
+      "segments": 369,
+      "segments_eff": 369.0,
+      "simple": 0.0519,
+      "fit": 0.8104,
+      "critics": {
+       "DRAWING": -0.05,
+       "EDIT": -0.15
+      },
+      "total": 0.6104,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 0,
+      "arc_ok": 1.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 62 mm -> flat SHELL (19 points, 4 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.7474,
+       "FRONT": 0.3567,
+       "SIDE": 0.8936
+      },
+      "iou_min": 0.3567,
+      "edge_mm": {
+       "PLAN": 2.91,
+       "FRONT": 16.94,
+       "SIDE": 1.18
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 19,
+      "segments_eff": 19.0,
+      "simple": 0.5714,
+      "fit": 0.2748,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.1,
+       "EDIT": -0.03
+      },
+      "total": 0.1448,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    },
+    {
+     "source": "shaped",
+     "tool": "SHELL",
+     "members": [
+      "SHELL"
+     ],
+     "geon": "side profile extruded 62 mm -> flat SHELL (27 points, 0 arcs, 0 hole(s))",
+     "score": {
+      "iou": {
+       "PLAN": 0.8524,
+       "FRONT": 0.3555,
+       "SIDE": 0.9224
+      },
+      "iou_min": 0.3555,
+      "edge_mm": {
+       "PLAN": 1.48,
+       "FRONT": 17.1,
+       "SIDE": 0.83
+      },
+      "edge": 0.0,
+      "slices": null,
+      "segments": 27,
+      "segments_eff": 27.0,
+      "simple": 0.4651,
+      "fit": 0.253,
+      "critics": {
+       "_vol_ratio": null,
+       "DRAWING": -0.1,
+       "EDIT": -0.03
+      },
+      "total": 0.123,
+      "arcs": 0,
+      "arcs_ok": 0,
+      "fillets_real": 1,
+      "fillets_dropped": 1,
+      "arc_ok": 0.0
+     }
+    }
+   ]
+  }
+ ],
+ "trimmed": [
+  {
+   "part": 9,
+   "host": 0,
+   "depth_mm": 4.2
+  },
+  {
+   "part": 10,
+   "host": 0,
+   "depth_mm": 5.7
+  },
+  {
+   "part": 11,
+   "host": 0,
+   "depth_mm": 5.7
+  },
+  {
+   "part": 12,
+   "host": 0,
+   "depth_mm": 4.2
+  },
+  {
+   "part": 19,
+   "host": 1,
+   "depth_mm": 10.5
+  },
+  {
+   "part": 20,
+   "host": 1,
+   "depth_mm": 13.4
+  },
+  {
+   "part": 21,
+   "host": 1,
+   "depth_mm": 12.5
+  },
+  {
+   "part": 22,
+   "host": 1,
+   "depth_mm": 7.6
+  },
+  {
+   "part": 13,
+   "host": 2,
+   "depth_mm": 7.6
+  },
+  {
+   "part": 14,
+   "host": 2,
+   "depth_mm": 12.5
+  },
+  {
+   "part": 15,
+   "host": 2,
+   "depth_mm": 13.4
+  },
+  {
+   "part": 16,
+   "host": 2,
+   "depth_mm": 10.5
+  }
+ ],
+ "overlaps": [
+  {
+   "a": "N3DR-ROCK-G00-000",
+   "b": "N3DR-ROCK-G00-015",
+   "size_mm": [
+    12.0,
+    5.0,
+    22.0
+   ],
+   "in_source": "True",
+   "cut": null,
+   "parts": [
+    1,
+    18
+   ]
+  },
+  {
+   "a": "N3DR-ROCK-G00-001",
+   "b": "N3DR-ROCK-G00-014",
+   "size_mm": [
+    12.0,
+    5.0,
+    22.0
+   ],
+   "in_source": "True",
+   "cut": null,
+   "parts": [
+    2,
+    17
+   ]
+  },
+  {
+   "a": "N3DR-ROCK-G00-006",
+   "b": "N3DR-ROCK-G00-002-01",
+   "size_mm": [
+    10.0,
+    9.0,
+    9.0
+   ],
+   "in_source": "True",
+   "cut": null,
+   "parts": [
+    9,
+    5
+   ]
+  },
+  {
+   "a": "N3DR-ROCK-G00-006",
+   "b": "N3DR-ROCK-G00-003-01",
+   "size_mm": [
+    4.0,
+    20.0,
+    20.0
+   ],
+   "in_source": "False",
+   "cut": [
+    "N3DR-ROCK-G00-003-01",
+    "N3DR-ROCK-G00-006"
+   ],
+   "parts": [
+    9,
+    6
+   ]
+  },
+  {
+   "a": "N3DR-ROCK-G00-007",
+   "b": "N3DR-ROCK-G00-002-01",
+   "size_mm": [
+    10.0,
+    8.0,
+    6.0
+   ],
+   "in_source": "True",
+   "cut": null,
+   "parts": [
+    10,
+    5
+   ]
+  },
+  {
+   "a": "N3DR-ROCK-G00-007",
+   "b": "N3DR-ROCK-G00-004-01",
+   "size_mm": [
+    3.0,
+    16.0,
+    18.0
+   ],
+   "in_source": "False",
+   "cut": [
+    "N3DR-ROCK-G00-004-01",
+    "N3DR-ROCK-G00-007"
+   ],
+   "parts": [
+    10,
+    7
+   ]
+  },
+  {
+   "a": "N3DR-ROCK-G00-008",
+   "b": "N3DR-ROCK-G00-004-01",
+   "size_mm": [
+    3.0,
+    16.0,
+    18.0
+   ],
+   "in_source": "False",
+   "cut": [
+    "N3DR-ROCK-G00-004-01",
+    "N3DR-ROCK-G00-008"
+   ],
+   "parts": [
+    11,
+    7
+   ]
+  },
+  {
+   "a": "N3DR-ROCK-G00-008",
+   "b": "N3DR-ROCK-G00-005-01",
+   "size_mm": [
+    10.0,
+    8.0,
+    6.0
+   ],
+   "in_source": "True",
+   "cut": null,
+   "parts": [
+    11,
+    8
+   ]
+  },
+  {
+   "a": "N3DR-ROCK-G00-009",
+   "b": "N3DR-ROCK-G00-003-01",
+   "size_mm": [
+    4.0,
+    20.0,
+    20.0
+   ],
+   "in_source": "False",
+   "cut": [
+    "N3DR-ROCK-G00-003-01",
+    "N3DR-ROCK-G00-009"
+   ],
+   "parts": [
+    12,
+    6
+   ]
+  },
+  {
+   "a": "N3DR-ROCK-G00-009",
+   "b": "N3DR-ROCK-G00-005-01",
+   "size_mm": [
+    10.0,
+    9.0,
+    9.0
+   ],
+   "in_source": "True",
+   "cut": null,
+   "parts": [
+    12,
+    8
+   ]
+  }
+ ],
+ "coverage": {
+  "parts": 23,
+  "built": 23,
+  "merged": 0,
+  "dropped": 0,
+  "missing": [],
+  "unmeasured": [],
+  "by_part": {
+   "0": {
+    "status": "built",
+    "p95_mm": 0.0,
+    "size_mm": 599.7,
+    "tools": {
+     "MORPH": 1
+    }
+   },
+   "1": {
+    "status": "built",
+    "p95_mm": 1.74,
+    "size_mm": 386.2,
+    "tools": {
+     "SLAB": 1
+    }
+   },
+   "2": {
+    "status": "built",
+    "p95_mm": 5.65,
+    "size_mm": 386.2,
+    "tools": {
+     "SLAB": 1
+    }
+   },
+   "3": {
+    "status": "built",
+    "p95_mm": 0.0,
+    "size_mm": 833.5,
+    "tools": {
+     "MORPH": 1
+    }
+   },
+   "4": {
+    "status": "built",
+    "p95_mm": 0.0,
+    "size_mm": 833.5,
+    "tools": {
+     "MORPH": 1
+    }
+   },
+   "5": {
+    "status": "built",
+    "p95_mm": 1.7,
+    "size_mm": 426.8,
+    "tools": {
+     "BEAM": 1
+    }
+   },
+   "6": {
+    "status": "built",
+    "p95_mm": 5.64,
+    "size_mm": 444.4,
+    "tools": {
+     "BEAM": 1
+    }
+   },
+   "7": {
+    "status": "built",
+    "p95_mm": 5.68,
+    "size_mm": 359.4,
+    "tools": {
+     "BEAM": 1
+    }
+   },
+   "8": {
+    "status": "built",
+    "p95_mm": 1.7,
+    "size_mm": 426.8,
+    "tools": {
+     "BEAM": 1
+    }
+   },
+   "9": {
+    "status": "built",
+    "p95_mm": 2.79,
+    "size_mm": 324.9,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "10": {
+    "status": "built",
+    "p95_mm": 2.84,
+    "size_mm": 335.5,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "11": {
+    "status": "built",
+    "p95_mm": 2.74,
+    "size_mm": 335.5,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "12": {
+    "status": "built",
+    "p95_mm": 2.78,
+    "size_mm": 324.9,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "13": {
+    "status": "built",
+    "p95_mm": 2.79,
+    "size_mm": 255.7,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "14": {
+    "status": "built",
+    "p95_mm": 1.95,
+    "size_mm": 252.1,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "15": {
+    "status": "built",
+    "p95_mm": 2.02,
+    "size_mm": 252.0,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "16": {
+    "status": "built",
+    "p95_mm": 1.96,
+    "size_mm": 252.5,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "17": {
+    "status": "built",
+    "p95_mm": 2.35,
+    "size_mm": 480.2,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "18": {
+    "status": "built",
+    "p95_mm": 2.32,
+    "size_mm": 480.2,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "19": {
+    "status": "built",
+    "p95_mm": 1.99,
+    "size_mm": 252.5,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "20": {
+    "status": "built",
+    "p95_mm": 2.05,
+    "size_mm": 252.0,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "21": {
+    "status": "built",
+    "p95_mm": 1.95,
+    "size_mm": 252.1,
+    "tools": {
+     "COLUMN": 1
+    }
+   },
+   "22": {
+    "status": "built",
+    "p95_mm": 2.79,
+    "size_mm": 255.7,
+    "tools": {
+     "COLUMN": 1
+    }
+   }
+  },
+  "seconds": 32.2
+ },
+ "rows": [],
+ "joined": [],
+ "profiles": [],
+ "types": {
+  "0": {
+   "Morph": 1
+  },
+  "1": {
+   "Slab": 1
+  },
+  "2": {
+   "Slab": 1
+  },
+  "3": {
+   "Morph": 1
+  },
+  "4": {
+   "Morph": 1
+  },
+  "5": {
+   "Beam": 1
+  },
+  "6": {
+   "Beam": 1
+  },
+  "7": {
+   "Beam": 1
+  },
+  "8": {
+   "Beam": 1
+  },
+  "9": {
+   "Column": 1
+  },
+  "10": {
+   "Column": 1
+  },
+  "11": {
+   "Column": 1
+  },
+  "12": {
+   "Column": 1
+  },
+  "13": {
+   "Column": 1
+  },
+  "14": {
+   "Column": 1
+  },
+  "15": {
+   "Column": 1
+  },
+  "16": {
+   "Column": 1
+  },
+  "17": {
+   "Column": 1
+  },
+  "18": {
+   "Column": 1
+  },
+  "19": {
+   "Column": 1
+  },
+  "20": {
+   "Column": 1
+  },
+  "21": {
+   "Column": 1
+  },
+  "22": {
+   "Column": 1
+  }
+ },
+ "arcs": {
+  "1": {
+   "arcs": 11,
+   "sweeps_deg": [
+    -20.8,
+    51.0,
+    36.9,
+    57.4,
+    110.6,
+    15.9,
+    -28.9,
+    36.3,
+    -47.0,
+    172.9,
+    -12.6
+   ],
+   "err_deg": [
+    13.16,
+    3.89,
+    4.42,
+    46.02,
+    31.64,
+    34.04,
+    25.2,
+    39.63,
+    67.85,
+    134.33,
+    22.72
+   ],
+   "err_deg_strict": [
+    13.16,
+    3.89,
+    4.42,
+    46.02,
+    31.64,
+    34.04,
+    25.2,
+    39.63,
+    67.85,
+    134.33,
+    22.72
+   ]
+  },
+  "2": {
+   "arcs": 9,
+   "sweeps_deg": [
+    349.5,
+    -28.9,
+    74.8,
+    57.4,
+    85.4,
+    -20.8,
+    -45.6,
+    41.0,
+    18.7
+   ],
+   "err_deg": [
+    12.01,
+    20.51,
+    1.91,
+    36.48,
+    32.62,
+    14.59,
+    59.0,
+    24.43,
+    20.94
+   ],
+   "err_deg_strict": [
+    12.01,
+    20.51,
+    1.91,
+    36.48,
+    32.62,
+    14.59,
+    59.0,
+    24.43,
+    20.94
+   ]
+  },
+  "5": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "6": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "7": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "8": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "9": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "10": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "11": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "12": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "13": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "14": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "15": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "16": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "17": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "18": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "19": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "20": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "21": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  },
+  "22": {
+   "arcs": 0,
+   "sweeps_deg": [],
+   "err_deg": []
+  }
+ },
+ "lower_report": {
+  "rhythm_groups": [
+   {
+    "id": 0,
+    "tool": "MORPH",
+    "dims_mm": [
+     44.9,
+     160.3,
+     858.0
+    ],
+    "members": [
+     25,
+     26
+    ],
+    "confidence": 0.8167
+   },
+   {
+    "id": 1,
+    "tool": "SLAB",
+    "dims_mm": [
+     24.6,
+     107.3,
+     415.5
+    ],
+    "members": [
+     0,
+     1
+    ],
+    "confidence": 0.586
+   },
+   {
+    "id": 2,
+    "tool": "COLUMN",
+    "dims_mm": [
+     35.4,
+     35.9,
+     335.4
+    ],
+    "members": [
+     6,
+     9
+    ],
+    "confidence": 0.7994
+   },
+   {
+    "id": 3,
+    "tool": "COLUMN",
+    "dims_mm": [
+     35.6,
+     36.1,
+     346.3
+    ],
+    "members": [
+     7,
+     8
+    ],
+    "confidence": 0.801
+   },
+   {
+    "id": 4,
+    "tool": "COLUMN",
+    "dims_mm": [
+     28.5,
+     29.5,
+     260.7
+    ],
+    "members": [
+     10,
+     19
+    ],
+    "confidence": 0.7382
+   },
+   {
+    "id": 5,
+    "tool": "COLUMN",
+    "dims_mm": [
+     19.3,
+     19.9,
+     256.3
+    ],
+    "members": [
+     11,
+     12,
+     17,
+     18
+    ],
+    "confidence": 0.7757
+   },
+   {
+    "id": 6,
+    "tool": "COLUMN",
+    "dims_mm": [
+     19.3,
+     19.9,
+     258.7
+    ],
+    "members": [
+     13,
+     16
+    ],
+    "confidence": 0.7682
+   },
+   {
+    "id": 7,
+    "tool": "COLUMN",
+    "dims_mm": [
+     27.6,
+     27.6,
+     488.8
+    ],
+    "members": [
+     14,
+     15
+    ],
+    "confidence": 0.8414
+   },
+   {
+    "id": 8,
+    "tool": "BEAM",
+    "dims_mm": [
+     11.7,
+     11.8,
+     427.5
+    ],
+    "members": [
+     20,
+     23
+    ],
+    "confidence": 0.7868
+   }
+  ],
+  "snaps": [
+   {
+    "what": "slab top",
+    "old_mm": 699.33,
+    "new_mm": 699.2,
+    "part": 0
+   },
+   {
+    "what": "slab top",
+    "old_mm": 699.33,
+    "new_mm": 699.2,
+    "part": 1
+   }
+  ],
+  "order": [
+   1,
+   2,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   0,
+   3,
+   4
+  ],
+  "totals": {
+   "by_action": {
+    "flag": 20,
+    "ask": 4,
+    "build": 3
+   },
+   "by_tool": {
+    "SLAB": 2,
+    "SKIP": 4,
+    "COLUMN": 14,
+    "BEAM": 4,
+    "MORPH": 3
+   },
+   "native": 20,
+   "built": 23,
+   "native_share": 0.8696
+  }
+ }
+}

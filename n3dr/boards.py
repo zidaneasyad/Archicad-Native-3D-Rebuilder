@@ -203,12 +203,6 @@ def _trim_stubs(path, t):
     return {**path, "points": pts, "arcs": arcs}
 
 
-def _rect_like(loop_pts):
-    q = np.array(loop_pts)
-    mrr = Polygon(q).minimum_rotated_rectangle
-    return Polygon(q).area / max(mrr.area, 1e-12) > 0.98, mrr
-
-
 def _compact(c, size=0.12):
     """Small, roughly square plan piece (a leg cut): Column, not a board."""
     r = c.minimum_rotated_rectangle
@@ -221,6 +215,8 @@ def decompose(v, polys, meta, bands=None, columns=False):
     """Sub-element specs for a hollow part, or None when it is not a board assembly.
     bands: precomputed (z0, z1, plan geometry) cuts (dense meshes); columns: compact cuts become Columns."""
     from .classify import _square_loop
+    from .engine.judge import _dense
+    from .openings import cut
     bands = bands or z_bands(v, polys)
     if not bands:
         return None
@@ -299,12 +295,15 @@ def decompose(v, polys, meta, bands=None, columns=False):
         holes = [_loop(h.coords, o, meta) for h in g.interiors]
         openings = []
         for h in holes:
+            true = _dense(h["points"], h["arcs"]) + o
             sq = [np.array(p) + o for p in _square_loop(h)]
-            rect, mrr = _rect_like(sq)
-            openings.append({"loop": [p.tolist() for p in sq], "rect": rect,
-                             "round": len(h["arcs"]) > 0 and len(h["points"]) <= 4})
+            if len(sq) < 3:                                 # a round hole has no sharp corners: keep its own points
+                sq = true
+            if len(sq) < 3:
+                continue
+            openings.append(cut(sq, true))
         sq = [tuple(np.array(p) + o) for p in _square_loop(outer)]
-        if not Polygon(sq).is_valid:                        # close arcs: tangent corners cross -> use the chords
+        if len(sq) < 3 or not Polygon(sq).is_valid:         # close arcs: tangent corners cross -> use the chords
             sq = [tuple(np.array(p) + o) for p in outer["points"]]
         subs.append({"tool": "SLAB", "outline": sq,
                      "holes": [], "top": s["z1"], "thickness": s["z1"] - s["z0"],

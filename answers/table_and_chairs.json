@@ -1,0 +1,113 @@
+{
+ "object": "table_and_chairs",
+ "by": "picked from sheets",
+ "parts": {
+  "72": [
+   "SHELL"
+  ],
+  "23": [
+   "MORPH"
+  ],
+  "125": [
+   "SLAB"
+  ],
+  "75": [
+   "SHELL"
+  ],
+  "74": [
+   "SHELL"
+  ],
+  "124": [
+   "SLAB"
+  ],
+  "77": [
+   "SLAB"
+  ],
+  "121": [
+   "BEAM"
+  ],
+  "4": [
+   "COLUMN"
+  ],
+  "76": [
+   "BEAM"
+  ],
+  "3": [
+   "COLUMN"
+  ],
+  "123": [
+   "BEAM",
+   "COLUMN"
+  ],
+  "5": [
+   "BEAM"
+  ]
+ },
+ "picks": {
+  "72": {
+   "pick": "B",
+   "tools": "1 x Shell",
+   "note": ""
+  },
+  "23": {
+   "pick": "A",
+   "tools": "1 x Morph",
+   "note": ""
+  },
+  "125": {
+   "pick": "A",
+   "tools": "1 x Slab",
+   "note": ""
+  },
+  "75": {
+   "pick": "C",
+   "tools": "1 x Shell",
+   "note": ""
+  },
+  "74": {
+   "pick": "D",
+   "tools": "1 x Shell",
+   "note": ""
+  },
+  "124": {
+   "pick": "C",
+   "tools": "1 x Slab",
+   "note": ""
+  },
+  "77": {
+   "pick": "B",
+   "tools": "1 x Slab",
+   "note": ""
+  },
+  "121": {
+   "pick": "B",
+   "tools": "1 x Beam",
+   "note": ""
+  },
+  "4": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "1x column but use different face area for top and bottom to achieve that tapered looks"
+  },
+  "76": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "Ideally created a profile for beams for it, but plain rect beam is enough"
+  },
+  "3": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "B but use multi segmented column instead of stacking column"
+  },
+  "123": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "2 column and 1 beam"
+  },
+  "5": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "1 circle beam"
+  }
+ }
+}

@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from n3dr.engine.intent import load as load_intent  # noqa: E402
 from n3dr.engine.run import build, plan, read  # noqa: E402
+from n3dr.engine.rows import tidy as tidy_rows  # noqa: E402
 from n3dr.tapir import TapirError  # noqa: E402
 from n3dr.writer import Writer  # noqa: E402
 
@@ -185,7 +186,7 @@ def main():
                           "margin": d.get("margin"), "visibility": d.get("visibility"), "why": d["why"],
                           "candidates": r["candidates"].get(d["part"]), **({"intent": d["intent"]} if d.get("intent") else {})}
                          for d in decisions],
-           "trimmed": r["trims"], "overlaps": pl["overlaps"],
+           "trimmed": r["trims"], "overlaps": pl["overlaps"], "coverage": pl["coverage"], "rows": tidy_rows(r["rows"]),
            "joined": [{"id": w._id(j["part"]), "parts": [pl["old_of"](k) for k in (j["part"], *j["joined"])], "closed": j["closed"]}
                       for j in pl["joined"]],
            "profiles": [{"name": x["name"], "reused": bool(x.get("reused")), "size_mm": x["size_mm"], "points": x["loop"]["points"], "arcs": x["loop"]["arcs"],
@@ -203,6 +204,11 @@ def main():
     print(f"lowered parts by tool {lt['by_tool']}  native share {lt['native_share']:.1%} "
           f"({lt['native']}/{lt['built']} non-SKIP)")
     print(f"payload items {out['totals']['payload_items']}")
+    cv = pl["coverage"]
+    off = sorted(v["p95_mm"] for v in cv["by_part"].values() if v["status"] == "built" and v["p95_mm"] is not None)
+    print(f"coverage {cv['parts']} parts: {cv['built']} built, {cv['merged']} merged, {cv['dropped']} dropped, "
+          f"{len(cv['missing'])} missing{' ' + str(cv['missing']) if cv['missing'] else ''}"
+          + (f"; surface (95 %) median {off[len(off) // 2]:g} mm, worst {off[-1]:g} mm" if off else "") + f"  ({cv['seconds']} s)")
     print(f"seconds look {r['seconds']['look']:.1f}  judge {r['seconds']['judge']:.1f}  total {secs}"
           + ("  (readings kept from the last run)" if r["cached"] else ""))
     print("->", dst)

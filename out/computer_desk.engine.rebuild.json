@@ -1,0 +1,97 @@
+{
+ "created": 9,
+ "failed": [],
+ "revised": [
+  {
+   "part": 2,
+   "op": "wall_openings",
+   "ok": true
+  },
+  {
+   "part": 4,
+   "op": "openings",
+   "ok": true
+  }
+ ],
+ "source": {
+  "3": 3,
+  "4": 7,
+  "6": 9,
+  "0": 0,
+  "1": 1,
+  "2": 2,
+  "5": 8
+ },
+ "filed": {
+  "layer": "Interior - Furniture ",
+  "operator_layer": null,
+  "layer_ok": true,
+  "classification": "Archicad Classification: Furniture",
+  "classification_ok": true
+ },
+ "groups": [
+  {
+   "object": 0,
+   "elements": 9,
+   "result": {
+    "groupGuids": [
+     {
+      "groupId": {
+       "guid": "5A91BF2C-5D78-4375-BBD6-19F558FB5D7F"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "shift": [
+  46.5,
+  0.324,
+  0.252
+ ],
+ "seo": [],
+ "profiles": [],
+ "items": {
+  "SLAB": 3,
+  "WALL": 4,
+  "COLUMN": 0,
+  "BEAM": 0,
+  "SHELL": 0,
+  "MORPH": 0
+ },
+ "log": [
+  {
+   "surfaces_created": [
+    "computer_desk"
+   ],
+   "building_materials": {
+    "computer_desk": "GENERIC - INTERNAL CLADDING"
+   }
+  }
+ ],
+ "guids": {
+  "3": [
+   "99F3AFB3-E96F-4C74-BF5B-3981C61D55CE"
+  ],
+  "4": [
+   "FB5100EB-06F7-40E6-AD6D-CAD0A1D7EFC8",
+   "2DE5986E-6054-4ECD-A7D3-D2EB72730AD7"
+  ],
+  "6": [
+   "946B2990-4015-48CB-ACF2-63DB486404A6"
+  ],
+  "0": [
+   "A3F05AA2-5AD3-4EC5-9236-710906822A26"
+  ],
+  "1": [
+   "E97C0B2D-577F-4BB6-8E87-146A6F529635"
+  ],
+  "2": [
+   "ED063AAC-FA77-4956-B3FD-1DB954C364B4",
+   "D732E8B8-3786-41A1-8E13-BFB87FB34B85"
+  ],
+  "5": [
+   "13143F5D-AE8F-46BB-A812-DA5D6BFE23F5"
+  ]
+ }
+}

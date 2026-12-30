@@ -1,0 +1,86 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "n3dr-preview",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "scripts/preview.py",
+        "fixtures/wooden_table.json",
+        "WTABLE2",
+        "--select",
+        "4",
+        "--no-open"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "n3dr-pick",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "scripts/pick.py",
+        "out/ask",
+        "--only",
+        "table_and_chairs-4,old_kitchen_cabinets-5,table_and_chairs-76,table_and_chairs-3,modern_chair-0,old_kitchen_cabinets-2,wooden_table-2,living_table-0,table_and_chairs-72,tv_cabinet-0,table_and_chairs-23,old_kitchen_cabinets-6,table_and_chairs-125,table_and_chairs-75,table_and_chairs-74,bathroom_sink-7,table_and_chairs-124,old_kitchen_cabinets-8,table_and_chairs-77,kitchen_vertical-5,table_and_chairs-123,table_and_chairs-5,old_kitchen_cabinets-0,table_and_chairs-121,office_cabinet-7",
+        "--no-open"
+      ],
+      "port": 8766
+    },
+    {
+      "name": "n3dr-pick-blind",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "scripts/pick.py",
+        "out/ask/blind",
+        "--only",
+        "rocking_chair_ph-0,rocking_chair_ph-1,rocking_chair_ph-2,rocking_chair_ph-3,rocking_chair_ph-4,rocking_chair_ph-5,rocking_chair_ph-6,rocking_chair_ph-7,rocking_chair_ph-8,rocking_chair_ph-9,rocking_chair_ph-10,rocking_chair_ph-13,rocking_chair_ph-14,rocking_chair_ph-15,rocking_chair_ph-16,rocking_chair_ph-17,lounge_chair-5",
+        "--port",
+        "8767",
+        "--no-open"
+      ],
+      "port": 8767
+    },
+    {
+      "name": "n3dr-pick-blind2",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "scripts/pick.py",
+        "out/ask/blind2",
+        "--only",
+        "kitchen_base-0,kitchen_base-1,kitchen_base-2,kitchen_base-6,kitchen_base-8,kitchen_base-10,kitchen_base-12,kitchen_base-13,kitchen_base-14,kitchen_base-15,kitchen_base-16,kitchen_base-21,living_cabinet-0,living_cabinet-1,living_cabinet-3,living_cabinet-7,living_cabinet-8,living_cabinet-11,living_cabinet-15,living_cabinet-16,kallax-0,computer_desk-0,computer_desk-1,computer_desk-2,computer_desk-3,computer_desk-4,computer_desk-5,computer_desk-6,kitchenette-0",
+        "--port",
+        "8768",
+        "--no-open"
+      ],
+      "port": 8768
+    },
+    {
+      "name": "n3dr-pick-blind3",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "scripts/pick.py",
+        "out/ask/blind3",
+        "--only",
+        "tv_stand_marble-0,tv_stand_marble-2,tv_stand_marble-8,tv_stand_marble-9,tv_stand_marble-55,tv_stand_marble-224,tv_stand_marble-225,tv_stand_marble-7",
+        "--port",
+        "8769",
+        "--no-open"
+      ],
+      "port": 8769
+    },
+    {
+      "name": "n3dr-pick-blind4",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "scripts/pick.py",
+        "out/ask/blind4",
+        "--only",
+        "parametric_furniture-0,parametric_furniture-6,parametric_furniture-8,parametric_furniture-9,parametric_furniture-24,parametric_furniture-47,parametric_furniture-76",
+        "--port",
+        "8770",
+        "--no-open"
+      ],
+      "port": 8770
+    }
+  ]
+}

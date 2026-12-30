@@ -1,0 +1,16 @@
+{
+ "object": "office_cabinet",
+ "by": "picked from sheets",
+ "parts": {
+  "7": [
+   "BEAM"
+  ]
+ },
+ "picks": {
+  "7": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "1x beam"
+  }
+ }
+}

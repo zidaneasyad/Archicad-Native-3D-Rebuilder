@@ -124,6 +124,7 @@ def trim_buried(data: dict, log=print):
     lo = np.array([a[0].min(0) if len(a[0]) else np.full(3, np.inf) for a in arr])
     hi = np.array([a[0].max(0) if len(a[0]) else np.full(3, -np.inf) for a in arr])
     faces: dict[int, list] = {}
+    outline: dict[int, dict] = {}                            # {host: {face number: its outline}}, slow on a fine mesh
     done = []
 
     def sink(a, b):
@@ -131,8 +132,8 @@ def trim_buried(data: dict, log=print):
         V = arr[a][0]
         best = None
         if b not in faces:
-            faces[b] = _outer_faces(*arr[b])
-        for n, h, F in faces[b]:
+            faces[b], outline[b] = _outer_faces(*arr[b]), {}
+        for m, (n, h, F) in enumerate(faces[b]):
             s = V @ n - h
             depth, length = -float(s.min()), float(np.ptp(s))
             if not SINK_MIN < depth <= min(SINK_MAX, SINK_SHARE * length) or depth >= np.ptp(arr[b][0] @ n) - SINK_MIN:
@@ -149,8 +150,9 @@ def trim_buried(data: dict, log=print):
             low = np.vstack([V[s < 0], V[E[x, 0]] + t * (V[E[x, 1]] - V[E[x, 0]])])
             u, w = _basis(n)
             foot = MultiPoint(np.c_[low @ u, low @ w]).convex_hull
-            face = unary_union([g for g in (Polygon(np.c_[arr[b][0][f] @ u, arr[b][0][f] @ w]) for f in F) if g.area > 0])
-            if foot.area <= 0 or foot.intersection(face.buffer(1e-4)).area < COVER * foot.area:
+            if m not in outline[b]:
+                outline[b][m] = unary_union([g for g in (Polygon(np.c_[arr[b][0][f] @ u, arr[b][0][f] @ w]) for f in F) if g.area > 0]).buffer(1e-4)
+            if foot.area <= 0 or foot.intersection(outline[b][m]).area < COVER * foot.area:
                 continue
             best = (depth / length, depth, n, h)
         return best

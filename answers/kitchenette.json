@@ -1,0 +1,17 @@
+{
+ "object": "kitchenette",
+ "by": "picked from sheets",
+ "parts": {
+  "0": [
+   "SLAB",
+   "WALL"
+  ]
+ },
+ "picks": {
+  "0": {
+   "pick": "A",
+   "tools": "3 x Slab + 2 x Wall",
+   "note": ""
+  }
+ }
+}

@@ -1,0 +1,109 @@
+{
+ "created": 9,
+ "failed": [],
+ "revised": [
+  {
+   "part": 1,
+   "op": "slab_arcs",
+   "ok": true
+  },
+  {
+   "part": 5,
+   "op": "column_taper",
+   "ok": true
+  },
+  {
+   "part": 6,
+   "op": "column_taper",
+   "ok": true
+  },
+  {
+   "part": 7,
+   "op": "column_taper",
+   "ok": true
+  },
+  {
+   "part": 8,
+   "op": "column_taper",
+   "ok": true
+  }
+ ],
+ "source": {
+  "1": 1,
+  "0": 0,
+  "5": 5,
+  "6": 6,
+  "7": 7,
+  "8": 8,
+  "2": 2,
+  "3": 3,
+  "4": 4
+ },
+ "groups": [
+  {
+   "object": 0,
+   "elements": 9,
+   "result": {
+    "groupGuids": [
+     {
+      "groupId": {
+       "guid": "E12585CF-6CCD-4BFD-BD07-6EFFEBDA3408"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "shift": [
+  11.649999999999988,
+  0.4,
+  -0.0
+ ],
+ "seo": [],
+ "items": {
+  "SLAB": 1,
+  "WALL": 1,
+  "COLUMN": 4,
+  "BEAM": 3,
+  "SHELL": 0,
+  "MORPH": 0
+ },
+ "log": [
+  {
+   "surfaces_created": [],
+   "building_materials": {
+    "Compound": "GENERIC - INTERNAL CLADDING",
+    "Extrude": "GENERIC - INTERNAL CLADDING"
+   }
+  }
+ ],
+ "guids": {
+  "1": [
+   "5224B9E0-D3A8-4217-B10E-D6FFF4274692"
+  ],
+  "0": [
+   "0AEFB1D5-0F0D-4EAF-9CE6-D11C5DA21366"
+  ],
+  "5": [
+   "24FB909D-E374-4E22-8902-F919B6292519"
+  ],
+  "6": [
+   "BCCA49A0-CA00-473D-9426-BCD5657FCED4"
+  ],
+  "7": [
+   "D8D0E848-0F7F-435F-9986-CFBF3A7B9218"
+  ],
+  "8": [
+   "31C229AA-2E42-4870-ADB1-B118CF69B469"
+  ],
+  "2": [
+   "4B1814BB-A987-4D8F-9840-1B58392393EC"
+  ],
+  "3": [
+   "A07EBCD2-CCCE-4E75-8F2A-32CFD7DA9CE5"
+  ],
+  "4": [
+   "366F19AF-A4DB-4519-9309-CF2F23530B00"
+  ]
+ }
+}

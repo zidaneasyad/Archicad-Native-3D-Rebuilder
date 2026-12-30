@@ -88,3 +88,33 @@
     Subtract from polygon take a rectangle across one side, not a free polygon. A leaning or tapered Column, a bent Shell and cut-out
     operators have no nodes to edit. Extra, not in Archicad: Remove node, One curve between two nodes. The name "Push/Pull" for a face
     is from general knowledge; the Graphisoft help pages read for this name only the polygon commands, Fillet/Chamfer and Stretch.
+34. **No multi-segment Column through the API** (2026-12-29, AC30, Tapir 3.1.0, probed). `CreateColumns` refuses `segments`; `ModifyColumns` only
+    writes segments the Column already has. Asked: one Column per turned leg. Workaround: a stack of Columns, one per straight run. A leaning turned leg: one tapered Column, rings left out (A32).
+35. **A slanted Column's section turns with the way it leans** (same probe): axisRotationAngle = wanted yaw - slantDirectionAngle.
+    Slant + taper + rotation together read back within 0.3 mm.
+36. **A Morph is refused when the Morph tool's default layer is hidden** ("its layer is hidden, so the surfaces of its faces cannot be
+    set"). The Writer now creates Morphs with the furniture layer's `layerIndex`.
+37. **Leaning horizontal members and lying legs stay Morph** (2026-12-29, TNC): A26 reads upright pieces only. Slanted Beams not probed.
+38. **A recess is judged, not yet built** (2026-12-29): the SLICE critic lowers a reading that fills a sink or tray, for closed meshes; not
+    yet tried on an object that has one.
+39. **Readings a person uses that the engine did not propose** (2026-12-29, from the notes on 25 parts; most added the same day as rule A28, still
+    open: a Beam or Column with segments, not yet built live: all of A28): a round Beam lying on its axis (wheel, knob),
+    a Beam with segments (turned knob), a plain rectangular Beam for a rail or a shaped bar, 2 Columns + 1 Beam for an H frame, one segmented
+    Column for a turned leg (API: see 34), a small plate as one Slab with its hole, Walls + Slabs for a straight hollow carcass, one Shell with
+    its bays cut out (Solid Element Operation) for a curved one. Today: the nearest single element, a Morph, or "ask".
+40. **A round hole in a Slab came out too big, and the check did not see it** (found 2026-12-29, **fixed 2026-12-30**, `computer_desk` #0): corners were
+    squared off a circle, so a 60 mm hole became a 102 mm round Opening (drawn as a slot on the sheet). `n3dr/openings.py` now decides what an Opening is, for
+    the judge and the Writer alike, and a spot over 15 mm wide where part and reading differ is never `build`. Live: 60.0 mm.
+    Archicad's element preview image (GetElementPreviewImage) leaves Openings out: check holes with Get3DGeometryOfElements.
+41. **A mirrored arm gets a wrong large arc** in its Slab outline (2026-12-29, `rocking_chair_ph` #2, not fixed; #1, its mirror image, reads well). Drawn 2026-12-30: the arm becomes a
+    disc wider than the chair. A27 calls it 5.7 mm off and `coverage.py` reports nothing, because both measure from the part to the element only: added material goes
+    unseen. The part is `ask`, so it is not built unasked.
+42. **A simple shape with a fine mesh is thrown out as OBJECT** (2026-12-30, `tv_stand_marble` #7 and 2 slats, fixed the same day by A30): `classify` looks at the
+    number of faces only, before any reading. A plain extrusion should be read however fine its mesh is.
+43. **Thin upright slats are read as Walls, and sure of it** (2026-12-30, `tv_stand_marble`, 211 of 215, fixed the same day by A30): the owner makes them Columns.
+    The limit rests on one object: a plain slat fills 0.86-1.00 of its box, a shaped handle 0.73, native edge strips about 0.6.
+44. **The engine reads parts one by one, never a series** (2026-12-30, `parametric_furniture`, fixed the same day for rows of ribs by A31): 105 ribs came out as 105 different Shells. The owner makes
+    one plain Wall, repeats it, and cuts the whole row with a top and a bottom surface (Shell or Morph + Solid Element Operation). Needs a step that finds rows of
+    equal boards and reads the surfaces through them.
+45. **An element on a hidden layer can neither be classified nor moved to another layer** (2026-12-30, the bench's 2 Morph cutters on the hidden `SE OPERATOR` layer:
+    codes -2130312310 and -2130312912). They are left without the Furniture class. Classify an operator first, then put it on the operator layer. The Writer does it in that order now (not run live yet).

@@ -20,14 +20,15 @@ import numpy as np
 
 from ..classify import Part, bodies_of
 from ..writer import Writer
+from . import coverage, rows
 from . import intent as intents
 from .joints import clashes, join_runs, trim_buried
 from .judge import judge, member_prisms
 from .lower import lower
 
 ROOT = Path(__file__).resolve().parents[2]
-READERS = ("boards.py", "carcass.py", "classify.py", "dense.py", "nd.py", "engine/cad.py", "engine/joints.py",
-           "engine/judge.py", "engine/render.py", "engine/run.py", "engine/section.py")       # code a reading depends on
+READERS = ("boards.py", "carcass.py", "classify.py", "dense.py", "nd.py", "engine/cad.py", "engine/habits.py", "engine/joints.py",
+           "engine/judge.py", "engine/render.py", "engine/run.py", "engine/section.py", "engine/slicer.py", "openings.py")       # code a reading depends on
 NATIVE = ("SLAB", "WALL", "SHELL", "COLUMN", "BEAM")
 
 
@@ -97,10 +98,10 @@ def read(src, log=print, jobs=None, look=False, fresh=False, data=None, progress
                 d["winner"] = _winner_in(d["winner"], bodies)
             choices = {int(k): [_winner_in(w, bodies) for w in ws] for k, ws in c["choices"].items()}
             log(f"readings kept from the last run ({cache.relative_to(ROOT)})")
-            return {"src": src, "data": data, "trims": c["trims"], "decisions": c["decisions"], "choices": choices, "keys": keys,
+            return rows.apply({"src": src, "data": data, "trims": c["trims"], "decisions": c["decisions"], "choices": choices, "keys": keys,
                     "candidates": {int(k): v for k, v in c["candidates"].items()}, "cached": True,
                     "views": json.loads(vj.read_text(encoding="utf-8")),
-                    "seconds": {"look": 0.0, "judge": round(time.time() - t0, 1), "judge_classify": 0.0, "judge_total": 0.0}}
+                    "seconds": {"look": 0.0, "judge": round(time.time() - t0, 1), "judge_classify": 0.0, "judge_total": 0.0}}, log)
     ex = None                                        # LOOK runs in the background while the parts are read
     if look or not vj.exists() or vj.stat().st_mtime < src.stat().st_mtime:      # (a re-imported object: look again)
         from .render import render
@@ -129,8 +130,8 @@ def read(src, log=print, jobs=None, look=False, fresh=False, data=None, progress
         "decisions": [{**d, "winner": _winner_out(d["winner"], bodies, d["part"])} for d in decisions],
         "choices": {k: [_winner_out(w, bodies, k) for w in ws] for k, ws in choices.items()}, "candidates": cands})),
         encoding="utf-8")
-    return {"src": src, "data": data, "trims": trims, "decisions": decisions, "choices": choices, "candidates": cands,
-            "keys": keys, "views": views, "seconds": sec, "cached": False}
+    return rows.apply({"src": src, "data": data, "trims": trims, "decisions": decisions, "choices": choices, "candidates": cands,
+            "keys": keys, "views": views, "seconds": sec, "cached": False}, log)
 
 
 # ------------------------------------------------------------------ 2. plan
@@ -151,12 +152,13 @@ def planned_solids(w: Writer, log=print) -> dict[int, list]:
 
 
 def plan(r: dict, prefix: str, origin=(2.0, 0.0), intent: dict | None = None, log=print) -> dict:
-    """{decisions, data, parts, report, writer (dry), items, joined, overlaps, cuts, notes}."""
+    """{decisions, data, parts, report, writer (dry), items, joined, overlaps, cuts, notes, coverage}."""
     data = r["data"]
     decisions, notes = intents.apply_all(r, intent)
     for n in notes:
         log(f"  INTENT #{n['part']}: {n['what']}" + ("" if n["ok"] else "  ** NOT APPLIED **"))
     decisions = [{**d, "why": list(d["why"])} for d in decisions]
+    decisions = rows.attach(decisions, r.get("rows", []), bodies_of(data))   # A31: cutters shared by a row of ribs
     ldata, parts, report = lower(data, decisions, r["views"].get("datums_mm"))
     joined = join_runs(ldata, parts, log)            # G03: a frame cut in two by the file is one run of Walls
     for j in joined:
@@ -182,7 +184,8 @@ def plan(r: dict, prefix: str, origin=(2.0, 0.0), intent: dict | None = None, lo
         return old_of(k), b
     over, cuts = [], []
     edge_run = lambda k: w.parts[k].params.get("run")
-    for c in clashes(planned_solids(w, log), source_of):
+    solids = planned_solids(w, log)
+    for c in clashes(solids, source_of):
         if edge_run(c["a"]) is not None and edge_run(c["a"]) == edge_run(c["b"]):
             continue                                 # two Walls of one edging: Archicad mitres them at the corner (A24)
         pa = [old_of(c["a"]), old_of(c["b"])]
@@ -200,7 +203,9 @@ def plan(r: dict, prefix: str, origin=(2.0, 0.0), intent: dict | None = None, lo
             if d["part"] in pa:
                 d["why"].append(f"overlaps part {pa[1] if d['part'] == pa[0] else pa[0]}: {why}")
                 d["action"] = "flag" if d["action"] == "build" and not cut else d["action"]
+    cover = coverage.check(data, decisions, report, w, items, solids, joined, log)     # no part disappears unreported
     return {"decisions": decisions, "data": ldata, "parts": parts, "report": report, "writer": w, "items": items,
+            "coverage": cover,
             "joined": joined, "overlaps": over, "cuts": cuts, "notes": notes, "old_of": old_of,
             "prefix": prefix, "origin": origin}
 

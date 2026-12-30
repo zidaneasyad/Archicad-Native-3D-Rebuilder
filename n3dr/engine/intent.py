@@ -112,7 +112,7 @@ def outlines(w: dict, body: dict) -> list[dict]:
             {"id": f"{m}.{j}", "tool": tool, "loop": lp, "closed": closed, "o": np.asarray(o, float), "e1": np.asarray(e1, float),
              "e2": np.asarray(e2, float), "depth": np.asarray(depth, float), **more})
         X, Y = np.eye(3)[:2]
-        if q.get("operator"):
+        if q.get("operator") or q.get("row"):                # (a rib's curve belongs to the cutters of its whole row, A31)
             continue
         if tool == "SHELL" and q.get("kind") == "board":
             f = q["frame"]

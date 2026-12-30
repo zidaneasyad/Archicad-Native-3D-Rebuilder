@@ -23,6 +23,7 @@ The engine never reads the hand model. No Archicad calls.
 from __future__ import annotations
 
 import os
+import re
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import contextmanager
@@ -36,8 +37,10 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 from ..boards import _trim_stubs, _wall_path, expand
+from ..carcass import BOARD_T
+from ..openings import built, cut
 from ..classify import Part, _band, _is_closed, _mesh_volume, _obb, _square_loop, bodies_of, classify
-from . import cad
+from . import cad, habits, slicer
 
 # ------------------------------------------------------------------ weights (ENGINE.md section 4)
 W_FIT = (0.45, 0.35, 0.20)          # iou, edge, simple
@@ -64,13 +67,23 @@ SPLIT_PARTITIONS = 1                # cut sets that compete (minima rule first);
 STUB_ROD = 1.5                      # an attached split member is a rod when its run >= 1.5 x its section
 OVERFILL = 1.20                     # a solid part's candidate this much bigger than the mesh volume: MAKER -0.05
 ARC_TOL_DEG = 2.0                   # an arc closes its corner when |sweep - turn| <= this
+SPOT = 0.015            # m: a spot this wide where the winner and the part differ is never `build` (GAPS 40)
+ONE_OFF, ONE_STEP, ONE_MIN = 0.015, 0.020, 0.45   # A27 (user, 2026-12-29): one native element, up to this far off (m), comes before a
+                                    # Morph or more elements; nowhere further than ONE_STEP (a stepped edge stays), and not below this score
+ONE_MATERIAL = 1.6                  # ... and it must not hold more than this times the material of the pieces (a filled box)
+TINY, TINY_OFF, TINY_ROUND = 0.050, 0.0015, 0.005      # A27: a part this small stays a Morph unless a native element is this close to it (m)
+HOLLOW_SIZE, HOLLOW_OFF = 0.150, 0.020   # a part this thick, a reading with faces this far from any face of it: filled up
 ONE_PIECE = 0.03                    # a split reading must beat the one-piece shaped Shell by more than this
 LEG_PIECE = 0.120                   # m: a collar / cap / foot on a leg is at most this wide (A13, A21)
+LIMB = "round or square in every cut"
 UPRIGHT = "circle swept up -> COLUMN"    # A23: round and taller than wide = a Column, never a Slab or a Wall
 CORNERS_ROUND = 0.00025             # m: all corners this close to one circle: that circle is the true size
 POCKET_DEEP = 0.020                 # m: a recess this deep is shape: the reading must keep it
 POCKET_MIN = 0.005                  # m: shallower is detail (L7)
 POCKET_SHARE = 0.01                 # ... and its floor covers at least this share of the face
+SLICE_FREE, SLICE_MAX = 0.03, 0.25  # critic: material in the cuts that a reading misses or adds, beyond this share; its cap
+SLICE_DRIFT = 0.004                 # m: a run that is one element keeps its outline within this (drawing tolerance)
+SLICE_MEMBERS = 10                  # more pieces than this is not how anyone would build it
 RECESS = 0.15                       # critic: a reading that fills a real recess with material
 LEAN_MIN, LEAN_MAX = np.radians(3), np.radians(60)    # a round leg leaning this much -> slanted Column
 HARDWARE_BAR = 0.030                # m: depth and band width both under this = a handle, never a plate
@@ -497,9 +510,12 @@ def member_prisms(tool, q, part, V, virtual):
             loops.append({"points": outer.tolist(), "arcs": [], "closed": True})
         for o in q.get("revise", []):
             if o["op"] == "openings":
-                holes += [np.asarray(x["loop"], float)[:, :2] for x in o["openings"]]
+                holes += [built(x if "round" in x else cut(x["loop"])) for x in o["openings"]]
         return [_prism((0, 0, 0), (1, 0, 0), (0, 1, 0), Z3, top - th, top, outer, holes)], nseg, loops
     if tool == "WALL":
+        if q.get("row"):                                     # A31: what the row's cutters leave of the plain Wall
+            w = q["row"]
+            return [_prism(w["o"], w["u"], Z3, w["n"], w["l0"], w["l1"], w["outline"])], 4, loops
         if "path" in q:
             path = q["path"]
             n = len(path["points"]) - (0 if path.get("closed") else 1)
@@ -517,10 +533,22 @@ def member_prisms(tool, q, part, V, virtual):
         L = float(np.ptp((V[:, :2] - c[:2]) @ d))
         t = float(q["thickness"])
         nr = np.array([-d[1], d[0]])
+        cuts = [x for o in q.get("revise", []) if o["op"] == "wall_openings" for x in o["openings"]]
+        if cuts:                                             # A29: seen from its face, so that the holes show
+            holes = []
+            for x in cuts:
+                s, z, w, h = float((np.asarray(x["point"][:2]) - c[:2]) @ d), float(x["point"][2]), x["width"] / 2, x["height"] / 2
+                a = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+                holes.append(np.c_[s + w * np.cos(a), z + w * np.sin(a)] if x["shape"] == "Circular" else
+                             np.array([(s - w, z - h), (s + w, z - h), (s + w, z + h), (s - w, z + h)]))
+            return [_prism((c[0], c[1], 0), np.r_[d, 0], Z3, np.r_[nr, 0], -t / 2, t / 2,
+                           [(-L / 2, zlo), (L / 2, zlo), (L / 2, zhi), (-L / 2, zhi)], holes)], 4 + 4 * len(cuts), loops
         rect = [c[:2] + s1 * d * L / 2 + s2 * nr * t / 2 for s1, s2 in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
         return [_prism((0, 0, 0), (1, 0, 0), (0, 1, 0), Z3, zlo, zhi, rect)], 4, loops
     if tool == "COLUMN" and "taper" in q:
         return _frustum_prisms(q), 4, loops
+    if tool == "COLUMN" and "limb" in q:
+        return _limb_prisms(q), 4, loops
     if tool == "COLUMN" and "lean" in q:
         return _lean_prisms(q), 4, loops
     if tool == "COLUMN":
@@ -972,6 +1000,25 @@ def _frustum_prisms(q):
     return out
 
 
+def _limb_prisms(q):
+    """A straight piece of a leg that may lean and taper -> stacked prisms."""
+    b = q["limb"]
+    c0, c1, s0, s1 = (np.array(b[x], float) for x in ("c0", "c1", "s0", "s1"))
+    m = 1 if np.allclose(c0, c1) and np.allclose(s0, s1) else \
+        int(np.clip(np.ceil((np.hypot(*(c1 - c0)) + np.abs(s1 - s0).max()) / 0.001), 4, 40))
+    X = np.array([np.cos(b["yaw"]), np.sin(b["yaw"])])
+    a = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+    E = np.c_[np.cos(a), np.sin(a)] / 2 if q["section"] == "circle" else np.array([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)])
+    out = []
+    for i in range(m):
+        t = (i + 0.5) / m
+        S = E * (s0 + t * (s1 - s0))
+        out.append(_prism((0, 0, 0), (1, 0, 0), (0, 1, 0), Z3, b["z0"] + (b["z1"] - b["z0"]) * i / m,
+                          b["z0"] + (b["z1"] - b["z0"]) * (i + 1) / m,
+                          c0 + t * (c1 - c0) + S[:, :1] * X + S[:, 1:] * [-X[1], X[0]]))
+    return out
+
+
 def _lean_prisms(q):
     """Slanted round column (horizontal ends) -> stacked horizontal slices."""
     z0, z1, (bx, by) = float(q["z0"]), float(q["z1"]), q["origin"]
@@ -1022,6 +1069,53 @@ def _lean_candidates(k, body, V, polys):
                             k, body, V, [("COLUMN", q, None)])]
 
 
+def _turned_candidates(k, body, V, polys):
+    """A32: a straight leaning leg or spindle with round cuts that swell and narrow (turned) -> ONE slanted round COLUMN of its
+    usual thickness, tapered when it narrows from end to end. The rings are left out: AC30's API makes no Column of several
+    segments (GAPS 34). A bent one stays with A26, one of constant section with _lean_candidates."""
+    zlo, zhi = float(V[:, 2].min()), float(V[:, 2].max())
+    H = zhi - zlo
+    if len(polys) > 2000 or H < habits.TURNED_MIN:
+        return []
+    tris = [[ids[0], ids[q], ids[q + 1]] for ids in cad._polys_idx(polys) for q in range(1, len(ids) - 1)]
+    cuts = []                                                  # (height, centre, cut)
+    for f in np.linspace(0.04, 0.96, 24):
+        g = _hsection(V, tris, zlo + f * H)
+        if g is None or g.geom_type != "Polygon":
+            return []
+        g = Polygon(g.exterior)
+        cuts.append((f * H, np.array(g.centroid.coords[0]), np.array(g.exterior.coords)[:-1]))
+    z, C = np.array([c[0] for c in cuts]), np.array([c[1] for c in cuts])
+    fit = [np.polyfit(z, C[:, i], 1) for i in (0, 1)]
+    slope, c0 = np.array([f[0] for f in fit]), np.array([f[1] for f in fit])
+    lean = float(np.arctan(np.hypot(*slope)))
+    if not LEAN_MIN <= lean <= LEAN_MAX:
+        return []
+    d = slope / np.hypot(*slope)
+    dia, rnd = [], 0
+    for _, c, P in cuts:
+        a, b = (P - c) @ d * np.cos(lean), (P - c) @ np.array([-d[1], d[0]])     # seen along the axis
+        dia.append((np.ptp(a) + np.ptp(b)) / 2)
+        rnd += _section_kind(Polygon(np.c_[a, b])) == "circle"
+    dia = np.array(dia)
+    D = float(np.sqrt(np.mean(dia ** 2)))                      # same material as the leg
+    if rnd < habits.TURNED_ROUND * len(cuts) or np.linalg.norm(C - c0 - z[:, None] * slope, axis=1).max() > habits.TURNED_BENT * D \
+            or H / np.cos(lean) < habits.ROD_RUN * D or np.ptp(dia) <= 0.06 * D:
+        return []
+    t1, t0 = np.polyfit(z, dia, 1)
+    a, b = float(t0), float(t0 + t1 * H)
+    deg = f"{habits.TURNED}, {np.degrees(lean):.0f} deg -> slanted COLUMN"
+    if abs(a - b) < habits.TURNED_TAPER * D or min(a, b) < 0.3 * D:
+        q = {"section": "circle", "diameter": D, "lean": lean, "lean_dir": d.tolist(), "z0": zlo, "z1": zhi, "origin": c0.tolist()}
+        deg += f" d {D * 1000:.0f}"
+    else:
+        q = {"section": "circle", "limb": {"yaw": 0.0, "z0": zlo, "z1": zhi, "c0": c0.tolist(), "c1": (c0 + H * slope).tolist(),
+                                           "s0": [a, a], "s1": [b, b]},
+             "revise": [{"op": "column_taper", "endWidth": b, "endDepth": b}]}
+        deg += f" d {a * 1000:.0f} to {b * 1000:.0f}"
+    return [_single_or_subs("habit", deg, k, body, V, [("COLUMN", q, None)])]
+
+
 def _pockets(V, polys, frame, view, sil):
     """Blind recesses seen along the axis across `view` (niches, drawer bays): [{"mask", "side", "depth", "grid"}].
     Silhouettes cannot show them. Read from a depth map: flat floors >= POCKET_MIN deep that do not reach the edge."""
@@ -1038,7 +1132,7 @@ def _pockets(V, polys, frame, view, sil):
     off = m.o @ n - nmin
     inside = flat & (off > POCKET_MIN) & (off < ext - POCKET_MIN)
     face = sil["mask"].sum() * sil["res"] ** 2
-    if m.area[inside].sum() < POCKET_SHARE * face:
+    if m.area[inside].sum() < POCKET_SHARE * face and (ext < HOLLOW_SIZE or _is_closed(polys)):
         return []
     res, (H, W), o = sil["res"], sil["mask"].shape, np.asarray(frame["o"])
     u0, v1 = sil["lo"][0] - res / 2 + o @ u, sil["lo"][1] + (H - 0.5) * res + o[2]
@@ -1062,6 +1156,15 @@ def _pockets(V, polys, frame, view, sil):
                 if own.sum() < 0.1 * r.sum() or own.sum() * res ** 2 < 4e-4 or (r & rim).any():
                     continue                                                 # deeper floors only, or a step at the edge
                 out.append({"mask": r, "side": side, "depth": float(np.median(dep[own]))})
+        # A28: a bay of a skin: no floor at all, one looks at the INSIDE of the far skin. As deep as a board leaves it
+        back = hit & (m.N[pb] @ w > 0.2) & (dep > max(POCKET_DEEP, 0.5 * ext))
+        if ext < HOLLOW_SIZE or back.sum() > 0.8 * hit.sum():               # (nearly all: the faces run the other way)
+            continue
+        lab, k = ndimage.label(ndimage.binary_dilation(ndimage.binary_erosion(back, 2), 2))
+        for i in range(1, k + 1):
+            r = lab == i
+            if r.sum() * res ** 2 >= max(POCKET_SHARE * face, 4e-4) and not (r & rim).any():
+                out.append({"mask": r, "side": side, "depth": ext - BOARD_T, "assumed": True})
     return out
 
 
@@ -1192,6 +1295,16 @@ def _edge_mm(pred, rv):
     return (d1 + d2) / 2 * rv.sil["res"] * 1000
 
 
+def _worst(pred, real):
+    """Widest spot, m, where a reading and the part differ in a view: a mean over a whole board hides one bad hole."""
+    out = 0.0
+    for vn, rv in real.items():
+        x = pred[vn] ^ rv.mask
+        if x.any():
+            out = max(out, 2 * float(ndimage.distance_transform_edt(np.pad(x, 1)).max() - 0.5) * rv.sil["res"])
+    return out
+
+
 def _iou(a, b):
     u = (a | b).sum()
     return float((a & b).sum() / u) if u else 1.0
@@ -1257,7 +1370,7 @@ def _single_or_subs(source, geon, k, body, V, members):
 
 
 def _plan_candidates(k, body, V, frame, items, gc, leg=False):
-    out = []
+    out, skin = [], (body.get("meta") or {}).get("covers")
     if not items:
         return out
     o = np.asarray(frame["o"])
@@ -1281,10 +1394,7 @@ def _plan_candidates(k, body, V, frame, items, gc, leg=False):
             hs = [np.array(p) + og for p in (_square_loop(hr) if hr["arcs"] else hr["points"])]
             if len(hs) < 3:
                 continue
-            mrr = Polygon(hs).minimum_rotated_rectangle
-            openings.append({"loop": [list(map(float, p)) for p in hs],
-                             "rect": Polygon(hs).area / max(mrr.area, 1e-12) > 0.98,
-                             "round": len(hr["arcs"]) > 0 and len(hr["points"]) <= 4})
+            openings.append(cut(hs, _dense(h["points"], h["arcs"])))
         rev = ([{"op": "slab_arcs", "origin": og.tolist(), "loops": [rel[0]]}] if rel[0]["arcs"] else []) + \
               ([{"op": "openings", "openings": openings}] if openings else [])
         slabs.append(("SLAB", {"outline": sq, "holes": [], "top": zhi, "thickness": H, "revise": rev}, None))
@@ -1316,9 +1426,16 @@ def _plan_candidates(k, body, V, frame, items, gc, leg=False):
                                    "ref": "Outside", "revise": [{"op": "wall_arcs"}] if path["arcs"] else []}, None))
         else:
             bands = None
+        if skin and len(items) == 1 and not holes:           # A30: the block a cabinet is drawn as
+            ring = habits.few_pieces(_dense(rel[0]["points"], rel[0]["arcs"])) if len(rel[0]["points"]) > 8 else rel[0]
+            out.append(_single_or_subs("geon", f"{habits.RING} -> {len(ring['points'])} WALL", k, body, V, [
+                ("WALL", {"path": {**ring, "closed": True}, "origin": og.tolist(), "z0": zlo, "height": H, "thickness": skin,
+                          "ref": "Outside", "revise": [{"op": "wall_arcs"}] if ring["arcs"] else []}, None)]))
     pmax = float(max(np.ptp(V[:, 0]), np.ptp(V[:, 1])))
     if bands and len(bands) == len(items):
         out.append(_single_or_subs("geon", "plan band swept up -> WALL path", k, body, V, bands))
+        if habits.plate_with_hole(items) and H < pmax:      # A28
+            out.append(_single_or_subs("geon", "plate with a hole -> SLAB", k, body, V, slabs))
     elif H < 4 * pmax:                                    # a tall thin prism is a rod (column), not a slab
         out.append(_single_or_subs("geon", "plan profile swept up -> SLAB", k, body, V, slabs))
     # (3) circle / small plan swept up -> COLUMN
@@ -1612,7 +1729,8 @@ def _shaped_candidates(k, body, V, frame, view, items, gc, pockets=(), sil=None)
             near = [[float(a[np.argmin(np.abs(a - q_))]) for a, q_ in zip((V @ u, V[:, 2]), c_)] for c_ in (c0, c1)]
             s0, s1 = (np.where(np.abs(np.array(a) - b) <= 0.0025, a, b) for a, b in zip(near, (c0, c1)))   # true walls
             x["points"] = (s0 + (X - c0) * (s1 - s0) / (c1 - c0)).tolist()
-            pk.append({"loop": _shift(x, og), "side": p["side"], "depth": p["depth"]})
+            pk.append({"loop": _shift(x, og), "side": p["side"], "depth": p["depth"],
+                       **({"assumed": True} if p.get("assumed") else {})})
         key = tuple(len(x["points"]) for x in loops)
         if key in seen or len(loops[0]["points"]) < 3:
             continue
@@ -1731,12 +1849,19 @@ def _score(c, real, frame, V, ctx):
             if any(p["depth"] >= POCKET_DEEP for p in pk) and \
                     _fills_pocket(prisms, frame, vn, real[vn].sil, ctx["ext"][1 - fr_], pk) > 0.3:
                 crit["RECESS"] = -RECESS
+    seen = 1.0
+    if ctx.get("samples") is not None and not morph:        # SLICE (A26): the inside, which no outside view shows
+        seen = None if ops else slicer.agreement(ctx["samples"], prisms)    # (a cut-away reading is judged by its views)
+        if seen is not None and 1 - seen > SLICE_FREE:
+            crit["SLICE"] = -round(min(SLICE_MAX, 0.5 * (1 - seen - SLICE_FREE)), 4)
     # DRAWING: detail under 5 mm kept; a real plan / profile corner radius >= 5 mm dropped (shape, not detail)
-    unexp = 0
+    unexp, limb = 0, all("limb" in q for _, q, _, _ in c["members"])
     if not morph:
         dts = {}
         slack = 0.0035 if any(a.get("fit") for pa in loops for a in pa.get("arcs", [])) else 0.0    # facets read as one arc
         for vn, pts, thr in ctx.get("fillets", []):
+            if limb and vn != "PLAN":                        # A26: a bend of a leg is no rounded corner, its cuts were measured
+                continue
             thr = max(thr, slack)
             rv = real[vn]
             if vn not in dts:
@@ -1783,6 +1908,7 @@ def _score(c, real, frame, V, ctx):
     c["pred"] = pred
     c["score"] = {"iou": {vn: round(v, 4) for vn, v in ious.items()}, "iou_min": round(iou, 4),
                   "edge_mm": {vn: round(v, 2) for vn, v in edges.items()}, "edge": round(edge, 4),
+                  "slices": None if seen is None or ctx.get("samples") is None else round(seen, 4),
                   "segments": int(nseg), "segments_eff": round(seg_eff, 1), "simple": round(simple, 4), "fit": round(fit, 4),
                   "critics": crit, "total": round(total, 4),
                   "arcs": len(errs), "arcs_ok": int(n_ok), "fillets_real": len(ctx.get("fillets", [])),
@@ -1802,12 +1928,67 @@ def _winner_for_lower(c):
     return w
 
 
+def _solids(c, V):
+    """Prisms of a reading, cutters left out."""
+    mV = c.get("member_V")
+    return [p for i, (tool, q, P, virtual) in enumerate(c["members"]) if tool not in ("SKIP", "MORPH") and not q.get("operator")
+            for p in member_prisms(tool, q, P, mV[i] if mV else V, virtual)[0]]
+
+
+def _surface(c, V):
+    """Triangles of a reading, where they sit. None: there is nothing to draw."""
+    from .coverage import _prism_mesh
+    T = [np.asarray(t).reshape(-1, 3, 3) for t in map(_prism_mesh, _solids(c, V)) if len(t)]
+    return np.concatenate(T) if T else None
+
+
+def _off(body, T):
+    """How far a reading is from the part, m: (part's faces -> reading, 95 %; the same, 99.5 %; reading's faces -> part, 95 %)."""
+    from . import coverage as cv
+    n = len(T) * 3
+    P = T.reshape(-1, 3)
+    b = {"vertices": [dict(zip("xyz", p)) for p in P.tolist()], "polygons": [{"vertexIds": [i, i + 1, i + 2]} for i in range(0, n, 3)]}
+    there, back = cv._Surface(T).distance(cv._samples(body)), cv._Surface(cv._mesh(body)).distance(cv._samples(b))
+    return (*map(float, np.percentile(there, (95, 99.5))), float(np.percentile(back, 95)))
+
+
+def _one_first(scored, body, V):
+    """A27: the reading a person takes: one native element before many or a Morph; a Morph only for the tiny ones."""
+    best = scored[0]
+    if float(np.ptp(V, axis=0).max()) <= TINY:
+        morph = next((c for c in scored if c["sig"] == ("MORPH",)), None)
+        if best is morph or morph is None:
+            return best, None
+        T = _surface(best, V)
+        off = _off(body, T)[0] if T is not None else 1.0
+        m = best["members"]                                      # a round cup or peg stays a Column, a crooked bracket does not
+        near = TINY_ROUND if len(m) == 1 and m[0][0] in ("COLUMN", "BEAM") and m[0][1].get("section") == "circle" else TINY_OFF
+        return (morph, f"tiny part, the best native element is {1000 * off:.1f} mm off") if off > near else (best, None)
+    if len(best["members"]) == 1 and best["sig"] != ("MORPH",):
+        return best, None
+    vol = lambda c: sum(map(_prism_volume, _solids(c, V)))
+    for c in scored[1:]:                                         # best first
+        if len(c["members"]) > 1 or c["sig"] == ("MORPH",) or c["score"]["total"] < ONE_MIN:
+            continue
+        T = _surface(c, V)
+        if T is None:
+            continue
+        off, step, _ = _off(body, T)
+        if off <= ONE_OFF and step <= ONE_STEP and (best["sig"] == ("MORPH",) or vol(c) <= ONE_MATERIAL * vol(best)):
+            return c, f"one {c['tool']} {1000 * off:.1f} mm off instead of {' + '.join(sorted(best['sig']))} x{len(best['members'])}"
+    return best, None
+
+
 def _choices(scored, shaped=None, top=6):
     """The best reading of every distinct tool set, best first: what a person may pick instead (engine/intent.py). A Wall
     with its true section (shaped) stands for the plain one."""
     best = {}
+    path = next((c for c in scored if c["sig"] == ("WALL",) and c["source"] != "slice" and "path" in (c["members"][0][1] or {})), None)
     for c in scored:
-        best.setdefault(c["sig"], shaped if shaped is not None and c["sig"] == ("WALL",) else c)
+        w = c["sig"] == ("WALL",)
+        if w and shaped is None and c["source"] == "slice" and path and c["score"]["total"] - path["score"]["total"] < 0.05:
+            c = path                                         # as good, and it can go on round a corner (A24)
+        best.setdefault(c["sig"], shaped if w and shaped is not None else c)
     return [{**_winner_for_lower(c), "sig": list(sig)} for sig, c in list(best.items())[:top]]
 
 
@@ -1820,7 +2001,7 @@ def _piece_body(body, Vp, T, k, j):
 DEPTH_VIEW = {0: "SIDE", 1: "FRONT", 2: "PLAN"}         # frame axis -> the view that looks along it
 
 
-def _judge_piece(k, pb, frame, res, gc, run_axis=None, log=print):
+def _judge_piece(k, pb, frame, res, gc, run_axis=None, log=print, exact=None):
     """Best single-geon candidate for one split piece, scored on the piece's own silhouettes. An attached member
     (run_axis given: the normal of the cut that freed it) is swept along that axis: it runs away from the main
     member (a standoff, a leg, a rail end), so only the generator that sweeps along it is asked."""
@@ -1828,6 +2009,8 @@ def _judge_piece(k, pb, frame, res, gc, run_axis=None, log=print):
     polys = pb["polygons"]
     sils = cad.silhouettes(Vp, polys, frame, res, min_feature=0.002)
     outl = {vn: cad.outline(sv, 0.002) for vn, sv in sils.items()}
+    if exact:                                                # A26: a cut gives the true lines and arcs of the outline
+        outl[DEPTH_VIEW[run_axis]] = exact
     real = {vn: _RealView(sv) for vn, sv in sils.items()}
     ext = np.ptp(cad.to_frame(Vp, frame), axis=0)
     ctx = {"thin": float(ext.min()) < THIN, "hollow": False, "volume": 0.0, "datums": None, "morph_faces": 0,
@@ -1858,6 +2041,87 @@ def _judge_piece(k, pb, frame, res, gc, run_axis=None, log=print):
     if not scored and run_axis is not None:                  # nothing sweeps along the run: ask every generator
         return _judge_piece(k, pb, frame, res, gc, None, log)
     return max(scored, key=lambda c: c["score"]["total"]) if scored else None
+
+
+def _assembly(k, pcs, source, geon):
+    """Pieces [(body, vertices, best reading)] -> (one candidate of all their members, its subparts)."""
+    members, mV, subs = [], [], []
+    for pb, Vp, best in pcs:
+        first = len(subs)
+        bsubs = best.get("subparts") or []
+        bmV = best.get("member_V") or []
+        for i, (t, q, P, _) in enumerate(best["members"]):
+            b0 = bsubs[i][0] if i < len(bsubs) else pb
+            sb = {**b0, "meta": {**pb["meta"], "sub": len(subs)}}
+            if q.get("operator"):                            # SEO operator: its target = this piece's first member
+                q = {**q, "operator": {**q["operator"], "target_sub": first}}
+                P = dc_replace(P, params=q)
+            members.append((t, q, P, True))
+            mV.append(bmV[i] if i < len(bmV) else Vp)
+            subs.append((sb, P))
+    asm = _cand(source, geon, members, k, subparts=subs)
+    asm["member_V"] = mV
+    asm["tool"] = "ASSEMBLY"                                # members of different tools, one object group
+    return asm, subs
+
+
+def _slice_candidates(k, body, V, frame, sl, gc, log=print):
+    """A26: what the cuts say. A stack of round cuts on one upright line -> tapered COLUMNs (a turned leg); along each axis
+    every run of equal cuts is one outline carried along that axis, read by the generator that sweeps that way."""
+    out = []
+    lb = slicer.limb(sl)
+    if lb is not None:
+        kind, P = lb
+        zs = P[:, 0].copy()
+        for i in range(1, len(zs)):                         # closer than MIN_BAND: a step, not a cone
+            if zs[i] - zs[i - 1] < slicer.MIN_BAND:
+                zs[i] = zs[i - 1]
+        zs[zs == zs[-1]] = P[-1, 0]
+        C = np.asarray(frame["o"])[:2] + P[:, 1:2] * np.asarray(frame["x"])[:2] + P[:, 2:3] * np.asarray(frame["y"])[:2]
+        mem = []
+        for i in range(len(P) - 1):
+            if zs[i + 1] - zs[i] < 1e-4:
+                continue
+            a, b = np.maximum(P[i, 3:], 0.002), np.maximum(P[i + 1, 3:], 0.002)
+            if np.abs(a - b).max() < 0.001:
+                a = b = (a + b) / 2
+            c0, c1 = C[i], C[i + 1]
+            if np.hypot(*(c1 - c0)) < 0.0005:
+                c0 = c1 = (c0 + c1) / 2
+            q = {"section": kind, "limb": {"yaw": float(np.arctan2(frame["x"][1], frame["x"][0])), "z0": float(zs[i] + frame["o"][2]),
+                                           "z1": float(zs[i + 1] + frame["o"][2]), "c0": c0.tolist(), "c1": c1.tolist(),
+                                           "s0": a.tolist(), "s1": b.tolist()}}
+            if np.abs(a - b).max() > 0:
+                q["revise"] = [{"op": "column_taper", "endWidth": float(b[0]), "endDepth": float(b[1])}]
+            mem.append(("COLUMN", q, None))
+        if mem and len(mem) <= 2 * SLICE_MEMBERS:
+            c = _single_or_subs("slice", f"{LIMB}: {len(mem)} straight runs -> COLUMN each", k, body, V, mem)
+            c["tool"] = "ASSEMBLY" if len(mem) > 1 else "COLUMN"
+            out.append(c)
+    for a, ax in sl["axes"].items():
+        if ax["bands"] is None or ax["open"] > slicer.OPEN_MAX:
+            continue
+        cells = [(b, g) for b in ax["bands"] for g in slicer.pieces(b["mid"]) if g.area > 1e-5]
+        if not 1 <= len(cells) <= SLICE_MEMBERS:
+            continue
+        if not all(slicer.same(b["mid"], b[e], SLICE_DRIFT) for b in ax["bands"] for e in "ab"):
+            continue                                        # the outline wanders: one element per run would be a staircase
+        pcs = []
+        for j, (b, g) in enumerate(cells):
+            Vp, T = slicer.solid(g, b["t0"], b["t1"], a, frame)
+            pb = _piece_body(body, Vp, T, k, j)
+            best = _judge_piece(k, pb, frame, 0.0005 if min(np.ptp(Vp, axis=0)) < THIN else 0.001, gc, a, log, slicer.outline(g))
+            if best is None:
+                pcs = None
+                break
+            pcs.append((pb, Vp, best))
+        if pcs:
+            c = _assembly(k, pcs, "slice", f"{ax['cuts']} cuts across {'xyz'[a]}: {len(ax['bands'])} runs -> "
+                                           + ", ".join(b["tool"] for _, _, b in pcs))[0]
+            if len(c["members"]) == 1:
+                c["tool"] = c["members"][0][0]
+            out.append(c)
+    return out
 
 
 def _split_assembly(k, body, V, polys, frame, vn, cells, cuts, res, gc, log, tag):
@@ -1898,26 +2162,9 @@ def _split_assembly(k, body, V, polys, frame, vn, cells, cuts, res, gc, log, tag
         meta.append((cell, run, T))
 
     def build(pcs, label):
-        members, mV, subs = [], [], []
-        for pb, Vp, best in pcs:
-            first = len(subs)
-            bsubs = best.get("subparts") or []
-            bmV = best.get("member_V") or []
-            for i, (t, q, P, _) in enumerate(best["members"]):
-                b0 = bsubs[i][0] if i < len(bsubs) else pb
-                sb = {**b0, "meta": {**pb["meta"], "sub": len(subs)}}
-                if q.get("operator"):                        # SEO operator: its target = this piece's first member
-                    q = {**q, "operator": {**q["operator"], "target_sub": first}}
-                    P = dc_replace(P, params=q)
-                members.append((t, q, P, True))
-                mV.append(bmV[i] if i < len(bmV) else Vp)
-                subs.append((sb, P))
         kinds = ", ".join(f"{b['tool']}" for _, _, b in pcs)
-        asm = _cand("split", f"split in {vn.lower()} ({label}) at {len(cuts)} concave crease cut(s) -> {len(pcs)} "
-                             f"members: {kinds}", members, k, subparts=subs)
-        asm["member_V"] = mV
-        asm["tool"] = "ASSEMBLY"                            # members of different tools, one object group
-        return asm, subs
+        return _assembly(k, pcs, "split", f"split in {vn.lower()} ({label}) at {len(cuts)} concave crease cut(s) -> "
+                                          f"{len(pcs)} members: {kinds}")
 
     asm, subs = build(pieces, tag)
     out = [asm]
@@ -2107,7 +2354,7 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
         outl = {vn: cad.outline(s) for vn, s in sils.items()}
     filled = False
     rings = [it for it in outl["PLAN"] if it["holes"]]
-    if rings and all(_ring_t(it) < RING_DRAW for it in rings):   # F3 / L7: a sheet ring encloses its plan
+    if rings and not habits.plate_with_hole(outl["PLAN"]) and all(_ring_t(it) < RING_DRAW for it in rings):   # F3 / L7: a sheet ring encloses its plan
         sils["PLAN"] = {**sils["PLAN"], "mask": ndimage.binary_fill_holes(sils["PLAN"]["mask"])}
         outl["PLAN"] = cad.outline(sils["PLAN"])
         filled = True
@@ -2126,7 +2373,19 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
            "morph_faces": len(merged), "morph_small_edges": small, "fillets": _real_fillets(outl, sils),
            "ext": ext, "pockets": {vn: _pockets(V, polys, frame, vn, sils[vn]) for vn in ("FRONT", "SIDE")}}
     gc = np.asarray(body.get("meta", {}).get("group_center", V.mean(0)))[:2]
+    sl = None
+    try:                                                  # A26: cuts across the part's own axes
+        sl = slicer.read(V, polys, frame)
+        ctx["samples"] = slicer.samples(sl)
+    except Exception as e:
+        log(f"  #{k} slices failed: {e!r}")
+    if "skin model" in p.reason:                          # a cut through a skin reads as solid: it says nothing of the inside
+        ctx["samples"] = None
     cands = _rules_candidates(k, p, subs)
+    try:                                                  # A28: what a person would call it
+        cands += habits.candidates(k, body, V, frame, outl, sils, vol) + habits.holed_boards(k, V, frame, outl)
+    except Exception as e:
+        log(f"  #{k} habit readings failed: {e!r}")
     try:
         cands += _plan_candidates(k, body, V, frame, outl["PLAN"], gc, leg)
     except Exception as e:                                # a failed hypothesis is just not proposed
@@ -2150,6 +2409,15 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
         cands += _lean_candidates(k, body, V, polys)
     except Exception as e:
         log(f"  #{k} lean failed: {e!r}")
+    try:
+        cands += _turned_candidates(k, body, V, polys)
+    except Exception as e:
+        log(f"  #{k} turned leg failed: {e!r}")
+    if sl is not None:
+        try:
+            cands += _slice_candidates(k, body, V, frame, sl, gc, log)
+        except Exception as e:
+            log(f"  #{k} slice readings failed: {e!r}")
     if leg and any(c["sig"] == ("COLUMN",) for c in cands):    # A21: one leg, one tool
         cands = [c for c in cands if c["sig"] in (("COLUMN",), ("MORPH",))]
     if not any(c["sig"] == ("MORPH",) for c in cands):
@@ -2193,6 +2461,14 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
             log(f"  #{k} split failed: {e!r}")
     scored.sort(key=lambda c: -c["score"]["total"])
     best = scored[0]
+    if best["source"] == "slice" and len(best["members"]) > 1:   # A26: layers have to be worth an extra element
+        one = next((c for c in scored if len(c["members"]) == 1 and c["sig"] != ("MORPH",)), None)
+        if one is not None and best["score"]["total"] - one["score"]["total"] <= ONE_PIECE:
+            one["score"]["critics"]["ONE_PIECE"] = round(best["score"]["total"] - one["score"]["total"] + 1e-4, 4)
+            one["score"]["total"] = round(best["score"]["total"] + 1e-4, 4)
+            scored.remove(one)
+            scored.insert(0, one)
+            best = one
     if best["source"] == "split" and len(best["members"]) > 1:   # one solid piece stays one element (F2)
         one = next((c for c in scored if c["source"] == "shaped" and c["sig"] == ("SHELL",)), None)
         if one is not None and best["score"]["total"] - one["score"]["total"] <= ONE_PIECE:
@@ -2201,6 +2477,13 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
             scored.remove(one)
             scored.insert(0, one)
             best = one
+    one, one_why = _one_first(scored, body, V)
+    if one is not best:
+        one["score"]["critics"]["ONE_FIRST"] = round(best["score"]["total"] - one["score"]["total"] + 1e-4, 4)
+        one["score"]["total"] = round(best["score"]["total"] + 1e-4, 4)
+        scored.remove(one)
+        scored.insert(0, one)
+        best = one
     from .section import GEON, SHAPED
     shaped = next((c for c in scored if c["geon"] == GEON), None)  # A24: at 1:50 a plain board looks the same, but the section
     if shaped is not None:                                         # is what the piece is about. A straight one that is no
@@ -2223,21 +2506,57 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
         scored.remove(up)
         scored.insert(0, up)
         best = up
+    fills = None                                                   # new faces inside an open body: it would be solid
+    if best is not shaped and len(best["members"]) == 1 and best["sig"] != ("MORPH",) and np.ptp(V, axis=0).min() >= HOLLOW_SIZE:
+        fills = _off(body, _surface(best, V))[2]
+        cuts = [o for o in best["members"][0][1].get("revise") or [] if any(h.get("assumed") for h in o.get("pockets") or [])]
+        if cuts:                                                   # its bays are open: a rounded one stays one Shell with cuts,
+            fills = None if cuts[0]["loops"][0]["arcs"] else np.inf     # a straight one is Walls and Slabs
+    habit, habit_why = (None, None) if best is shaped else habits.prefer(
+        scored, lambda c: _off(body, _surface(c, V)), float(np.ptp(V, axis=0).max()) <= TINY,
+        fills is not None and fills > HOLLOW_OFF, habits.plate_with_hole(outl["PLAN"]), ext, vol)
+    if habit is not None:
+        habit["score"]["critics"]["HABIT"] = round(best["score"]["total"] - habit["score"]["total"] + 1e-4, 4)
+        habit["score"]["total"] = round(best["score"]["total"] + 1e-4, 4)
+        scored.remove(habit)
+        scored.insert(0, habit)
+        best, fills = habit, None
     straight = up is not None and best["sig"] == ("COLUMN",) and _corner_circle(V) is not None
     same = (("SLAB",), ("WALL",)) if straight else ()              # a bottle or a glass stays a question
+    if best["sig"] == ("BEAM",) and any(c["geon"].startswith(habits.ROD) for c in scored):   # A28: the same bar
+        same = (("SLAB",), ("WALL",))
+    if best["sig"] == ("COLUMN",) and habits.is_slat(ext, vol):    # A30: the same solid as a Wall
+        same = (("SLAB",), ("WALL",))
     if best is shaped:                                             # the same solid with its section left out, or as a rod
         same = (("SLAB",), ("BEAM",))
     other = next((c for c in scored[1:] if c["sig"] != best["sig"] and c["sig"] not in same and c is not shaped
-                  and not ("ONE_PIECE" in best["score"]["critics"] and c["source"] == "split")), None)
+                  and not ("ONE_PIECE" in best["score"]["critics"] and c["source"] in ("split", "slice"))
+                  and not ("ONE_FIRST" in best["score"]["critics"] and (len(c["members"]) > 1 or "MORPH" in (*c["sig"], *best["sig"])))),
+                 None)
+    if habit is not None:                                          # the others are the same piece under another name
+        other = None
     margin = 1.0 if other is None else _clamp((best["score"]["total"] - other["score"]["total"]) / MARGIN_SPAN)
     vis, vis_per = _visibility(V, polys, views, k)
     arc_ok = best["score"]["arc_ok"]
     conf = best["score"]["fit"] * (0.6 + 0.4 * margin) * (0.8 + 0.2 * vis) * (1 - ARC_CONF + ARC_CONF * arc_ok)
+    if best["score"].get("slices") is not None:              # material the cuts show and the reading does not (or adds)
+        conf *= 0.5 + 0.5 * best["score"]["slices"]
     action = "build" if conf >= BUILD else "flag" if conf >= FLAG else "ask"
     if best["sig"] == ("MORPH",) and action == "build":
         action = "flag"                                    # L8: the fallback is reported, not trusted
     if arc_ok < 1 and action == "build":
         action = "flag"                                    # F4: unclosed arcs / dropped fillets are not trusted
+    if fills is not None and fills > HOLLOW_OFF and action == "build":
+        action = "ask"
+    assumed = "skin model" in best["geon"] or any(h.get("assumed") for _, q, _, _ in best["members"]
+                                                  for o in q.get("revise") or [] for h in o.get("pockets") or [])
+    spot = 0.0 if best["sig"] == ("MORPH",) else _worst(best["pred"], real)
+    if spot > SPOT and action == "build":
+        action = "flag"
+    if best["geon"].startswith(habits.RING) or best["geon"].startswith(habits.TURNED) and action == "build":   # A30: hollow is ours, the file has a block; A32: its rings are gone
+        action = "flag"
+    if assumed and action == "build":
+        action = "flag"                                    # the board thickness is ours, not the file's
     sc = best["score"]
     why = [f"{best['source']}: {best['tool']} x{len(best['members'])} - {best['geon']}",
            f"fit {sc['fit']:.2f} (iou {sc['iou_min']:.2f}, edge {sc['edge']:.2f}, simple {sc['simple']:.2f}"
@@ -2248,6 +2567,16 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
            f"visibility {vis:.2f}",
            f"arcs {sc['arcs_ok']}/{sc['arcs']} close their corner, real fillets {sc['fillets_real']} "
            f"(dropped {sc['fillets_dropped']}) -> arc consistency {arc_ok:.2f}"]
+    if one_why and best is one:
+        why.append(f"{one_why} (A27)")
+    if habit_why:
+        why.append(f"{habit_why} ({'A32' if habit_why.startswith(habits.TURNED) else 'A30' if habit_why.startswith(habits.A30) else 'A29' if habit_why.startswith(habits.A29) else 'A28'})")
+    if spot > SPOT:
+        why.append(f"one spot is {1000 * spot:.0f} mm wide where the part and this reading differ")
+    if assumed:
+        why.append(f"hollow with boards of an assumed {1000 * BOARD_T:.0f} mm (A28)")
+    if fills is not None and fills > HOLLOW_OFF:
+        why.append("open bays in a straight box (build it from boards?)" if np.isinf(fills) else f"may fill a hollow: faces {1000 * fills:.0f} mm from any face of the part (build it from boards?)")
     if filled:
         why.append("plan read filled: a closed band < 6 mm encloses its plan (L7)")
     if best["sig"] == ("MORPH",):
@@ -2354,6 +2683,17 @@ def _judge(data, views, log, only, ex, progress=None):
     for (k, *_), (dec, inf, lines) in zip(todo, _run_jobs(todo, ex, progress)):
         decisions.append(dec)
         info[k] = inf
+        for ln in lines:
+            log(ln)
+    chosen = {d["part"]: d["winner"]["source"] for d in decisions}
+    back = []                                                 # A14: a cut-out left out for a reading that lost is a part again
+    for k, body in enumerate(bodies):
+        m = re.match(r"cut-out in #(\d+) ", rules[k].reason) if rules[k].tool == "SKIP" else None
+        if m and k in chosen and chosen.get(int(m[1])) != "rules":
+            back.append((k, body, dc_replace(rules[k], tool="MORPH", reason="small part (no cut-out in what was chosen)"),
+                         [], datums, slim))
+    for (k, *_), (dec, inf, lines) in zip(back, _run_jobs(back, ex, progress)):
+        decisions[next(i for i, d in enumerate(decisions) if d["part"] == k)], info[k] = dec, inf
         for ln in lines:
             log(ln)
     again = _leg_pieces(bodies, decisions) if only is None else {}

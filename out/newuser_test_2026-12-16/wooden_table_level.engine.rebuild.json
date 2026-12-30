@@ -1,0 +1,132 @@
+{
+ "created": 12,
+ "failed": [],
+ "revised": [
+  {
+   "part": 0,
+   "op": "slab_arcs",
+   "ok": true
+  },
+  {
+   "part": 3,
+   "op": "slab_arcs",
+   "ok": true
+  },
+  {
+   "part": 4,
+   "op": "slab_arcs",
+   "ok": true
+  },
+  {
+   "part": 5,
+   "op": "slab_arcs",
+   "ok": true
+  },
+  {
+   "part": 7,
+   "op": "slab_arcs",
+   "ok": true
+  },
+  {
+   "part": 8,
+   "op": "slab_arcs",
+   "ok": true
+  },
+  {
+   "part": 9,
+   "op": "slab_arcs",
+   "ok": true
+  }
+ ],
+ "source": {
+  "0": 0,
+  "2": 10,
+  "3": 11,
+  "4": 11,
+  "5": 11,
+  "6": 12,
+  "7": 13,
+  "8": 13,
+  "9": 13,
+  "1": 1,
+  "14": 14,
+  "15": 15
+ },
+ "groups": [
+  {
+   "object": 0,
+   "elements": 12,
+   "result": {
+    "groupGuids": [
+     {
+      "groupId": {
+       "guid": "BE2836B5-C26A-494F-BB75-3CF887EEE93F"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "shift": [
+  14.00000001037094,
+  0.4999997741635972,
+  0.40514405558543104
+ ],
+ "seo": [],
+ "items": {
+  "SLAB": 9,
+  "WALL": 1,
+  "COLUMN": 0,
+  "BEAM": 0,
+  "SHELL": 0,
+  "MORPH": 2
+ },
+ "log": [
+  {
+   "surfaces_created": [
+    "01_-_Default"
+   ],
+   "building_materials": {
+    "01_-_Default": "GENERIC - INTERNAL CLADDING"
+   }
+  }
+ ],
+ "guids": {
+  "0": [
+   "358F44EF-154B-4F78-9652-2D0BE1963CA1"
+  ],
+  "2": [
+   "FAD64D32-932C-4055-B4C1-7F012B99911C"
+  ],
+  "3": [
+   "335FBF82-0DC9-4386-8518-92818C677955"
+  ],
+  "4": [
+   "F2114163-C663-4CC8-BB46-557147ADFEBC"
+  ],
+  "5": [
+   "8632A505-2C3E-4EB1-9AD9-2338477040B8"
+  ],
+  "6": [
+   "EBF01E1D-32EB-49C1-84ED-45E2905F2CAE"
+  ],
+  "7": [
+   "653E555F-CFD7-435F-9E08-D1BB92A29AF5"
+  ],
+  "8": [
+   "BDD1E9CA-C243-4710-BDCA-74A153721158"
+  ],
+  "9": [
+   "36A6931D-7879-4036-ABAA-049719D8BDCD"
+  ],
+  "1": [
+   "D51FBA64-0555-4792-B163-84CF6E244AD7"
+  ],
+  "14": [
+   "C96384F7-B9A1-4284-A968-0A141F7218B6"
+  ],
+  "15": [
+   "8B6180A7-F2A7-4A29-96AA-346E5596CF7F"
+  ]
+ }
+}

@@ -418,15 +418,18 @@ def _take(d, w, ch, mates, what):
 
 
 def _plain(decisions, info, log):
-    """A straight rod that goes on round a corner from a Wall with the same plain section is that Wall's next piece. Rods that
-    only meet rods stay Beams: a frame of stretchers is no edging."""
+    """A straight rod that goes on round a corner from a Wall with the same plain section is that Wall's next piece (a
+    curved Wall is the corner itself). Rods that only meet rods stay Beams: a frame of stretchers is no edging."""
     can = {}
     for d in decisions:
         ch = (info.get(d["part"]) or {}).get("choices", [])
         w = next((c for c in ch if c["sig"] == ["WALL"]), None)
-        if w and d["winner"]["tool"] in ("WALL", "BEAM") and "path" in w["params"] and "profile" not in w["params"] \
-                and not w["params"]["path"]["closed"] and not w["params"].get("operator"):
-            can[d["part"]] = (d, w, ch, w["params"], _ends(w["params"])[:2])
+        if not w or d["winner"]["tool"] not in ("WALL", "BEAM"):
+            continue
+        one = w.get("subparts") or []                        # a reading from the cuts keeps its outline in its one piece
+        q = one[0][1].params if len(one) == 1 else w["params"]
+        if "path" in q and "profile" not in q and not q["path"]["closed"] and not q.get("operator"):
+            can[d["part"]] = (d, w, ch, q, _ends(q)[:2])
     walls = {k for k, v in can.items() if v[0]["winner"]["tool"] == "WALL"}
     grown = True
     while grown:
@@ -437,8 +440,8 @@ def _plain(decisions, info, log):
                 p, F = can[j][3:]
                 if any(abs(p[x] - q[x]) > 0.001 for x in ("thickness", "height", "z0")):
                     continue
-                if any(np.linalg.norm(a - b) <= REACH * q["thickness"] and abs(u[0] * v[1] - u[1] * v[0]) > 0.17
-                       for a, u in E for b, v in F):
+                if any(np.linalg.norm(a - b) <= REACH * q["thickness"]
+                       and (p["path"]["arcs"] or abs(u[0] * v[1] - u[1] * v[0]) > 0.17) for a, u in E for b, v in F):
                     log(f"  #{k} goes on round the corner from #{j} with the same section: BEAM -> WALL (A24)")
                     _take(d, w, ch, [j], "the same board round the corner")
                     walls.add(k)

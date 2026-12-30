@@ -1,0 +1,110 @@
+{
+ "created": 4,
+ "failed": [],
+ "revised": [
+  {
+   "part": 1,
+   "op": "shell_surface",
+   "ok": true
+  },
+  {
+   "part": 1,
+   "op": "shell_profile",
+   "ok": true
+  },
+  {
+   "part": 2,
+   "op": "shell_surface",
+   "ok": true
+  },
+  {
+   "part": 2,
+   "op": "shell_profile",
+   "ok": true
+  },
+  {
+   "part": 3,
+   "op": "shell_surface",
+   "ok": true
+  },
+  {
+   "part": 3,
+   "op": "shell_profile",
+   "ok": true
+  },
+  {
+   "part": 4,
+   "op": "shell_surface",
+   "ok": true
+  },
+  {
+   "part": 4,
+   "op": "shell_profile",
+   "ok": true
+  }
+ ],
+ "source": {
+  "1": 0,
+  "2": 0,
+  "3": 0,
+  "4": 0
+ },
+ "groups": [
+  {
+   "object": 0,
+   "elements": 4,
+   "result": {
+    "groupGuids": [
+     {
+      "groupId": {
+       "guid": "E6356422-CDEE-46EB-8E70-FEF7EEF6E669"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "shift": [
+  10.05,
+  0.019621034562892405,
+  8.660000000000001e-16
+ ],
+ "seo": [
+  {
+   "operator": 2,
+   "target": 1,
+   "operation": "Subtraction",
+   "ok": true
+  }
+ ],
+ "items": {
+  "SLAB": 0,
+  "WALL": 0,
+  "COLUMN": 0,
+  "BEAM": 0,
+  "SHELL": 4,
+  "MORPH": 0
+ },
+ "log": [
+  {
+   "surfaces_created": [],
+   "building_materials": {
+    "colour_ffffff": "GENERIC - INTERNAL CLADDING"
+   }
+  }
+ ],
+ "guids": {
+  "1": [
+   "ECD2862E-EF96-42B5-A1A6-D662E9F2AFBE"
+  ],
+  "2": [
+   "997272D5-F1A4-4C69-B6CE-8BDA770EED48"
+  ],
+  "3": [
+   "C71FCA8A-45FB-4FF5-98CE-79766B30A669"
+  ],
+  "4": [
+   "FB5E811B-9755-4FAE-B89F-74E9B5DB238A"
+  ]
+ }
+}

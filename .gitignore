@@ -18,3 +18,9 @@ out/*/read.json
 dist/
 # intents on client projects
 intent/*msqm*
+# scores made from private hand models
+out/calibration.json
+# question sheets (n3dr/engine/ask.py): redrawn from the readings
+out/ask/
+# before / after of all fixtures
+out/scoreboard.*

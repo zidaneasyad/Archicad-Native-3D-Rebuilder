@@ -1,0 +1,16 @@
+{
+ "object": "bathroom_sink",
+ "by": "picked from sheets",
+ "parts": {
+  "7": [
+   "SLAB"
+  ]
+ },
+ "picks": {
+  "7": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "slab with subtracted hole"
+  }
+ }
+}

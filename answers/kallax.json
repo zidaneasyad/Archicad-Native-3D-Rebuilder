@@ -1,0 +1,17 @@
+{
+ "object": "kallax",
+ "by": "picked from sheets",
+ "parts": {
+  "0": [
+   "SLAB",
+   "WALL"
+  ]
+ },
+ "picks": {
+  "0": {
+   "pick": "C",
+   "tools": "2 x Slab + 3 x Wall",
+   "note": ""
+  }
+ }
+}

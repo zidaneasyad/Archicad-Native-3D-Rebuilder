@@ -324,3 +324,175 @@ Datums are now the real height of each level: the old 2 mm steps turned 95 mm in
   trimesh in the workers (`nd.mesh_pieces`): slowest part per object 24-29 % faster, output identical on 6 objects.
 - The parts run in parallel, so an object takes at least as long as its slowest part (chair = one part, about 10 s).
 - Fixed: `carcass()` crashed (`f0` undefined) on every skin-only cabinet; modern_kitchen reads again.
+
+## Slices: every part cut across its own three axes (2026-12-29, `n3dr/engine/slicer.py`)
+A native tool is an outline carried along a direction, so a run of equal cuts is one element. Outside views cannot show what is
+inside, and the corner count of a mesh says nothing about the shape.
+- **Where to cut:** start at the large flat faces, compare the cuts at both ends of a stretch with two in between (at 0.5 and
+  0.27), halve it only where they differ (1 mm). A change is located to 0.4 mm, then snapped to the nearest corner of the part.
+- **When it is enough:** a run is `same`, `taper` (moves, grows or shrinks evenly) or `free`. Cuts never used before must match what
+  the runs foresee (`held`). Over 120 cuts (400 upright) an axis counts as sculpted and proposes nothing.
+- **What it proposes** (source `slice`): one element per run and piece, only when the outline stays within 4 mm (else it would be a
+  staircase); legs by A26. The outline comes from the exact corners of the cut: >= 3 facets that turn evenly = one true arc.
+- **What it judges:** critic SLICE compares every reading with the material in the cuts (up to -0.25), and the confidence drops with
+  it. Only for meshes whose cuts close. Layers must beat the best single element by more than 0.03 (ONE_PIECE).
+- **TNC** (`table_and_chairs.glb`, unseen; 130 parts, 7,416 triangles, open meshes, one chair lying down), same object before -> after:
+  native parts 28 -> 58, dropped 48 -> 0, Morph 54 -> 72 (the 40 reeds of the table legs were dropped before), `build` 6 -> 25. Reading time
+  14 -> 24 s. Built live in test.pln: 253 elements, 0 failed; 129 of 130 boxes within 5 mm; every part marked `build` has 95 % of its
+  surface within 5.2 mm. The parts further off (8-15 mm) were all `ask` or `flag`.
+- Not run again on the older objects after this change (user: use a new test object).
+
+## Confidence against known answers (2026-12-29, `n3dr/engine/calibrate.py`, `scripts/calibrate.py`)
+Asked: can the confidence be technical instead of hand-set? "Right" splits in two:
+- **Right shape** needs no statistics: the distance to the source is measured (`engine/coverage.py`).
+- **Right tool** is a person's choice, so it can only be learned from parts whose tool a person chose. Answers: a hand model
+  (`--add`), and tools picked in the preview. Elements the engine built never count, and equal copies count once.
+
+First measurement, one hand model (cabinetry), 34 different parts: 28 right (82 %). At 0.95 and above 17 of 17; built without asking
+(>= 0.80) 25 of 28, so with 95 % certainty at least 75 % is right. The three wrong ones are all SHELL chosen over boards or bars.
+- A fitted curve (isotonic) was tested on answers left out: error 0.142, against 0.123 for the confidence as it is. **Not switched
+  on**; no weight or threshold was changed. `calibrate.py` says so itself when the curve becomes better.
+- Stability (same choice when the object is turned, mirrored, scaled 1 % or disturbed 0.3 mm) was probed on the 43 parts: it ranks
+  right above wrong 0.870 instead of 0.845 when multiplied in. Too small a gain on 7 wrong answers to act on.
+- Needed to prove 90 % right: 29 different answers above the line without a miss, or 46 with one miss. For 95 %: 59 without a miss.
+- Caution: the rules were written while looking at this same hand model, so the real figure on a new object is probably lower.
+
+
+## Hybrid: an AI chooses between measured readings (2026-12-29, test in progress; `n3dr/engine/ask.py`, `scripts/pick.py`)
+User decision: hybrid. The engine reads, measures and checks; an AI only picks one of the engine's own readings, or says "none of these".
+- `ask.sheets(run.read(src), "out/ask")` draws one sheet per different part (the engine's choice hidden, options shuffled);
+  `scripts/pick.py` shows them to a person and saves each click as a known answer.
+- First blind run: 9 objects, 95 different parts, a standard and a strong model. The two agree with each other on 85.
+  Unsure parts (61): both agree with the engine on 33, both differ from it in the same way on 19. Sure parts (34): 28 and 5.
+- Who is right is open until a person has judged the 21 kinds of disagreement (and 4 agreed ones as a check).
+- Found by the AI and confirmed by volume: two hollow bodies read as a SHELL that fills them (`old_kitchen_cabinets` #5: 87 % of its
+  box, `tv_cabinet` #0: 76 %), both marked `build`. The SLICE critic is off for meshes that are not closed, so nothing objected.
+- Cost: about 4,400 tokens per different part, more than the 1,000-2,000 guessed before.
+- Limits: the strong model had the project notes in its context, so it was not fully blind to the house rules. "within x mm" on a sheet
+  measures part -> option only; added material shows in the pictures, not in the number.
+- **The person's picks (2026-12-29, 14 of 25 judged, 11 left open):** the standard model matched 8, the strong one 7, the engine 3. Mostly
+  parts where the three disagreed, so this says who is right in a dispute, not how often each is right in general.
+- **Pattern in the picks (inferred, not yet confirmed):** one native element, even 10-15 mm off (cushion = Slab 14.6 mm, leaning back
+  panel = Shell 12.4, curved leg = Shell 11.6 instead of 6 Columns at 0.4); Morph only for the two tiny parts (under 50 mm). Never the
+  reading with more elements for more precision, except the one-mesh chair (3 Shells, not 1).
+- **Confirmed and built in (2026-12-29): A27, one native element first**, in `judge._one_first` and in `ask.BRIEF` (written next to every set of
+  sheets). Tapered Columns are now drawn smooth. The picking page saves a note while it is typed: 11 parts had been answered by note only and
+  were not stored; they were recovered from the page. All 25 parts are judged now.
+- **Rescore on those 25** (14 clicks + 11 notes; right = same tools and same number of elements):
+
+  | | clicks (14) | notes (11) | all (25) |
+  |---|---|---|---|
+  | engine before / with A27 | 3 / 9 | 2 / 2 | 5 / 11 |
+  | standard model, old / new brief | 8 / 13 | 1 / 10 | 9 / 23 |
+
+  **Not an independent test:** the rule and the brief were written from these same 25 answers, and some examples in the brief describe parts
+  among them. It shows that the rule was understood. How well it works on new objects is still unmeasured. The old brief did not ask for element
+  counts, so up to 3 of its free-text answers may be marked wrong too strictly.
+- **Readings added (A28, 2026-12-29, `engine/habits.py`): engine 11 -> 20 of 25** (clicks 11 of 14, notes 9 of 11), hand-modelled parts 86 of 87. Written for
+  these same parts, so again no independent score. Dry runs only, nothing built live. Left: a turned leg as one segmented Column (GAPS 34), a knob
+  5.8 mm off a plain round Beam (limit 5), a shaped shelf edge read as a Slab, a chair back Wall/Shell, a U-shaped plinth Slab/Wall.
+  A cut through a one-sided skin reads as solid, so parts read as a skin model skip the SLICE critic.
+- Before A28 the engine missed the notes because it never proposed those readings, not because it ranked them wrongly. The AI answered NONE on 12 of 25,
+  so its way of building has no measured sizes yet: that is the next bottleneck of the hybrid.
+- Known answers after A27: 86 of 87 (unchanged). The hollow check fires on `old_kitchen_cabinets` #5 and `tv_cabinet` #0 only.
+- A27 on `table_and_chairs`: 88 of 130 parts become one element; most of them are `ask`, because one element fits less closely.
+
+### Blind test on unseen objects (2026-12-29)
+Poly Haven rocking chair (CC0, 23 pieces) and lounge chair (6): 17 questions. Engine frozen after A28 (same code hash before and after), brief written
+before the chairs were chosen, chairs chosen by piece count, person judged without seeing either side.
+
+| | right tools (17) | kinds of part (7) |
+|---|---|---|
+| engine | 7 | 4 |
+| standard model with the brief | 14 | 5 |
+
+- Loose where a note is loose: the seat counts as right for Slab + profiled Walls + Shell without counting the Walls. The engine's 4 rod Beams are the right tool
+  but **square**, the person wants them round; asked for round too, the engine has 3.
+- Mirrored and repeated pieces: 7 of the 17 are one kind, the round leaning leg / spindle. The engine proposes no slanted Column for
+  any of them (6 of the 7 have no Column among the options at all; #15 has an upright one). That one gap is most of the difference.
+- 9 of the AI's 14 were "none of these, build it so": right tool, **no measured size**, so nothing the Writer can build yet.
+- Both missed the rockers (person: 1 curved Beam; AI: Shell; engine: Morph). The AI alone missed the lounge chair hub (person: Morph).
+- The engine marked no piece of the rocking chair `build` (19 flag, 4 ask): it was unsure where it was wrong.
+- Fault seen, not fixed: `rocking_chair_ph` #2, a wrong large arc in the Slab outline of a mirrored arm; #1, its mirror image, reads well.
+- One welded sculpted mesh (Sketchfab rocking chair, 27,986 triangles) is refused whole: OBJECT.
+
+### Blind test on CAD furniture (2026-12-29)
+Five files from the FreeCAD parts library (CC-BY 3.0: F_Rosa kitchen base and living room cabinet; RaduBorzea computer desk; Kallax and kitchenette cabinet
+committed by BERSERK). 50 solids, 48 judged (2 dense desk grommets kept as objects), 29 questions. Same frozen engine and brief as the chair test, picked by
+name, type and size before any reading.
+
+| | tools and count as the person (29) | same tools, count ignored (29) |
+|---|---|---|
+| engine | 22 | 22 |
+| standard model with the brief | 21 | 24 |
+
+- **Sure means right, for the tool:** 18 of 18 `build` answers chose the person's tool. Flag / ask: 4 of 11 right.
+- The 7 engine misses are three patterns, and the AI missed the same 7 on tools and count: U-shaped **handles** (4 questions; person: bar + 2 standoffs as 3 members, engine and AI: one
+  element), C-shaped **plinths** (2; person: 3 Walls, engine: Slab, AI: 1 Wall), an upright **board with a round hole** (1; person: Wall + round Opening, both:
+  Shell). The AI's eighth: 4 Walls instead of 2 in the kitchenette.
+- The handles go against A19 and A27 as written (one element). The person chose 1 Wall for the plinth of `kitchen_vertical` #5 earlier, so 1 or 3 is not settled.
+  (Settled 2026-12-30: a sheet counted a Wall that follows a bent line as 1, Archicad builds one Wall per side. Sheets now count the sides.)
+- F_Rosa's two cabinets (author's style known from earlier objects): engine 14 of 20. The other three objects: 8 of 9.
+
+### After the CAD test: A29 and the hole (2026-12-30)
+- Tools as the person: CAD test 29 of 29, but A29 was written from these answers, so this is no new score. Earlier hand-modelled parts
+  86 of 87, no tool changed on the other judged objects except handles, plinths and one board with a hole.
+- Live in `test.pln`: `computer_desk` (4 Walls, 3 Slabs, 2 Openings; holes 60.0 and 58.8 mm round) and `kitchen_base` (15 Walls, 3 Slabs, 16 Beams,
+  2 Columns; 1200 x 600 x 950 mm, same as the source). Nothing failed, the 1,102 elements already there did not change. The two dense cable grommets are left out.
+- Still open: the leaning round legs, curved rockers and mirrored arm of the rocking chair (GAPS 41).
+
+### Blind test on a slatted TV stand (2026-12-30)
+Sketchfab GLB the owner chose (eltayerkebulan, "Modern Curved TV Stand with Marble Top", CC-BY 4.0): 226 pieces, 8 questions, engine frozen after A29.
+
+| right tool | questions (8) | pieces (226) |
+|---|---|---|
+| engine | 6 (5 when the handle's profile counts) | 12 |
+| standard model with the brief | 5 (4) | 10 |
+
+- **"Sure" failed here:** 141 of the 148 pieces marked `build` are slats (6 x 19 x 455 mm) read as WALL; the person makes each a COLUMN. Wall 1.07 against
+  Column 1.02: the same solid, so the score cannot choose. 211 of 215 slats read as WALL, 2 as COLUMN, 2 set aside. The AI said Wall too.
+- **The main body (2009 x 485 x 452, a plain extrusion of 0.90 of its box) was set aside as OBJECT** only because its mesh is fine. The person: Walls round its
+  outline, as thick as the thicker board of the top. AI: one Shell.
+- Handles: person a Wall with its own profile; engine and AI a plain Wall.
+- Judge per piece as well as per question from now on: one question can stand for 209 pieces.
+- Reading took 438 s, most of it one outline rebuilt for nearly every slat (`joints.trim_buried`); now kept: that step 27 s, same trims and bodies on 7 objects.
+
+**Fixed the same day (A30)**, dry run: all 8 answers match (rules written from these answers, so no new score). Slats are COLUMNs (217), handles stay WALLs, the body is
+7 Walls (17 mm, 7 mm off at worst, always `flag`: the file has a solid block). Reading takes 75-103 s instead of 438 s.
+
+### Blind test on ribbed furniture (2026-12-30)
+Sketchfab GLB the owner chose (MirkoMan101, "Parametric Furniture", CC-BY 4.0): sofa 41 ribs, armchair 23, bench 41. The file has no real scale; `--unit 0.06`
+makes the ribs 15 mm boards and the seat 0.48 m high (assumed). Engine frozen after A30.
+- Engine and standard model: one Shell per rib, 7 of 7 questions. The owner first picked Shell on 3 ribs and Morph on 1, then dropped that for the whole object:
+  **an array of plain rectangular Walls, cut by 2-3 Shells or Morphs (Solid Element Operations)**. Nobody proposed it: 0 of 7, and the sheets could not have shown it.
+- Measured: every rib is exactly what is left between one top and one bottom surface (0.0 % extra material, 105 of 105). So 2 cutters per piece, 6 in all.
+  The surfaces change from rib to rib, so one Shell cannot follow them. Ruled Shells between chosen ribs, worst error top / bottom: bench 4 spans 6 / 8 mm;
+  armchair 8 spans 17 / 14 mm; sofa 8 spans 31 / 19 mm. One Morph per surface can follow every rib.
+- **Bench built live in `test.pln` the same day** (by script, the engine does not propose it): 41 equal Walls 15 x 711 x 395 mm, 2 Morph cutters (a profile on every second
+  rib, 1,498 and 3,472 faces), 82 Subtraction links, about 4 s. Read back: 41 of 41 in one piece, outline off 3.4 mm at worst, 1.7 mm median.
+- **Sofa and armchair built the same way**: 64 Walls, 4 Morph cutters, 128 links, 3-4 s each; read back 64 of 64 in one piece, outline off 1.6 mm at worst. Their ribs climb
+  up to about 30 mm from one to the next, so a smooth cutter slants the 15 mm edges (10-15 mm off). The cutter is level across each rib and steps in the gaps instead; it
+  costs faces (4,446-16,524 per cutter). The bench cutters are smooth.
+- The sheets' "within ... mm" was measured one way only (a full board read as 3.8 mm off a shaped rib; both ways it is 409). Fixed in `ask.py` before anyone judged this object;
+  the labels of earlier tests had the same fault, their pictures were right.
+- Recheck after A30: 687 judged-object parts compared with the run before it, none changed tool, action or confidence.
+
+### Rows of ribs (A31, 2026-12-30, dry run only)
+- `engine/rows.py` runs after all parts are read (it is the only step that looks across parts), so plan, preview and question sheets show the same.
+- `parametric_furniture`: 3 rows (41, 41, 23 ribs) -> 105 Walls + 6 Morph cutters, 210 links, nothing missing. Bench smooth, sofa and armchair stepped, as built by hand
+  before. Planned cutters sliced at both faces of every rib and compared with the source: 3.4 mm worst, 1.4 mm median. The rule comes from this object: no new score.
+- No row on the other 21 objects; 913 parts of 20 judged objects compared with the run before, none changed tool, action or confidence.
+- Limits: tried on one object. The preview shows each rib as cut, not the cutters, and a rib's curve cannot be edited there (it belongs to the row). Rows of lying ribs,
+  ribs with holes and rows round a curve are not found.
+
+### Leaning turned legs (A32, 2026-12-30, dry run only)
+- Why Morph won: the slanted Column was offered only for legs of constant thickness (6 %), and turned legs swell and narrow. Now one simplified Column (tapered) is offered.
+- `rocking_chair_ph`: 14 legs and spindles MORPH / SHELL -> COLUMN, 13 `flag`, 1 `ask`; native 20 of 23. Its 7 questions about them now match the person (rule written from them: no new score).
+- Still open there: 2 rockers and the body stay MORPH, #2 is a wrong disc (GAPS 41), the lying turned rods are square Beams.
+- The other judged objects: 890 parts compared with the run before, none changed tool, action or confidence.
+
+## After the older-object check (2026-12-29, `scripts/scoreboard.py`)
+- Fixed: a cluster that is no handle keeps its fine-meshed pieces as parts of their own (they were dropped); a plain edge strip keeps
+  the Wall reading that has a path (A24; right tool on hand-modelled parts 85 -> 86 of 87); a mesh over 20,000 triangles gets a third of the cuts (`cabinet` 118 -> 47 s, same tools).
+- Open: a second, equal reading from the slices lowers confidence where the tool is right (`kitchen_vertical` #10, #11: 0.99 -> 0.80); hollow
+  bodies with open meshes are still read as a filled SHELL, but A27 now asks instead of building them; 93 grooves of `modern_kitchen` are listed as missing at 5.05-5.49 mm.

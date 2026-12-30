@@ -1,0 +1,49 @@
+{
+ "object": "old_kitchen_cabinets",
+ "by": "picked from sheets",
+ "parts": {
+  "6": [
+   "SHELL"
+  ],
+  "8": [
+   "WALL"
+  ],
+  "0": [
+   "MORPH"
+  ],
+  "5": [
+   "SLAB",
+   "WALL"
+  ],
+  "2": [
+   "BEAM"
+  ]
+ },
+ "picks": {
+  "6": {
+   "pick": "A",
+   "tools": "1 x Shell",
+   "note": "1x rect slab + profiled walls for the curving edge part"
+  },
+  "8": {
+   "pick": "A",
+   "tools": "1 x Wall",
+   "note": ""
+  },
+  "0": {
+   "pick": "A",
+   "tools": "1 x Morph",
+   "note": ""
+  },
+  "5": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "if there is nor curved component, use wall + slab combos"
+  },
+  "2": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "simplified version of segmeneted beam"
+  }
+ }
+}

@@ -1,0 +1,106 @@
+{
+ "object": "kitchen_base",
+ "by": "picked from sheets",
+ "parts": {
+  "0": [
+   "WALL"
+  ],
+  "1": [
+   "WALL"
+  ],
+  "2": [
+   "BEAM"
+  ],
+  "8": [
+   "WALL"
+  ],
+  "10": [
+   "WALL"
+  ],
+  "12": [
+   "BEAM",
+   "COLUMN"
+  ],
+  "13": [
+   "BEAM",
+   "COLUMN"
+  ],
+  "14": [
+   "SLAB"
+  ],
+  "15": [
+   "SLAB"
+  ],
+  "6": [
+   "WALL"
+  ],
+  "16": [
+   "WALL"
+  ],
+  "21": [
+   "WALL"
+  ]
+ },
+ "picks": {
+  "0": {
+   "pick": "A",
+   "tools": "1 x Wall",
+   "note": ""
+  },
+  "1": {
+   "pick": "A",
+   "tools": "1 x Wall",
+   "note": ""
+  },
+  "2": {
+   "pick": "E",
+   "tools": "3 x Beam",
+   "note": ""
+  },
+  "6": {
+   "pick": "C",
+   "tools": "1 x Wall",
+   "note": ""
+  },
+  "8": {
+   "pick": "B",
+   "tools": "1 x Wall",
+   "note": ""
+  },
+  "10": {
+   "pick": "A",
+   "tools": "1 x Wall",
+   "note": ""
+  },
+  "12": {
+   "pick": "B",
+   "tools": "2 x Beam + 1 x Column",
+   "note": ""
+  },
+  "13": {
+   "pick": "B",
+   "tools": "2 x Beam + 1 x Column",
+   "note": ""
+  },
+  "14": {
+   "pick": "A",
+   "tools": "1 x Slab",
+   "note": ""
+  },
+  "15": {
+   "pick": "B",
+   "tools": "1 x Slab",
+   "note": ""
+  },
+  "16": {
+   "pick": "B",
+   "tools": "1 x Wall",
+   "note": ""
+  },
+  "21": {
+   "pick": "A",
+   "tools": "3 x Wall",
+   "note": ""
+  }
+ }
+}

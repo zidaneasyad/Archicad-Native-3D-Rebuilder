@@ -1,0 +1,16 @@
+{
+ "object": "lounge_chair",
+ "by": "picked from sheets",
+ "parts": {
+  "5": [
+   "MORPH"
+  ]
+ },
+ "picks": {
+  "5": {
+   "pick": "B",
+   "tools": "1 x Morph",
+   "note": ""
+  }
+ }
+}

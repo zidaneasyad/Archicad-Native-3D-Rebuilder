@@ -1,0 +1,73 @@
+{
+ "object": "living_cabinet",
+ "by": "picked from sheets",
+ "parts": {
+  "0": [
+   "SLAB"
+  ],
+  "1": [
+   "WALL"
+  ],
+  "3": [
+   "WALL"
+  ],
+  "7": [
+   "WALL"
+  ],
+  "8": [
+   "WALL"
+  ],
+  "11": [
+   "BEAM",
+   "COLUMN"
+  ],
+  "15": [
+   "WALL"
+  ],
+  "16": [
+   "SLAB"
+  ]
+ },
+ "picks": {
+  "0": {
+   "pick": "B",
+   "tools": "1 x Slab",
+   "note": ""
+  },
+  "1": {
+   "pick": "A",
+   "tools": "1 x Wall",
+   "note": ""
+  },
+  "3": {
+   "pick": "A",
+   "tools": "1 x Wall",
+   "note": ""
+  },
+  "7": {
+   "pick": "A",
+   "tools": "1 x Wall",
+   "note": ""
+  },
+  "8": {
+   "pick": "C",
+   "tools": "1 x Wall",
+   "note": ""
+  },
+  "11": {
+   "pick": "A",
+   "tools": "2 x Beam + 1 x Column",
+   "note": ""
+  },
+  "15": {
+   "pick": "C",
+   "tools": "3 x Wall",
+   "note": ""
+  },
+  "16": {
+   "pick": "A",
+   "tools": "1 x Slab",
+   "note": ""
+  }
+ }
+}

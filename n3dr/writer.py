@@ -149,6 +149,10 @@ class Writer:
             o = p.params.get("operator")
             if not o:
                 continue
+            if o.get("row") is not None:                     # A31: one cutter through every rib of its row
+                out += [{"operator": k, "target": j, "operation": o.get("operation", "Subtraction")} for j, q in enumerate(self.parts)
+                        if q.tool == "WALL" and (q.params.get("row") or {}).get("id") == o["row"]]
+                continue
             m = self.bodies[k].get("meta", {})
             kt = next((j for j, b in enumerate(self.bodies) if j != k and "src" in m
                        and b.get("meta", {}).get("src") == m["src"] and b.get("meta", {}).get("sub") == o["target_sub"]
@@ -363,6 +367,20 @@ class Writer:
             if bm:
                 item["buildingMaterialId"] = bm
             return item
+        if "limb" in p.params:                              # a straight piece of a leg: may turn, lean and taper (the taper
+            b, rnd = p.params["limb"], p.params["section"] == "circle"                          # is a revise)
+            d = np.subtract(b["c1"], b["c0"])
+            to = float(np.arctan2(-d[0], d[1])) if np.hypot(*d) > 0 else 0.0
+            item = {"id": self._id(k), "coordinates": {**self._xy(np.array([*b["c0"], 0.0])), "z": self._z(b["z0"])},
+                    "height": float(b["z1"] - b["z0"]), "circleBased": rnd, "width": float(b["s0"][0]),
+                    "depth": float(b["s0"][1]), "coreAnchor": "Center",
+                    "axisRotationAngle": float(b["yaw"] - to)}   # AC30: a slanted section turns with the way it leans
+            if np.hypot(*d) > 0:
+                item.update(isSlanted=True, slantDirectionAngle=to,
+                            slantAngle=float(np.pi / 2 - np.arctan2(np.hypot(*d), b["z1"] - b["z0"])))
+            if bm:
+                item["buildingMaterialId"] = bm
+            return item
         if "lean" in p.params:                              # splayed leg. slantAngle runs from the horizontal, direction 0 = +Y (AC30)
             q, d = p.params, p.params["lean_dir"]
             item = {"id": self._id(k), "coordinates": {**self._xy(np.array([*q["origin"], 0.0])), "z": self._z(q["z0"])},
@@ -440,7 +458,9 @@ class Writer:
         body = self.bodies[k]
         v = _V(body) + self.shift
         base = v.min(0)
-        polys = merge_coplanar(v, [q["vertexIds"] for q in body["polygons"]])
+        polys = [q["vertexIds"] for q in body["polygons"]]
+        if body.get("meta", {}).get("faces") != "ready":     # (a cutter made by the engine has its faces already)
+            polys = merge_coplanar(v, polys)
         sid, bm = self._mat(k)
         item = {"id": self._id(k), "basePoint": {"x": float(base[0]), "y": float(base[1]), "z": float(base[2])},
                 "body": {"vertices": [{"x": float(x), "y": float(y), "z": float(z)} for x, y, z in (v - base)],
@@ -475,6 +495,13 @@ class Writer:
         items = self.build()
         created: dict[int, list[str]] = {}
         failed: list[dict] = []
+        if items["MORPH"] and not self.dry:              # a Morph on a hidden layer is refused, and the tool's default layer may
+            try:                                         # be hidden: put it on the object's own layer from the start
+                layers, _, main = self._layers()
+                for _, it in items["MORPH"] if main else ():
+                    it["layerIndex"] = layers[main]
+            except Exception as e:
+                self.log.append({"note": "morphs start on the tool's default layer", "error": str(e)[:200]})
         for tool, lst in items.items():
             if not lst or self.dry:
                 continue
@@ -541,6 +568,15 @@ class Writer:
                 "profiles": [{a: x[a] for a in ("name", "size_mm", "parts")} for x in self.profiles],
                 "items": {t: len(v) for t, v in items.items()}, "log": self.log, "guids": created}
 
+    def _layers(self):
+        """({name: index}, finder by pattern, the layer this object goes on)."""
+        layers = {a["name"]: a["index"] for a in self.ac.call("GetAttributesByType", {"attributeType": "Layer"})["attributes"]}
+        pick = lambda rx: next((n for n in layers if re.search(rx, n, re.I)), None)
+        if self.layer and self.layer.strip() not in {n.strip() for n in layers}:
+            raise ValueError(f"no layer named {self.layer!r} in the project")
+        return layers, pick, next((n for n in layers if self.layer and n.strip() == self.layer.strip()), None) \
+            or pick(r"furnit|joiner|casework")
+
     def file_as_furniture(self, created: dict[int, list[str]]) -> dict:
         """Wall / Slab / Shell are building tools: put the object on the project's furniture layer and classify it as
         Furniture (GAPS 1), SEO operators on the operator layer (GAPS 26). Uses existing layers and classes only."""
@@ -548,15 +584,10 @@ class Writer:
         ops = {g for k, v in created.items() if self.parts[k].params.get("operator") for g in v}
         guids = [g for v in created.values() for g in v]
         try:
-            layers = {a["name"]: a["index"] for a in self.ac.call("GetAttributesByType", {"attributeType": "Layer"})["attributes"]}
-            pick = lambda rx: next((n for n in layers if re.search(rx, n, re.I)), None)
-            if self.layer and self.layer.strip() not in {n.strip() for n in layers}:
-                raise ValueError(f"no layer named {self.layer!r} in the project")
-            main = next((n for n in layers if self.layer and n.strip() == self.layer.strip()), None) \
-                or pick(r"furnit|joiner|casework")
+            layers, pick, main = self._layers()
             opl = pick(r"operator|\bSEO\b")
             items = [{"elementId": {"guid": g}, "details": {"layerIndex": layers[n]}}
-                     for g in guids for n in [opl if g in ops and opl else main] if n]
+                     for g in guids for n in [main or (opl if g in ops else None)] if n]
             info.update(layer=main, operator_layer=opl if ops else None)
             if items:
                 ok, err = self._try("SetDetailsOfElements", {"elementsWithDetails": items})
@@ -595,6 +626,13 @@ class Writer:
                 info["classification_ok"] = "no Furniture class in this project"
         except Exception as e:
             info["classification_ok"] = str(e)[:300]
+        try:                                         # last: on a hidden operator layer nothing can be classified (GAPS 45)
+            if ops and opl and main:
+                ok, err = self._try("SetDetailsOfElements", {"elementsWithDetails": [
+                    {"elementId": {"guid": g}, "details": {"layerIndex": layers[opl]}} for g in ops]})
+                info["operator_layer_ok"] = ok if ok else str(err)[:300]
+        except Exception as e:
+            info["operator_layer_ok"] = str(e)[:300]
         return info
 
     # ---------------------------------------------------------------- pass 2: revise
@@ -680,20 +718,19 @@ class Writer:
 
     def _rev_openings(self, k, p, op, guids):
         """Each cut-out -> an Opening in the slab (Opening tool), placed at its centre on the slab top."""
-        from shapely.geometry import Polygon
+        from .openings import cut, size
         top = self._z(p.params["top"] if "src" in self.bodies[k].get("meta", {}) else _V(self.bodies[k])[:, 2].max())
         data, made = [], []
         for o in op["openings"]:
-            q = Polygon(o["loop"])
-            x0, y0, x1, y1 = q.bounds
-            rnd = o.get("round", False)
+            o = o if "round" in o else cut(o["loop"])
+            c, w, h = size(o)
+            rnd = o["round"]
             ext = {"shapeType": "Circular" if rnd else "Rectangular", "linkedStatus": "NotLinked",
-                   "width": float(x1 - x0), "height": float(y1 - y0), "anchor": "Center", "limitType": "Infinite"}
+                   "width": w, "height": h, "anchor": "Center", "limitType": "Infinite"}
             if rnd:
-                ext.update(linkedStatus="Linked", height=float(x1 - x0))
-            c = q.centroid
+                ext.update(linkedStatus="Linked", height=w)
             data.append({"parentElementId": {"guid": guids[0]},
-                         "point": {**self._xy((c.x, c.y)), "z": top}, "extrusionParameters": ext})
+                         "point": {**self._xy(c), "z": top}, "extrusionParameters": ext})
         try:
             r = self.ac.call("PlaceOpenings", {"openingsData": data})
         except Exception as e:

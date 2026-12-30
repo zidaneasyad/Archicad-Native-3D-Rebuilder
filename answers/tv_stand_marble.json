@@ -1,0 +1,72 @@
+{
+ "object": "tv_stand_marble",
+ "by": "picked from sheets",
+ "parts": {
+  "2": [
+   "COLUMN"
+  ],
+  "8": [
+   "SLAB"
+  ],
+  "9": [
+   "COLUMN"
+  ],
+  "55": [
+   "COLUMN"
+  ],
+  "224": [
+   "SLAB"
+  ],
+  "225": [
+   "SLAB"
+  ],
+  "0": [
+   "WALL"
+  ],
+  "7": [
+   "WALL"
+  ]
+ },
+ "picks": {
+  "0": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "1x custom profiled wall"
+  },
+  "2": {
+   "pick": "A",
+   "tools": "1 x Column",
+   "note": ""
+  },
+  "8": {
+   "pick": "C",
+   "tools": "1 x Slab",
+   "note": ""
+  },
+  "9": {
+   "pick": "A",
+   "tools": "1 x Column",
+   "note": ""
+  },
+  "55": {
+   "pick": "C",
+   "tools": "1 x Column",
+   "note": ""
+  },
+  "224": {
+   "pick": "C",
+   "tools": "1 x Slab",
+   "note": ""
+  },
+  "225": {
+   "pick": "B",
+   "tools": "1 x Slab",
+   "note": ""
+  },
+  "7": {
+   "pick": "NOTE",
+   "tools": null,
+   "note": "walls, with in horizontal circumference, with thivkness same as thickest upper slab"
+  }
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "object": "living_table",
+ "by": "picked from sheets",
+ "parts": {
+  "0": [
+   "BEAM"
+  ]
+ },
+ "picks": {
+  "0": {
+   "pick": "C",
+   "tools": "1 x Beam",
+   "note": ""
+  }
+ }
+}

@@ -63,6 +63,8 @@ def _virtual_dims(p: Part) -> list:
         pts = np.array(q["path"]["points"], float)
         ln = float(np.linalg.norm(np.ptp(pts[:, :2], axis=0))) if len(pts) else 0.0
         return sorted([float(q["thickness"]), float(q["height"]), ln])
+    if p.tool == "COLUMN" and q.get("limb"):
+        return sorted([*map(float, q["limb"]["s0"]), float(q["limb"]["z1"] - q["limb"]["z0"])])
     if p.tool == "COLUMN" and q.get("box"):
         return sorted(float(x) for x in np.ptp(np.array(q["box"], float), axis=0))
     return list(p.dims)

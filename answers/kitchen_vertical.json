@@ -1,0 +1,16 @@
+{
+ "object": "kitchen_vertical",
+ "by": "picked from sheets",
+ "parts": {
+  "5": [
+   "WALL"
+  ]
+ },
+ "picks": {
+  "5": {
+   "pick": "A",
+   "tools": "1 x Wall",
+   "note": ""
+  }
+ }
+}
