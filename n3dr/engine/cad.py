@@ -331,6 +331,9 @@ def _loop_from_ring(coords):
         vb = c + r * (P[b_i] - c) / np.linalg.norm(P[b_i] - c)
         ang = np.arctan2((vb - c)[1], (vb - c)[0]) - np.arctan2((va - c)[1], (va - c)[0])
         sweep = (ang % (2 * np.pi)) if s_ > 0 else -((-ang) % (2 * np.pi))
+        Q = span_pts(lo_e, hi_e) - c                    # the seed corner may bend the other way than the whole run: the points
+        th = np.unwrap(np.arctan2(Q[:, 1], Q[:, 0]))    # between say which way round it goes (-11 deg came out as +349)
+        sweep = min((sweep - 2 * np.pi, sweep, sweep + 2 * np.pi), key=lambda x: abs(x - (th[-1] - th[0])))
         if abs(sweep) < ARC_MIN_SWEEP:
             continue
         arcs.append((lo_e, hi_e, c, r, sweep, va, vb))

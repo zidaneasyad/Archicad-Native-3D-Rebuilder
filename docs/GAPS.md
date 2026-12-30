@@ -106,9 +106,9 @@
     squared off a circle, so a 60 mm hole became a 102 mm round Opening (drawn as a slot on the sheet). `n3dr/openings.py` now decides what an Opening is, for
     the judge and the Writer alike, and a spot over 15 mm wide where part and reading differ is never `build`. Live: 60.0 mm.
     Archicad's element preview image (GetElementPreviewImage) leaves Openings out: check holes with Get3DGeometryOfElements.
-41. **A mirrored arm gets a wrong large arc** in its Slab outline (2026-12-29, `rocking_chair_ph` #2, not fixed; #1, its mirror image, reads well). Drawn 2026-12-30: the arm becomes a
+41. **A mirrored arm gets a wrong large arc** in its Slab outline (2026-12-29, `rocking_chair_ph` #2, fixed 2026-12-30 by A33 and at the source in `cad.py`: the arc took its direction from its first corner and went the long way round; #1, its mirror image, reads well). Drawn 2026-12-30: the arm becomes a
     disc wider than the chair. A27 calls it 5.7 mm off and `coverage.py` reports nothing, because both measure from the part to the element only: added material goes
-    unseen. The part is `ask`, so it is not built unasked.
+    unseen. The part was `ask`, so it was never built unasked. Now 95 % within 3 mm, checked both ways.
 42. **A simple shape with a fine mesh is thrown out as OBJECT** (2026-12-30, `tv_stand_marble` #7 and 2 slats, fixed the same day by A30): `classify` looks at the
     number of faces only, before any reading. A plain extrusion should be read however fine its mesh is.
 43. **Thin upright slats are read as Walls, and sure of it** (2026-12-30, `tv_stand_marble`, 211 of 215, fixed the same day by A30): the owner makes them Columns.
@@ -118,3 +118,5 @@
     equal boards and reads the surfaces through them.
 45. **An element on a hidden layer can neither be classified nor moved to another layer** (2026-12-30, the bench's 2 Morph cutters on the hidden `SE OPERATOR` layer:
     codes -2130312310 and -2130312912). They are left without the Furniture class. Classify an operator first, then put it on the operator layer. The Writer does it in that order now (not run live yet).
+46. **The plan step is very slow on objects with dense meshes** (2026-12-30, `tv_stand_marble`, not fixed): overlaps (`joints.clashes`) and joints test every part's mesh
+    point by point; the plan did not finish in 590 s, before and after A33. Reading the parts is not affected.

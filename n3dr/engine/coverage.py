@@ -1,4 +1,4 @@
-"""Coverage check: no source part may disappear without a word.
+"""Coverage check: no source part may disappear without a word, and no element may reach far beyond the part it stands for.
 
 check(data, decisions, report, writer, items, solids, joined) looks at every source part of a plan:
   status   built    at least one element of its own is planned
@@ -9,6 +9,8 @@ check(data, decisions, report, writer, items, solids, joined) looks at every sou
            triangle), so the sample spacing is never counted as error.
 A dropped part that is bigger than MISS and further than MISS from everything planned is an error of the engine: its
 decision becomes "flag". Scene props (A15), mesh debris (A9) and what a person left out stay dropped and are only listed.
+  extra_mm its elements stick this far out of its own box (of all its parts for a joined run). More than EXTRA: "build"
+           becomes "flag" (A33). The distances above only look from the part to the plan, so a giant disc covers an armrest.
 No judging happens here and no Archicad is called.
 """
 from __future__ import annotations
@@ -25,6 +27,7 @@ from ..nd import KDTree
 from .judge import member_prisms
 
 MISS = 0.005                        # m: further than this is not covered; smaller than this is nothing to miss
+EXTRA = 0.020                       # m: an element sticks out of its own part at most this much
 EXPECTED = ("(A15)", "(A9)")        # reasons that are meant to leave a part out
 SPACING = 0.004                     # m: aimed distance between surface samples ...
 SAMPLES = (300, 2000)               # ... within these counts per part
@@ -195,7 +198,16 @@ def check(data, decisions, report, w, items, solids, joined=(), log=print) -> di
     P = [_samples(b) for b in src]
     d = surface.distance(np.concatenate([p for p in P if len(p)])) if any(len(p) for p in P) else np.zeros(0)
     dec = {x["part"]: x for x in decisions}
-    rows, at, missing = {}, 0, []
+    rows, at, missing, extra = {}, 0, [], []
+    joined_to: dict[int, list[int]] = {}                   # a joined run stands for all its parts
+    for j, (g, _) in into.items():
+        joined_to.setdefault(g, []).append(j)
+    ends: dict[int, list] = {}                             # source part -> corners of its planned elements
+    for e, prisms in solids.items():
+        for q in prisms:
+            o = np.asarray(q["outer"], float)
+            base = q["o"] + o[:, :1] * q["e1"] + o[:, 1:2] * q["e2"]
+            ends.setdefault(src_of(e), []).extend([base + q["l0"] * q["d"], base + q["l1"] * q["d"]])
     for k, b in enumerate(src):
         n = len(P[k])
         p95 = float(np.percentile(d[at:at + n], 95)) if n else None
@@ -204,6 +216,19 @@ def check(data, decisions, report, w, items, solids, joined=(), log=print) -> di
         size = float(np.ptp(V, axis=0).max()) if len(V) else 0.0
         row = {"status": "built", "p95_mm": None if p95 is None or not np.isfinite(p95) else round(p95 * 1000, 2),
                "size_mm": round(size * 1000, 1)}
+        if k in ends:
+            own = np.concatenate([V, *(np.array([[q["x"], q["y"], q["z"]] for q in src[j]["vertices"]], float).reshape(-1, 3)
+                                       for j in joined_to.get(k, []))])
+            E = np.concatenate(ends[k])
+            out = float(max((own.min(0) - E.min(0)).max(), (E.max(0) - own.max(0)).max(), 0.0))
+            row["extra_mm"] = round(out * 1000, 1)
+            if out > EXTRA:
+                extra.append(k)
+                x, said = dec.get(k), f"its element sticks {out * 1000:.0f} mm out of the part"
+                log(f"  EXTRA #{k} ({row['size_mm']} mm): {said}")
+                if x:
+                    x["action"] = "flag" if x["action"] == "build" else x["action"]
+                    x["why"].append(f"coverage: {said} (A33)")
         if k in tools:
             row["tools"] = tools[k]
         else:
@@ -231,5 +256,5 @@ def check(data, decisions, report, w, items, solids, joined=(), log=print) -> di
         rows[k] = row
     count = lambda s: sum(r["status"] == s for r in rows.values())
     return {"parts": len(src), "built": count("built"), "merged": count("merged"), "dropped": count("dropped"),
-            "missing": missing, "unmeasured": [w._id(k) for k in blind], "by_part": rows,
+            "missing": missing, "extra": extra, "unmeasured": [w._id(k) for k in blind], "by_part": rows,
             "seconds": round(time.time() - t0, 1)}

@@ -71,6 +71,7 @@ SPOT = 0.015            # m: a spot this wide where the winner and the part diff
 ONE_OFF, ONE_STEP, ONE_MIN = 0.015, 0.020, 0.45   # A27 (user, 2026-12-29): one native element, up to this far off (m), comes before a
                                     # Morph or more elements; nowhere further than ONE_STEP (a stepped edge stays), and not below this score
 ONE_MATERIAL = 1.6                  # ... and it must not hold more than this times the material of the pieces (a filled box)
+OUT_MAX = 0.025                     # A33: no reading sticks out of the part's own box further than this (m)
 TINY, TINY_OFF, TINY_ROUND = 0.050, 0.0015, 0.005      # A27: a part this small stays a Morph unless a native element is this close to it (m)
 HOLLOW_SIZE, HOLLOW_OFF = 0.150, 0.020   # a part this thick, a reading with faces this far from any face of it: filled up
 ONE_PIECE = 0.03                    # a split reading must beat the one-piece shaped Shell by more than this
@@ -1952,6 +1953,15 @@ def _off(body, T):
     return (*map(float, np.percentile(there, (95, 99.5))), float(np.percentile(back, 95)))
 
 
+def _outside(c, V):
+    """How far a reading sticks out of the part's own box, m."""
+    T = _surface(c, V)
+    if T is None:
+        return 0.0
+    P = T.reshape(-1, 3)
+    return float(max((V.min(0) - P.min(0)).max(), (P.max(0) - V.max(0)).max(), 0.0))
+
+
 def _one_first(scored, body, V):
     """A27: the reading a person takes: one native element before many or a Morph; a Morph only for the tiny ones."""
     best = scored[0]
@@ -2459,6 +2469,10 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
                 log(f"  #{k} split: {c['geon']}")
         except Exception as e:
             log(f"  #{k} split failed: {e!r}")
+    wild = [c for c in scored if c["sig"] != ("MORPH",) and _outside(c, V) > OUT_MAX]
+    for c in wild:                                               # A33: what reaches beyond the part is a misread, however well it covers
+        log(f"  #{k} left out: {c['geon']} sticks {1000 * _outside(c, V):.0f} mm out of the part")
+        scored.remove(c)
     scored.sort(key=lambda c: -c["score"]["total"])
     best = scored[0]
     if best["source"] == "slice" and len(best["members"]) > 1:   # A26: layers have to be worth an extra element
@@ -2521,6 +2535,7 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
         scored.remove(habit)
         scored.insert(0, habit)
         best, fills = habit, None
+    extra = _off(body, _surface(best, V))[2] if fills is None and len(best["members"]) == 1 and best["sig"] != ("MORPH",) else 0.0
     straight = up is not None and best["sig"] == ("COLUMN",) and _corner_circle(V) is not None
     same = (("SLAB",), ("WALL",)) if straight else ()              # a bottle or a glass stays a question
     if best["sig"] == ("BEAM",) and any(c["geon"].startswith(habits.ROD) for c in scored):   # A28: the same bar
@@ -2547,6 +2562,8 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
     if arc_ok < 1 and action == "build":
         action = "flag"                                    # F4: unclosed arcs / dropped fillets are not trusted
     if fills is not None and fills > HOLLOW_OFF and action == "build":
+        action = "ask"
+    if extra > HOLLOW_OFF and action == "build":           # A33: the same look back for thin parts
         action = "ask"
     assumed = "skin model" in best["geon"] or any(h.get("assumed") for _, q, _, _ in best["members"]
                                                   for o in q.get("revise") or [] for h in o.get("pockets") or [])
@@ -2577,6 +2594,8 @@ def _judge_part(k, body, p, subs, datums, views, leg=False, log=print):
         why.append(f"hollow with boards of an assumed {1000 * BOARD_T:.0f} mm (A28)")
     if fills is not None and fills > HOLLOW_OFF:
         why.append("open bays in a straight box (build it from boards?)" if np.isinf(fills) else f"may fill a hollow: faces {1000 * fills:.0f} mm from any face of the part (build it from boards?)")
+    if extra > HOLLOW_OFF:
+        why.append(f"adds material: faces {1000 * extra:.0f} mm from any face of the part (A33)")
     if filled:
         why.append("plan read filled: a closed band < 6 mm encloses its plan (L7)")
     if best["sig"] == ("MORPH",):

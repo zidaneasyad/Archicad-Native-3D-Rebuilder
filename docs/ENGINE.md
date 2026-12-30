@@ -491,6 +491,13 @@ makes the ribs 15 mm boards and the seat 0.48 m high (assumed). Engine frozen af
 - Still open there: 2 rockers and the body stay MORPH, #2 is a wrong disc (GAPS 41), the lying turned rods are square Beams.
 - The other judged objects: 890 parts compared with the run before, none changed tool, action or confidence.
 
+### Looking both ways and twins (A33, A34, 2026-12-30, dry run only)
+- The fault: in `rocking_chair_ph` #2 one arc of 11 deg was written as 349 deg the other way. Every check measured part -> element, so the disc "covered" the armrest.
+- `cad.py`: the arc now goes the way its own points go. `judge.py`: a reading that sticks out is thrown out first. `coverage.py`: `extra_mm` per part, list `extra`.
+- `pairs.py`: twins must hold the same material. It asks, it does not copy: a copy would spread the fault when the wrong twin is taken as the model.
+- Put back by hand, the old fault is caught by the twin check and by the final plan check, each without the other.
+- Recheck: 1,025 parts of 22 objects, only #2 changed (`ask` -> `flag`, 1.6 mm off). The full plan was checked on 21; `tv_stand_marble` only by its readings (GAPS 46).
+
 ## After the older-object check (2026-12-29, `scripts/scoreboard.py`)
 - Fixed: a cluster that is no handle keeps its fine-meshed pieces as parts of their own (they were dropped); a plain edge strip keeps
   the Wall reading that has a path (A24; right tool on hand-modelled parts 85 -> 86 of 87); a mesh over 20,000 triangles gets a third of the cuts (`cabinet` 118 -> 47 s, same tools).

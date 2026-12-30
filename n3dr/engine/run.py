@@ -20,7 +20,7 @@ import numpy as np
 
 from ..classify import Part, bodies_of
 from ..writer import Writer
-from . import coverage, rows
+from . import coverage, pairs, rows
 from . import intent as intents
 from .joints import clashes, join_runs, trim_buried
 from .judge import judge, member_prisms
@@ -76,6 +76,11 @@ def load(src) -> dict:
     return json.loads(Path(src).read_text(encoding="utf-8"))
 
 
+def _across(r, log):
+    """The steps that compare parts with each other: rows of ribs (A31), then twins (A34)."""
+    return pairs.apply(rows.apply(r, log), log)
+
+
 def read(src, log=print, jobs=None, look=False, fresh=False, data=None, progress=None) -> dict:
     """{data, trims, decisions, choices {part: [reading]}, candidates, views, seconds, cached}."""
     t0 = time.time()
@@ -98,7 +103,7 @@ def read(src, log=print, jobs=None, look=False, fresh=False, data=None, progress
                 d["winner"] = _winner_in(d["winner"], bodies)
             choices = {int(k): [_winner_in(w, bodies) for w in ws] for k, ws in c["choices"].items()}
             log(f"readings kept from the last run ({cache.relative_to(ROOT)})")
-            return rows.apply({"src": src, "data": data, "trims": c["trims"], "decisions": c["decisions"], "choices": choices, "keys": keys,
+            return _across({"src": src, "data": data, "trims": c["trims"], "decisions": c["decisions"], "choices": choices, "keys": keys,
                     "candidates": {int(k): v for k, v in c["candidates"].items()}, "cached": True,
                     "views": json.loads(vj.read_text(encoding="utf-8")),
                     "seconds": {"look": 0.0, "judge": round(time.time() - t0, 1), "judge_classify": 0.0, "judge_total": 0.0}}, log)
@@ -130,7 +135,7 @@ def read(src, log=print, jobs=None, look=False, fresh=False, data=None, progress
         "decisions": [{**d, "winner": _winner_out(d["winner"], bodies, d["part"])} for d in decisions],
         "choices": {k: [_winner_out(w, bodies, k) for w in ws] for k, ws in choices.items()}, "candidates": cands})),
         encoding="utf-8")
-    return rows.apply({"src": src, "data": data, "trims": trims, "decisions": decisions, "choices": choices, "candidates": cands,
+    return _across({"src": src, "data": data, "trims": trims, "decisions": decisions, "choices": choices, "candidates": cands,
             "keys": keys, "views": views, "seconds": sec, "cached": False}, log)
 
 

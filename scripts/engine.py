@@ -207,7 +207,7 @@ def main():
     cv = pl["coverage"]
     off = sorted(v["p95_mm"] for v in cv["by_part"].values() if v["status"] == "built" and v["p95_mm"] is not None)
     print(f"coverage {cv['parts']} parts: {cv['built']} built, {cv['merged']} merged, {cv['dropped']} dropped, "
-          f"{len(cv['missing'])} missing{' ' + str(cv['missing']) if cv['missing'] else ''}"
+          f"{len(cv['missing'])} missing{' ' + str(cv['missing']) if cv['missing'] else ''}, {len(cv['extra'])} sticking out{' ' + str(cv['extra']) if cv['extra'] else ''}"
           + (f"; surface (95 %) median {off[len(off) // 2]:g} mm, worst {off[-1]:g} mm" if off else "") + f"  ({cv['seconds']} s)")
     print(f"seconds look {r['seconds']['look']:.1f}  judge {r['seconds']['judge']:.1f}  total {secs}"
           + ("  (readings kept from the last run)" if r["cached"] else ""))
